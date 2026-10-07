@@ -222,14 +222,14 @@ namespace {
     };
 
     constexpr Property::PropertyInfo MaskingMinMaxInfo = {
-        "MaskingRange",
+        "Range",
         "Masking range",
         "Lower and upper limit of the valid masking range.",
         Property::Visibility::AdvancedUser
     };
 
     constexpr Property::PropertyInfo MaskingQuantityInfo = {
-        "MaskingQuantity",
+        "Quantity",
         "Quantity",
         "Quantity in the dataset that is used for masking.",
         Property::Visibility::AdvancedUser
@@ -323,19 +323,24 @@ namespace {
         // [[codegen::verbatim(FlowSpeedInfo.description)]]
         std::optional<int> flowSpeed;
 
-        // [[codegen::verbatim(MaskingEnabledInfo.description)]]
-        std::optional<bool> maskingEnabled;
+        struct Masking {
+            // [[codegen::verbatim(MaskingEnabledInfo.description)]]
+            std::optional<bool> enabled;
 
-        // [[codegen::verbatim(MaskingQuantityInfo.description)]]
-        std::optional<int> maskingQuantity;
+            // [[codegen::verbatim(MaskingQuantityInfo.description)]]
+            std::optional<int> quantity;
 
-        // Ranges for which their corresponding quantity parameter value will be masked
-        // by. Should be entered as a list of min value, max value pairs.
-        std::optional<std::vector<glm::vec2>> maskingRanges;
+            // Ranges for which their corresponding quantity parameter value will be masked
+            // by. Should be entered as a list of min value, max value pairs.
+            std::optional<std::vector<glm::vec2>> ranges;
 
-        // Ranges for which their corresponding parameters values will be masked by.
-        // Should be entered as a min value, max value pair.
-        std::optional<glm::vec2> maskingMinMaxRange;
+            // Ranges for which their corresponding parameters values will be masked by.
+            // Should be entered as a min value, max value pair.
+            std::optional<glm::vec2> minMaxRange;
+        };
+
+        // Settings controlling the masking done by value.
+        std::optional<Masking> masking;
 
         // [[codegen::verbatim(DomainEnabledInfo.description)]]
         std::optional<bool> domainEnabled;
@@ -643,12 +648,26 @@ RenderableFieldlinesSequence::Masking::Masking(const Dictionary& dictionary)
     )
     , quantity(MaskingQuantityInfo)
 {
-    const Parameters p = codegen::bake<Parameters>(dictionary);
+    const Parameters full = codegen::bake<Parameters>(dictionary);
 
-    enabled = p.maskingEnabled.value_or(enabled);
+    if (full.masking.has_value()) {
+        const Parameters::Masking p = *full.masking;
+
+        enabled = p.enabled.value_or(enabled);
+        quantityTemp = p.quantity.value_or(quantityTemp);
+
+        if (p.ranges.has_value()) {
+            ranges = *p.ranges;
+        }
+
+        if (p.minMaxRange.has_value()) {
+            selectedRange.setMinValue(glm::vec2(p.minMaxRange->x));
+            selectedRange.setMaxValue(glm::vec2(p.minMaxRange->y));
+        }
+    }
+
     addProperty(enabled);
 
-    quantityTemp = p.maskingQuantity.value_or(quantityTemp);
     quantity.onChange([this]() {
         shouldUpdateBuffer = true;
         if (quantity < static_cast<int>(ranges.size())) {
@@ -663,17 +682,9 @@ RenderableFieldlinesSequence::Masking::Masking(const Dictionary& dictionary)
     });
     addProperty(quantity);
 
-    if (p.maskingRanges.has_value()) {
-        ranges = *p.maskingRanges;
-    }
-    else {
+    if (ranges.empty()) {
         ranges.push_back(glm::vec2(0.f, 1.f));
         selectedRange = glm::vec2(0.f, 1.f);
-    }
-
-    if (p.maskingMinMaxRange.has_value()) {
-        selectedRange.setMinValue(glm::vec2(p.maskingMinMaxRange->x));
-        selectedRange.setMaxValue(glm::vec2(p.maskingMinMaxRange->y));
     }
 
     selectedRange.onChange([this]() {
@@ -681,7 +692,6 @@ RenderableFieldlinesSequence::Masking::Masking(const Dictionary& dictionary)
             ranges[quantity] = selectedRange;
         }
     });
-
     selectedRange.setViewOption(Property::ViewOptions::MinMaxRange);
     addProperty(selectedRange);
 }
