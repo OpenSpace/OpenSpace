@@ -344,6 +344,8 @@ void RenderableTrail::internalRender(bool renderLines, bool renderPoints,
 
     _programObject->setUniform(_uniformCache.nVertices, nVertices);
     _programObject->setUniform(_uniformCache.floatingOffset, floatingOffset);
+    _programObject->setUniform(_uniformCache.headVertex, info.headVertex);
+    _programObject->setUniform(_uniformCache.headPosition, info.headPosition);
     _programObject->setUniform(_uniformCache.useSplitRenderMode, useSplitRenderMode);
     _programObject->setUniform(
         _uniformCache.numberOfUniqueVertices,

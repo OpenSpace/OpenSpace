@@ -309,8 +309,17 @@ void RenderableTrailOrbit::update(const UpdateData& data) {
     const PhaseType phase = trailPhase(data.time.j2000Seconds());
     if (phase == PhaseType::Normal) {
         // Write the current location into the floating position
-        const glm::vec3 p = translationPosition(data.time);
+        const glm::dvec3 dp = translationPosition(data.time);
+        const glm::vec3 p = dp;
         _vertexArray[_primaryRenderInformation.first] = { p.x, p.y, p.z };
+
+        // The float position is does not have enough precision so we use double 
+        // precision for the head
+        _primaryRenderInformation.headVertex = _primaryRenderInformation.first;
+        _primaryRenderInformation.headPosition = dp;
+    }
+    else {
+        _primaryRenderInformation.headVertex = -1;
     }
 
     // 3

@@ -51,6 +51,8 @@ uniform vec4 viewport;
 uniform bool useSplitRenderMode;
 uniform int numberOfUniqueVertices;
 uniform int floatingOffset;
+uniform int headVertex;
+uniform dvec3 headPosition;
 
 // Fragile! Keep in sync with RenderableTrail::render
 const int VertexSortingNewestFirst = 0;
@@ -103,7 +105,8 @@ void main() {
     out_data.fade = 1.0;
   }
 
-  out_data.gPosition = vec4(modelViewTransform * dvec4(in_pointPosition, 1.0));
+  dvec3 position = (gl_VertexID == headVertex) ? headPosition : dvec3(in_pointPosition);
+  out_data.gPosition = vec4(modelViewTransform * dvec4(position, 1.0));
   vec4 positionClipSpace = projectionTransform * out_data.gPosition;
   out_data.positionDepth = positionClipSpace.w;
 
