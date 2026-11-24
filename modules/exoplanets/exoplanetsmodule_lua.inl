@@ -87,8 +87,13 @@ ExoplanetSystem findSystemInData(std::string_view starName) {
 
         sanitizeNameString(name);
 
-        if (!hasSufficientData(p)) {
-            LWARNING(std::format("Insufficient data for exoplanet '{}'", name));
+        const SufficiencyInfo sufficiency = hasSufficientData(p);
+        if (!sufficiency.isSufficient) {
+            LWARNING(std::format(
+                "Insufficient data for exoplanet '{}'. Missing required data: {}",
+                name,
+                sufficiency.missingData
+            ));
             continue;
         }
 
@@ -153,7 +158,8 @@ std::vector<std::string> hostStarsWithSufficientData() {
         data.seekg(location);
         data.read(reinterpret_cast<char*>(&p), sizeof(ExoplanetDataEntry));
 
-        if (hasSufficientData(p)) {
+        const SufficiencyInfo sufficiency = hasSufficientData(p);
+        if (sufficiency.isSufficient) {
             names.push_back(name);
         }
     }
@@ -346,9 +352,20 @@ std::vector<std::string> hostStarsWithSufficientData() {
             ));
         }
 
-        if (!hasSufficientData(planetData.dataEntry)) {
+        const SufficiencyInfo sufficiency = hasSufficientData(planetData.dataEntry);
+        std::string missingData = sufficiency.missingData;
+        if (planetData.host.empty()) {
+            missingData += missingData.empty() ? hostNameColumn : ", " + hostNameColumn;
+        }
+        if (planetData.name.empty()) {
+            missingData += missingData.empty() ? "pl_name" : ", pl_name";
+        }
+
+        if (!missingData.empty()) {
             LWARNING(std::format(
-                "Insufficient data for exoplanet '{}'", planetData.name
+                "Insufficient data for exoplanet '{}'. Missing required data: {}",
+                planetData.name,
+                missingData
             ));
             continue;
         }

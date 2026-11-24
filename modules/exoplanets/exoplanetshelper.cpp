@@ -42,6 +42,8 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <utility>
+#include <vector>
 
 namespace {
     constexpr std::string_view _loggerCat = "ExoplanetsModule";
@@ -53,14 +55,34 @@ bool isValidPosition(const glm::vec3& pos) {
     return !glm::any(glm::isnan(pos));
 }
 
-bool hasSufficientData(const ExoplanetDataEntry& p) {
+SufficiencyInfo hasSufficientData(const ExoplanetDataEntry& p) {
     const glm::vec3 starPosition = glm::vec3(p.positionX, p.positionY, p.positionZ);
-
     const bool validStarPosition = isValidPosition(starPosition);
     const bool hasSemiMajorAxis = !std::isnan(p.a);
     const bool hasOrbitalPeriod = !std::isnan(p.per);
 
-    return validStarPosition && hasSemiMajorAxis && hasOrbitalPeriod;
+    std::vector<std::string> missingColumns;
+    if (!validStarPosition) {
+        missingColumns.emplace_back("star position (ra, dec, or sy_dist)");
+    }
+    if (!hasSemiMajorAxis) {
+        missingColumns.emplace_back("pl_orbsmax");
+    }
+    if (!hasOrbitalPeriod) {
+        missingColumns.emplace_back("pl_orbper");
+    }
+
+    std::string message;
+    for (const std::string& column : missingColumns) {
+        if (!message.empty()) {
+            message += ", ";
+        }
+        message += column;
+    }
+    return {
+        .isSufficient = message.empty(),
+        .missingData = message
+    };
 }
 
 glm::vec3 computeStarColor(float bv) {

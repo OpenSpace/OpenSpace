@@ -35,10 +35,16 @@ struct StarData;
 
 bool isValidPosition(const glm::vec3& pos);
 
+struct SufficiencyInfo {
+    bool isSufficient;
+    std::string missingData;
+};
+
 /**
- * Check if the exoplanet p has sufficient data for visualization.
+ * Check whether the exoplanet entry has sufficient data for visualization and return
+ * the names of missing parameters in the accompanying message.
  */
-bool hasSufficientData(const ExoplanetDataEntry& p);
+SufficiencyInfo hasSufficientData(const ExoplanetDataEntry& p);
 
 /**
  * Compute star color in RGB from b-v color index.
