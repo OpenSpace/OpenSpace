@@ -22,41 +22,41 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+// Per-draw data for batched GeoJson rendering. Must be kept in sync with the
+// GeoJsonDrawRecord struct in globegeometryfeature.h (std430, 32 bytes)
+struct DrawElement {
+  vec4 color;               // rgb + final opacity
+  float heightOffset;       // meters
+  float sizeOrWidth;        // point size (world units) or line width (pixels)
+  float textureWidthFactor; // points only
+  uint flags;
+};
 
-#include "powerscaling/powerscalingmath.glsl"
+layout(std430) buffer DrawData {
+  DrawElement drawElements[];
+};
 
-layout(location = 0) in vec3 in_position;
-layout(location = 1) in vec3 in_normal;
-layout(location = 2) in float in_height;
+// Offset of the current multidraw group's first record in drawElements. Shaders index
+// records with drawElements[baseDrawId + gl_DrawID]
+uniform int baseDrawId;
 
-out Data {
-  vec4 positionViewSpace;
-  vec3 normal;
-  float depth;
-} out_data;
+const uint FlagUseHeightMap = 1u;
+const uint FlagBottomAnchor = 2u;
+const uint FlagsRenderModeShift = 2u;
+const uint FlagsRenderModeMask = 3u << FlagsRenderModeShift; // bits 2-3
+const uint FlagPerformShading = 16u;
 
-uniform dmat4 modelTransform;
-uniform dmat4 viewTransform;
-uniform dmat4 projectionTransform;
-uniform mat3 normalTransform;
-
-uniform float heightOffset;
-uniform bool useHeightMapData;
-
-
-void main() {
-  dvec4 modelPos = dvec4(in_position, 1.0);
-
-  // Offset model pos based on height info
-  if (length(in_position) > 0.0) {
-    dvec3 outDirection = normalize(dvec3(in_position));
-    double height = useHeightMapData ? in_height + heightOffset : heightOffset;
-    modelPos += dvec4(outDirection * height, 0.0);
+// Displace a model-space position along its outward direction by the draw's height
+// offset, plus the height map sample when the draw uses the height map
+dvec4 offsetByHeight(vec3 position, float height, DrawElement element) {
+  dvec4 modelPos = dvec4(position, 1.0);
+  if (length(position) > 0.0) {
+    dvec3 outDirection = normalize(dvec3(position));
+    bool useHeightMapData = (element.flags & FlagUseHeightMap) != 0u;
+    double h = useHeightMapData ?
+      height + element.heightOffset :
+      element.heightOffset;
+    modelPos += dvec4(outDirection * h, 0.0);
   }
-
-  out_data.positionViewSpace = vec4(viewTransform * modelTransform * modelPos);
-  out_data.normal = normalize(normalTransform * in_normal);
-  gl_Position = z_normalization(vec4(projectionTransform * out_data.positionViewSpace));
-  out_data.depth = gl_Position.w;
+  return modelPos;
 }

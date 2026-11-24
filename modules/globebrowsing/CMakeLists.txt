@@ -57,8 +57,11 @@ set(HEADER_FILES
   src/tiletextureinitdata.h
   src/tilecacheproperties.h
   src/timequantizer.h
+  src/geojson/geojsoncache.h
   src/geojson/geojsoncomponent.h
+  src/geojson/geojsonculling.h
   src/geojson/geojsonmanager.h
+  src/geojson/geojsonparser.h
   src/geojson/geojsonproperties.h
   src/geojson/globegeometryfeature.h
   src/geojson/globegeometryhelper.h
@@ -102,8 +105,11 @@ set(SOURCE_FILES
   src/tileloadjob.cpp
   src/tiletextureinitdata.cpp
   src/timequantizer.cpp
+  src/geojson/geojsoncache.cpp
   src/geojson/geojsoncomponent.cpp
+  src/geojson/geojsonculling.cpp
   src/geojson/geojsonmanager.cpp
+  src/geojson/geojsonparser.cpp
   src/geojson/geojsonproperties.cpp
   src/geojson/globegeometryfeature.cpp
   src/geojson/globegeometryhelper.cpp
@@ -127,11 +133,15 @@ set(SHADER_FILES
   shaders/advanced_rings_fs.glsl
   shaders/blending.glsl
   shaders/ellipsoid.glsl
-  shaders/geojson_fs.glsl
+  shaders/geojson_drawdata.glsl
+  shaders/geojson_lines_fs.glsl
+  shaders/geojson_lines_gs.glsl
+  shaders/geojson_lines_vs.glsl
   shaders/geojson_points_fs.glsl
   shaders/geojson_points_gs.glsl
   shaders/geojson_points_vs.glsl
-  shaders/geojson_vs.glsl
+  shaders/geojson_polygons_fs.glsl
+  shaders/geojson_polygons_vs.glsl
   shaders/globalrenderer_vs.glsl
   shaders/interpolate_fs.glsl
   shaders/interpolate_vs.glsl
@@ -249,3 +259,8 @@ begin_dependency("GEOS")
 find_package(GEOS CONFIG REQUIRED)
 target_link_libraries(openspace-module-globebrowsing PRIVATE GEOS::geos)
 end_dependency("GEOS")
+
+begin_dependency("Glaze")
+find_package(glaze CONFIG REQUIRED)
+target_link_libraries(openspace-module-globebrowsing PRIVATE glaze::glaze)
+end_dependency("Glaze")
