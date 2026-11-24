@@ -248,6 +248,7 @@ RenderableTrailOrbit::RenderableTrailOrbit(const Dictionary& dictionary)
 
     // We store the vertices with (excluding the wrapping) descending temporal order
     _primaryRenderInformation.sorting = RenderInformation::VertexSorting::NewestFirst;
+    _primaryRenderInformation.chunkSize = ChunkSize;
 }
 
 void RenderableTrailOrbit::initializeGL() {
@@ -255,6 +256,7 @@ void RenderableTrailOrbit::initializeGL() {
 
     glCreateBuffers(1, &_primaryRenderInformation._vbo);
     glCreateBuffers(1, &_primaryRenderInformation._ibo);
+    glCreateBuffers(1, &_primaryRenderInformation._anchorBuffer);
     glCreateVertexArrays(1, &_primaryRenderInformation._vao);
     glVertexArrayVertexBuffer(
         _primaryRenderInformation._vao,
@@ -284,6 +286,7 @@ void RenderableTrailOrbit::deinitializeGL() {
     glDeleteVertexArrays(1, &_primaryRenderInformation._vao);
     glDeleteBuffers(1, &_primaryRenderInformation._vbo);
     glDeleteBuffers(1, &_primaryRenderInformation._ibo);
+    glDeleteBuffers(1, &_primaryRenderInformation._anchorBuffer);
 
     RenderableTrail::deinitializeGL();
 }
@@ -309,17 +312,7 @@ void RenderableTrailOrbit::update(const UpdateData& data) {
     const PhaseType phase = trailPhase(data.time.j2000Seconds());
     if (phase == PhaseType::Normal) {
         // Write the current location into the floating position
-        const glm::dvec3 dp = translationPosition(data.time);
-        const glm::vec3 p = dp;
-        _vertexArray[_primaryRenderInformation.first] = { p.x, p.y, p.z };
-
-        // The float position is does not have enough precision so we use double 
-        // precision for the head
-        _primaryRenderInformation.headVertex = _primaryRenderInformation.first;
-        _primaryRenderInformation.headPosition = dp;
-    }
-    else {
-        _primaryRenderInformation.headVertex = -1;
+        writeVertex(_primaryRenderInformation.first, translationPosition(data.time));
     }
 
     // 3
@@ -358,6 +351,13 @@ void RenderableTrailOrbit::update(const UpdateData& data) {
                 );
                 _indexBufferDirty = false;
             }
+
+            glNamedBufferData(
+                _primaryRenderInformation._anchorBuffer,
+                _anchors.size() * sizeof(glm::dvec3),
+                _anchors.data(),
+                GL_STREAM_DRAW
+            );
         }
         else {
             // The lambda expression that will upload parts of the array starting at begin
@@ -426,6 +426,57 @@ void RenderableTrailOrbit::update(const UpdateData& data) {
                 }
             }
         }
+    }
+
+    // Rebasing a chunk changes all of its vertices and its anchor, also outside of the
+    // ranges uploaded above. A full upload has already included them
+    const bool hasUploadedAll =
+        report.permanentPointsNeedUpdate && report.nUpdated == UpdateReport::All;
+    if (!hasUploadedAll) {
+        for (const int chunk : _dirtyChunks) {
+            const int begin = chunk * ChunkSize;
+            const int n = std::min(
+                ChunkSize,
+                static_cast<int>(_positions.size()) - begin
+            );
+            glNamedBufferSubData(
+                _primaryRenderInformation._vbo,
+                begin * sizeof(TrailVBOLayout<float>),
+                sizeof(TrailVBOLayout<float>) * n,
+                _vertexArray.data() + begin
+            );
+            glNamedBufferSubData(
+                _primaryRenderInformation._anchorBuffer,
+                chunk * sizeof(glm::dvec3),
+                sizeof(glm::dvec3),
+                &_anchors[chunk]
+            );
+        }
+    }
+    _dirtyChunks.clear();
+}
+
+void RenderableTrailOrbit::rebaseChunk(int chunk, const glm::dvec3& anchor) {
+    _anchors[chunk] = anchor;
+    const int begin = chunk * ChunkSize;
+    const int end = std::min(begin + ChunkSize, static_cast<int>(_positions.size()));
+    for (int i = begin; i < end; i++) {
+        const glm::vec3 offset = glm::vec3(_positions[i] - anchor);
+        _vertexArray[i] = { offset.x, offset.y, offset.z };
+    }
+}
+
+void RenderableTrailOrbit::writeVertex(int slot, const glm::dvec3& position) {
+    _positions[slot] = position;
+    const int chunk = slot / ChunkSize;
+    if (chunk != _recentChunk) {
+        rebaseChunk(chunk, position);
+        _recentChunk = chunk;
+        _dirtyChunks.push_back(chunk);
+    }
+    else {
+        const glm::vec3 offset = glm::vec3(position - _anchors[chunk]);
+        _vertexArray[slot] = { offset.x, offset.y, offset.z };
     }
 }
 
@@ -546,8 +597,10 @@ RenderableTrailOrbit::UpdateReport RenderableTrailOrbit::updateTrails(
 
                 // Get the new permanent point and write it into the (previously) floating
                 // location
-                const glm::vec3 p = translationPosition(Time(_lastPointTime));
-                _vertexArray[_primaryRenderInformation.first] = { p.x, p.y, p.z };
+                writeVertex(
+                    _primaryRenderInformation.first,
+                    translationPosition(Time(_lastPointTime))
+                );
 
                 // Move the current pointer back one step to be used as the new floating
                 // location
@@ -596,8 +649,10 @@ RenderableTrailOrbit::UpdateReport RenderableTrailOrbit::updateTrails(
 
                 // Get the new permanent point and write it into the (previously)
                 // floating location
-                const glm::vec3 p = translationPosition(Time(_firstPointTime));
-                _vertexArray[_primaryRenderInformation.first] = { p.x, p.y, p.z };
+                writeVertex(
+                    _primaryRenderInformation.first,
+                    translationPosition(Time(_firstPointTime))
+                );
 
                 // if we are on the upper bounds of the array, we start at 0
                 if (_primaryRenderInformation.first ==
@@ -646,6 +701,9 @@ void RenderableTrailOrbit::fullSweep(double time) {
     // Reserve the space for the vertices
     _vertexArray.clear();
     _vertexArray.resize(_resolution);
+    _positions.resize(_resolution);
+    _anchors.resize((_resolution + ChunkSize - 1) / ChunkSize);
+    _dirtyChunks.clear();
 
     // The index buffer stays constant until we change the size of the array
     if (_indexBufferDirty) {
@@ -672,11 +730,18 @@ void RenderableTrailOrbit::fullSweep(double time) {
 
 
     for (int i = 0; i < _resolution; i++) {
-        const glm::vec3 p = translationPosition(Time(time));
-        _vertexArray[i] = { p.x, p.y, p.z };
+        _positions[i] = translationPosition(Time(time));
 
         time -= secondsPerPoint;
     }
+
+    // The mid-point of a chunk minimizes the largest offset inside of it
+    for (int chunk = 0; chunk < static_cast<int>(_anchors.size()); chunk++) {
+        const int mid = std::min(chunk * ChunkSize + ChunkSize / 2, _resolution - 1);
+        rebaseChunk(chunk, _positions[mid]);
+    }
+    // The head starts in the first chunk, whose anchor is then close enough to it
+    _recentChunk = 0;
 
     _primaryRenderInformation.first = 0;
     _primaryRenderInformation.count = _resolution;
@@ -684,22 +749,14 @@ void RenderableTrailOrbit::fullSweep(double time) {
     _firstPointTime = time + secondsPerPoint;
 
     // Updating bounding sphere
-    glm::vec3 maxVertex(-std::numeric_limits<float>::max());
-    glm::vec3 minVertex(std::numeric_limits<float>::max());
+    glm::dvec3 maxVertex(-std::numeric_limits<double>::max());
+    glm::dvec3 minVertex(std::numeric_limits<double>::max());
+    for (const glm::dvec3& p : _positions) {
+        maxVertex = glm::max(maxVertex, p);
+        minVertex = glm::min(minVertex, p);
+    }
 
-    auto setMax = [&maxVertex, &minVertex](const TrailVBOLayout<float>& vertexData) {
-        maxVertex.x = std::max(maxVertex.x, vertexData.x);
-        maxVertex.y = std::max(maxVertex.y, vertexData.y);
-        maxVertex.z = std::max(maxVertex.z, vertexData.z);
-
-        minVertex.x = std::min(minVertex.x, vertexData.x);
-        minVertex.y = std::min(minVertex.y, vertexData.y);
-        minVertex.z = std::min(minVertex.z, vertexData.z);
-    };
-
-    std::for_each(_vertexArray.begin(), _vertexArray.end(), setMax);
-
-    setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.f);
+    setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.0);
 
     _needsFullSweep = false;
 }

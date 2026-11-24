@@ -31,6 +31,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/profiling.h>
+#include <openspace/opengl/bufferbinding.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/rendering/renderengine.h>
@@ -344,8 +345,7 @@ void RenderableTrail::internalRender(bool renderLines, bool renderPoints,
 
     _programObject->setUniform(_uniformCache.nVertices, nVertices);
     _programObject->setUniform(_uniformCache.floatingOffset, floatingOffset);
-    _programObject->setUniform(_uniformCache.headVertex, info.headVertex);
-    _programObject->setUniform(_uniformCache.headPosition, info.headPosition);
+    _programObject->setUniform(_uniformCache.chunkSize, info.chunkSize);
     _programObject->setUniform(_uniformCache.useSplitRenderMode, useSplitRenderMode);
     _programObject->setUniform(
         _uniformCache.numberOfUniqueVertices,
@@ -380,6 +380,17 @@ void RenderableTrail::internalRender(bool renderLines, bool renderPoints,
     };
 
     glBindVertexArray(info._vao);
+
+    opengl::BufferBinding<opengl::bufferbinding::Buffer::ShaderStorage> anchorBinding;
+    if (info.chunkSize > 0) {
+        glBindBufferBase(
+            GL_SHADER_STORAGE_BUFFER,
+            anchorBinding.bindingNumber(),
+            info._anchorBuffer
+        );
+        _programObject->setSsboBinding("ChunkAnchors", anchorBinding.bindingNumber());
+    }
+
     if (renderLines) {
         _programObject->setUniform(_uniformCache.renderPhase, RenderPhaseLines);
         // Subclasses of this renderer might be using the index array or might now be so

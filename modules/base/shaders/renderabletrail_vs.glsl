@@ -28,6 +28,10 @@
 
 layout(location = 0) in vec3 in_pointPosition;
 
+layout(std430) buffer ChunkAnchors {
+  double chunkAnchors[];
+};
+
 out Data {
   vec4 gPosition;
   float positionDepth;
@@ -51,8 +55,7 @@ uniform vec4 viewport;
 uniform bool useSplitRenderMode;
 uniform int numberOfUniqueVertices;
 uniform int floatingOffset;
-uniform int headVertex;
-uniform dvec3 headPosition;
+uniform int chunkSize;
 
 // Fragile! Keep in sync with RenderableTrail::render
 const int VertexSortingNewestFirst = 0;
@@ -105,7 +108,15 @@ void main() {
     out_data.fade = 1.0;
   }
 
-  dvec3 position = (gl_VertexID == headVertex) ? headPosition : dvec3(in_pointPosition);
+  dvec3 position = dvec3(in_pointPosition);
+  if (chunkSize > 0) {
+    int anchorIndex = 3 * (gl_VertexID / chunkSize);
+    position += dvec3(
+      chunkAnchors[anchorIndex],
+      chunkAnchors[anchorIndex + 1],
+      chunkAnchors[anchorIndex + 2]
+    );
+  }
   out_data.gPosition = vec4(modelViewTransform * dvec4(position, 1.0));
   vec4 positionClipSpace = projectionTransform * out_data.gPosition;
   out_data.positionDepth = positionClipSpace.w;

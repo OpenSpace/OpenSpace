@@ -70,6 +70,25 @@ private:
     void fullSweep(double time);
 
     /**
+     * Stores \p position in \p slot. If the chunk of \p slot is not the one that was
+     * written to most recently, its anchor is stale and likely far from \p position. The
+     * chunk is then re-anchored at \p position, which keeps the points written next to
+     * it precise. This is used both for permanent points and for the floating head.
+     *
+     * \param slot The index in the vertex buffer
+     * \param position The position in the local coordinates of the trail
+     */
+    void writeVertex(int slot, const glm::dvec3& position);
+
+    /**
+     * Makes \p anchor the anchor of \p chunk and recomputes the offsets of its vertices.
+     *
+     * \param chunk The index of the chunk
+     * \param anchor The new anchor position in the local coordinates of the trail
+     */
+    void rebaseChunk(int chunk, const glm::dvec3& anchor);
+
+    /**
      * This structure is returned from the #updateTrails method and gives information
      * about which parts of the vertex array to update.
      */
@@ -136,6 +155,19 @@ private:
     double _lastPointTime = 0.0;
     /// The time stamp of when the last valid trail was generated
     double _previousTime = 0.0;
+
+    /// The number of consecutive vertices that share one anchor position
+    static constexpr int ChunkSize = 32;
+    /// Double precision copy of the trail points, used to recompute chunk offsets
+    std::vector<glm::dvec3> _positions;
+    /// One anchor per chunk. `_vertexArray` stores each vertex relative to its anchor
+    std::vector<glm::dvec3> _anchors;
+    /// Chunks whose vertices and anchor need to be uploaded in the next update
+    std::vector<int> _dirtyChunks;
+    /// The chunk that was written to most recently, by a permanent point or by the
+    /// floating head. Its anchor is close to the newest points, so a write into any other
+    /// chunk re-anchors that chunk
+    int _recentChunk = -1;
 };
 
 } // namespace openspace

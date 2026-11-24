@@ -160,12 +160,13 @@ protected:
         /// Local model matrix transformation, used for rendering in camera space
         glm::dmat4 _localTransform = glm::dmat4(1.0);
 
-        /// The index of a vertex whose position is replaced by `headPosition` in the
-        /// vertex shader, or -1 for none. The vertex buffer stores floats, which are too
-        /// coarse far from the origin to place the moving head without visible jitter
-        GLint headVertex = -1;
-        /// Double precision position (local coordinates) used for the `headVertex`
-        glm::dvec3 headPosition = glm::dvec3(0.0);
+        /// The number of consecutive vertices that share one anchor position, or 0 if
+        /// the vertices are stored relative to the origin of the local coordinates
+        int chunkSize = 0;
+        /// Shader storage buffer with one double precision anchor (three doubles) per
+        /// chunk. The position of a vertex is the anchor of its chunk plus the stored
+        /// offset, which keeps the offsets small enough for float precision
+        GLuint _anchorBuffer = 0;
 
         /// The vertex array object for this RenderInformation
         GLuint _vao = 0;
@@ -204,7 +205,7 @@ private:
     UniformCache(opacity, modelViewTransform, projectionTransform, color, useLineFade,
         lineLength, lineFadeAmount, vertexSortingMethod, idOffset, nVertices, stride,
         pointSize, renderPhase, viewport, lineWidth, floatingOffset, useSplitRenderMode,
-        numberOfUniqueVertices, headVertex, headPosition
+        numberOfUniqueVertices, chunkSize
     ) _uniformCache;
 };
 
