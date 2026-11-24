@@ -36,6 +36,7 @@
     },
     "gdal",
     "geos",
+    "glaze",
     {
       "name": "imgui",
       "default-features": false
