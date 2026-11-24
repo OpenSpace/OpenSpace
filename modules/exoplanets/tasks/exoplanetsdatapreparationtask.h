@@ -30,6 +30,7 @@
 #include <modules/exoplanets/datastructure.h>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 namespace openspace {
 
@@ -74,6 +75,7 @@ public:
      *        B-V value
      * \param stellarInclinationColumn The name of the column containing the stellar
      *        inclination in degrees, if any. May be empty
+     * \param hostNameColumn The name of the column containing the host star name
      * \return An object containing the parsed information
      *
      * /sa https://exoplanetarchive.ipac.caltech.edu/
@@ -82,7 +84,8 @@ public:
         const std::vector<std::string>& columnNames,
         const std::filesystem::path& positionSourceFile,
         const std::filesystem::path& bvFromTeffConversionFile,
-        const std::string& stellarInclinationColumn);
+        const std::string& stellarInclinationColumn,
+        std::string_view hostNameColumn = "hostname");
 
 private:
     std::filesystem::path _inputDataPath;

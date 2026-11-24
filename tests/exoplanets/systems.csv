@@ -1,0 +1,6 @@
+pl_name,hostname,pl_orbsmax,pl_orbper,ra,dec,sy_dist
+Target b,"Target",1,100,10,20,30
+Other b,Other,,,10,20,30
+Target c,Target,2,200,10,20,30
+Target d,Target,,,10,20,30
+Neighbor b,Target Extra,1,100,10,20,30

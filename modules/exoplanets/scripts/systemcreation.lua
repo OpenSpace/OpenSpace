@@ -802,7 +802,8 @@ registerFunction(
     Name = "loadExoplanetsFromCsv",
     Arguments = {
       { "csvFile", "String" },
-      { "host", "String?" }
+      { "host", "String?" },
+      { "hostNameColumn", "String?" }
     },
     Documentation = [[
       Load a set of exoplanets based on custom data, in the form of a CSV file, and add
@@ -825,14 +826,15 @@ registerFunction(
       \\param host (Optional) The name of a host star to load planets for. If provided,
                    only planets for that host star will be loaded. If not provided, all
                    planets in the file will be loaded.
+      \\param hostNameColumn (Optional) The name of the CSV column containing the host
+                             star name. Defaults to "hostname".
     ]],
-    Function = function(csvFile, host)
-      local dataList = nil
-      if not host or openspace.isEmpty(host) then
-        dataList = openspace.exoplanets.loadSystemDataFromCsv(csvFile)
-      else
-        dataList = openspace.exoplanets.loadSystemDataFromCsv(csvFile, host)
-      end
+    Function = function(csvFile, host, hostNameColumn)
+      local dataList = openspace.exoplanets.loadSystemDataFromCsv(
+        csvFile,
+        host or "",
+        hostNameColumn or "hostname"
+      )
       for _,data in pairs(dataList) do
         addExoplanetSystem(data)
       end

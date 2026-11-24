@@ -249,7 +249,8 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
                                             const std::vector<std::string>& columnNames,
                                           const std::filesystem::path& positionSourceFile,
                                     const std::filesystem::path& bvFromTeffConversionFile,
-                                              const std::string& stellarInclinationColumn)
+                                              const std::string& stellarInclinationColumn,
+                                                      std::string_view hostNameColumn)
 {
     auto readFloatData = [](const std::string& str) -> float {
 #ifdef WIN32
@@ -326,6 +327,15 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
         }
         const std::string& column = columnNames[columnIndex];
         columnIndex++;
+
+        if (column == hostNameColumn) {
+            starName = readStringData(data);
+            glm::vec3 position = starPosition(starName, positionSourceFile);
+            p.positionX = position[0];
+            p.positionY = position[1];
+            p.positionZ = position[2];
+            continue;
+        }
 
         // Stellar inclination does not exist in the exoplanet archive by default, so we
         // check if a custom column is specified. If it is not, it will later be computed
@@ -425,14 +435,7 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
         else if (column == "pl_tranmiderr2") {
             p.ttLower = -readFloatData(data);
         }
-        // Star - name and position
-        else if (column == "hostname") {
-            starName = readStringData(data);
-            glm::vec3 position = starPosition(starName, positionSourceFile);
-            p.positionX = position[0];
-            p.positionY = position[1];
-            p.positionZ = position[2];
-        }
+        // Star position
         else if (column == "ra") {
             ra = readFloatData(data);
         }

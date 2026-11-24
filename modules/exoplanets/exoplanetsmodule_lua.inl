@@ -244,14 +244,18 @@ std::vector<std::string> hostStarsWithSufficientData() {
   * few required ones are not selected by default.
   *
   * \param csvFile A path to the CSV file to load the data from
-  * \param hostName If specified, load only data for a given star
+  * \param hostName If nonempty, load only data for a given star. Pass an empty string
+  *        to load all stars when specifying a column
+  * \param hostNameColumn The CSV column containing the host star name. Defaults to
+  *        `hostname`. The column must exist when filtering or specifying a column
   *
   * \return A list of objects of the type
   *         [ExoplanetSystemData](#exoplanets_data_exoplanetsystem), that can be used to
   *         create the scene graph nodes for the exoplanet systems
   */
 [[codegen::luawrap]] std::vector<Dictionary> loadSystemDataFromCsv(std::string csvFile,
-                                                      std::optional<std::string> hostName)
+                                                      std::optional<std::string> hostName,
+                                                std::string hostNameColumn = "hostname")
 {
     using PlanetData = ExoplanetsDataPreparationTask::PlanetData;
 
@@ -264,23 +268,27 @@ std::vector<std::string> hostStarsWithSufficientData() {
         ExoplanetsDataPreparationTask::readFirstDataRow(inputDataFile);
 
     const ExoplanetsModule* module = global::moduleEngine->module<ExoplanetsModule>();
-    const std::filesystem::path
-        teffBvConversionPath = module->teffToBvConversionFilePath();
+    const std::filesystem::path teffBvConversionPath =
+        module->teffToBvConversionFilePath();
+    const std::string stellarInclinationColumn = module->stellarInclinationColumn();
 
     std::map<std::string, ExoplanetSystem> hostNameToSystemDataMap;
 
     LINFO(std::format("Reading exoplanet data from file '{}'", csvFile));
 
 
-    // If filtering by host, find the hostname column index once for efficiency
-    int hostColumnIndex = -1;
-    if (hostName.has_value()) {
-        for (size_t i = 0; i < columnNames.size(); i++) {
-            if (columnNames[i] == "hostname") {
-                hostColumnIndex = static_cast<int>(i);
-                break;
-            }
+    const bool filterByHost = hostName.has_value() && !hostName->empty();
+    size_t hostColumnIndex = 0;
+    if (filterByHost || hostNameColumn != "hostname") {
+        const auto it = std::find(columnNames.begin(), columnNames.end(), hostNameColumn);
+        if (it == columnNames.end()) {
+            throw lua::LuaError(std::format(
+                "Exoplanet CSV '{}' does not contain the host name column '{}'",
+                csvFile,
+                hostNameColumn
+            ));
         }
+        hostColumnIndex = static_cast<size_t>(std::distance(columnNames.begin(), it));
     }
 
     // Parse the file line by line to compose system information
@@ -288,14 +296,32 @@ std::vector<std::string> hostStarsWithSufficientData() {
     size_t dataRowIndex = 0;
     while (openspace::getline(inputDataFile, row)) {
         dataRowIndex++;
-        // Fast pre-filter by hostname before expensive parsing
-        if (hostName.has_value() && hostColumnIndex >= 0) {
-            std::istringstream ss(row);
-            std::string token;
-            for (int i = 0; i <= hostColumnIndex; i++) {
-                openspace::getline(ss, token, ',');
+        if (filterByHost) {
+            size_t start = 0;
+            for (size_t i = 0; i < hostColumnIndex && start != std::string::npos; i++) {
+                const size_t separator = row.find(',', start);
+                start = separator == std::string::npos ? separator : separator + 1;
             }
-            if (token != hostName.value()) {
+            if (start == std::string::npos || start == row.size()) {
+                continue;
+            }
+
+            const size_t end = row.find(',', start);
+            const std::string_view field =
+                std::string_view(row).substr(start, end - start);
+            size_t nameIndex = 0;
+            bool matches = true;
+            for (const char c : field) {
+                if (c != '"') {
+                    if (nameIndex == hostName->size() || c != (*hostName)[nameIndex]) {
+                        matches = false;
+                        break;
+                    }
+                    nameIndex++;
+                }
+            }
+            // The row parser removes all double quotes from string fields.
+            if (!matches || nameIndex != hostName->size()) {
                 continue;
             }
         }
@@ -306,8 +332,9 @@ std::vector<std::string> hostStarsWithSufficientData() {
                 row,
                 columnNames,
                 "",
-                module->teffToBvConversionFilePath(),
-                module->stellarInclinationColumn()
+                teffBvConversionPath,
+                stellarInclinationColumn,
+                hostNameColumn
             );
         }
         catch (const RuntimeError& error) {
