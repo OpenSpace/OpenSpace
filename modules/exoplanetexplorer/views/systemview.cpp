@@ -30,6 +30,8 @@
 #include <modules/exoplanetexplorer/views/viewhelper.h>
 #include <openspace/engine/globals.h>
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/dictionary.h>
+#include <openspace/misc/dictionaryluaformatter.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/properties/scalar/doubleproperty.h>
@@ -295,17 +297,27 @@ bool SystemViewer::hasSystemBeenAdded(const std::string& host) const {
 }
 
 void SystemViewer::addExoplanetSystem(const std::string& host) {
+    const std::string& hostNameColumn = _dataViewer.dataMapping().hostName;
+    if (hostNameColumn.empty()) {
+        LERRORC("Exoplanet System", "Cannot add a system without a host name column");
+        return;
+    }
+
     if (std::find(_addedHostStars.begin(), _addedHostStars.end(), host) == _addedHostStars.end()) {
         _addedHostStars.push_back(host);
     }
 
-    std::string dataFile = _dataViewer.currentDataFile().string();
-    // Replace backslashes with forward slashes for Lua script compatibility
-    std::replace(dataFile.begin(), dataFile.end(), '\\', '/');
+    Dictionary args;
+    args.setValue("dataFile", _dataViewer.currentDataFile().string());
+    args.setValue("host", host);
+    args.setValue("hostNameColumn", hostNameColumn);
 
     global::scriptEngine->queueScript(std::format(
-        "openspace.exoplanets.loadExoplanetsFromCsv('{}', \"{}\")",
-        dataFile, host
+        "local args = {}; "
+        "openspace.exoplanets.loadExoplanetsFromCsv("
+        "args.dataFile, args.host, args.hostNameColumn)",
+        // Formatlua also handles escaping and formatting the Lua table correctly
+        formatLua(args)
     ));
 }
 

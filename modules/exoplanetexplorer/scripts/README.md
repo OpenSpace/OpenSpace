@@ -34,7 +34,7 @@ This object maps CSV columns to roles used by the tool:
 | `position_type` | No | Coordinate representation: `"equatorial"` (the default) or `"galactic_cartesian"`. |
 | `position_unit` | No | Unit of the equatorial distance value or all three Galactic Cartesian components. Defaults to `"Parsec"`. Accepts a supported distance-unit name or abbreviation, such as `"Lightyear"`, `"ly"`, `"AU"`, `"kpc"`, or `"m"`. |
 | `name` | No | Object display-name column. If omitted or unavailable, the application asks you to choose a column. You can instead select **Use row index** in the mapping window. That produces 1-based names in CSV data-row order. |
-| `hostName` | No | Host-star name. Rows with a non-empty host value are grouped in the system view; without a usable host, opening the system view shows only the selected object. |
+| `host_name` | No | Host-star name. Rows with a non-empty host value are grouped in the system view; without a usable host, opening the system view shows only the selected object. This column is also used when adding a system from the CSV. |
 | `ring_size` | No | Numeric size used to order objects within a host system, where applicable. |
 | `reference_name` | No | Reference label associated with an object. |
 | `reference_link` | No | Reference URL associated with an object. |
