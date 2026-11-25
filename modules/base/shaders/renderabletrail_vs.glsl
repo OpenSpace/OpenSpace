@@ -52,10 +52,9 @@ uniform int stride;
 
 uniform vec4 viewport;
 
-uniform bool useSplitRenderMode;
-uniform int numberOfUniqueVertices;
-uniform int floatingOffset;
 uniform int chunkSize;
+uniform int headVertex;
+uniform dvec3 headPosition;
 
 // Fragile! Keep in sync with RenderableTrail::render
 const int VertexSortingNewestFirst = 0;
@@ -67,22 +66,14 @@ void main() {
   int modId = gl_VertexID;
 
   if ((vertexSortingMethod != VertexSortingNoSorting) && useLineFade) {
-    float id = 0;
-
-    if (useSplitRenderMode) {
-        // Calculates id for when using split render mode (renderableTrailTrajectory)
-        id = float(floatingOffset + modId) / float(max(1, numberOfUniqueVertices - 1));
+    // Account for a potential rolling buffer
+    modId = gl_VertexID - idOffset;
+    if (modId < 0) {
+      modId += nVertices;
     }
-    else {
-        // Account for a potential rolling buffer
-        modId = gl_VertexID - idOffset;
-        if (modId < 0) {
-          modId += nVertices;
-        }
 
-        // Convert the index to a [0,1] range
-        id = float(modId) / float(nVertices);
-    }
+    // Convert the index to a [0,1] range
+    float id = float(modId) / float(nVertices);
 
     if (vertexSortingMethod == VertexSortingNewestFirst) {
       id = 1.0 - id;
@@ -108,10 +99,10 @@ void main() {
     out_data.fade = 1.0;
   }
 
-  dvec3 position = dvec3(in_pointPosition);
-  if (chunkSize > 0) {
+  dvec3 position = headPosition;
+  if (gl_VertexID != headVertex) {
     int anchorIndex = 3 * (gl_VertexID / chunkSize);
-    position += dvec3(
+    position = dvec3(in_pointPosition) + dvec3(
       chunkAnchors[anchorIndex],
       chunkAnchors[anchorIndex + 1],
       chunkAnchors[anchorIndex + 2]

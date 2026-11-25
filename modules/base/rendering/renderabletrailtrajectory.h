@@ -27,7 +27,6 @@
 
 #include <modules/base/rendering/renderabletrail.h>
 
-#include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
@@ -37,13 +36,13 @@ namespace openspace {
 /**
  * This concrete implementation of a RenderableTrail renders a fixed trail, regardless of
  * its shape. The trail is sampled equitemporal (with an interval of _sampleInterval in
- * seconds) between the _startTime and the _endTime. No further update is needed until any
- * of these three values is changed. If _renderFullTrail is true, the entirety of the
- * trail is rendered, regardless of the simulation time. If it is false, the trail is only
- * rendered from the past to the current simulation time, not showing any part of the
- * trail in the future. If _renderFullTrail is false, the current position of the object
- * has to be updated constantly to make the trail connect to the object that has the
- * trail.
+ * seconds, divided by _timeStampSubsamplingFactor) between the _startTime and the
+ * _endTime. No further update is needed until any of these values is changed. If
+ * _renderFullTrail is true, the entirety of the trail is rendered, regardless of the
+ * simulation time. If it is false, the trail is only rendered from the past to the
+ * current simulation time, not showing any part of the trail in the future. While the
+ * simulation time is inside the time range, the trail passes through the object that has
+ * the trail.
  */
 class RenderableTrailTrajectory : public RenderableTrail {
 public:
@@ -57,21 +56,11 @@ public:
     static openspace::Documentation Documentation();
 
 private:
-
     /**
-     * Update vertex buffer when a full sweep is needed.
+     * Samples the entire trail between the start and end time, and uploads the vertices.
      */
-    void updateBuffer();
+    void fullSweep();
 
-    /**
-     * Reset some variables to default state.
-     */
-    void reset();
-
-    /// The start time of the trail
-    StringProperty _startTime;
-    /// The end time of the trail
-    StringProperty _endTime;
     /// The interval (in seconds) between sample points
     DoubleProperty _sampleInterval;
     /// The factor that determines the time stamp subsampling, using different sized
@@ -79,38 +68,9 @@ private:
     IntProperty _timeStampSubsamplingFactor;
     /// Determines whether the full trail should be rendered or the future trail removed
     BoolProperty _renderFullTrail;
-    /// Determines whether accurate trail points are being calculated or not
-    BoolProperty _useAccurateTrail;
-    /// Determines how many vertices around the object that will be replaced during full
-    /// trail rendering
-    IntProperty _nReplacementPoints;
-
-    /// Dirty flag that determines whether the full vertex buffer needs to be resampled
-    bool _needsFullSweep = true;
-
-    /// The conversion of the _startTime into the internal time format
-    double _start = 0.0;
-    /// The conversion of the _endTime into the internal time format
-    double _end = 0.0;
-
-    /// How many points do we need to compute given the distance between the start and end
-    /// date and the desired sample interval
-    unsigned int _nVertices = 0;
-
-    double _totalSampleInterval = 0.0;
-
-    /// Max and min vertex used to calculate the bounding sphere
-    glm::dvec3 _maxVertex;
-    glm::dvec3 _minVertex;
 
     /// Contains all timestamps corresponding to the positions in _vertexArray
     std::vector<double> _timeVector;
-
-    /// Keeps track of all double precision vertices of trails
-    std::vector<TrailVBOLayout<double>> _dVertexArray;
-
-    /// Contains all the points that we will render in model-space
-    std::vector<TrailVBOLayout<float>> _replacementPoints;
 };
 
 } // namespace openspace

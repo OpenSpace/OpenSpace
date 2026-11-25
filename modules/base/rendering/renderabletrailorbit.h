@@ -73,7 +73,7 @@ private:
      * Stores \p position in \p slot. If the chunk of \p slot is not the one that was
      * written to most recently, its anchor is stale and likely far from \p position. The
      * chunk is then re-anchored at \p position, which keeps the points written next to
-     * it precise. This is used both for permanent points and for the floating head.
+     * it precise.
      *
      * \param slot The index in the vertex buffer
      * \param position The position in the local coordinates of the trail
@@ -81,42 +81,13 @@ private:
     void writeVertex(int slot, const glm::dvec3& position);
 
     /**
-     * Makes \p anchor the anchor of \p chunk and recomputes the offsets of its vertices.
+     * Updates the trail to \p time. This might add an arbitrary number of points, drop
+     * the same number of old ones, or sweep the entire trail. The chunks that are changed
+     * are stored in `_dirtyChunks`, and a full sweep sets `_needsFullUpload`.
      *
-     * \param chunk The index of the chunk
-     * \param anchor The new anchor position in the local coordinates of the trail
+     * \param time The time in j2000 seconds
      */
-    void rebaseChunk(int chunk, const glm::dvec3& anchor);
-
-    /**
-     * This structure is returned from the #updateTrails method and gives information
-     * about which parts of the vertex array to update.
-     */
-    struct UpdateReport {
-        /// The entire array was touched in the update
-        static constexpr int All = 0;
-
-        /// If `true` the floating point needs to be updated
-        bool floatingPointNeedsUpdate;
-
-        /// If `true` at least one of their permanent point were touched
-        bool permanentPointsNeedUpdate;
-
-        /// Returns the number of fixed points that were touched in the update method. If
-        /// this value is negative, the newest values were replaced, if positive the
-        /// oldest
-        int nUpdated;
-    };
-
-    /**
-     * Updates the trail based on the new incoming UpdateData information. This function
-     * might update an arbitrary number of values in the vertex buffer and returns an
-     * UpdateReport that will tell the #update method how many values were modified.
-     *
-     * \param data The UpdateData struct that comes from the #update method
-     * \return The UpdateReport containing information which array parts were touched
-     */
-    UpdateReport updateTrails(const UpdateData& data);
+    void updateTrails(double time);
 
     /**
     * Determines which type of render phase the trail is in. Result depends is
@@ -131,21 +102,16 @@ private:
     BoolProperty _forceFullOrbitTrail;
     /// Only shows full trail orbit trail between StartTime and EndTime
     BoolProperty _limitToTimeRange;
-    /// The start time of the trail
-    StringProperty _startTime;
-    /// The end time of the trail
-    StringProperty _endTime;
     /// The orbital period of the RenderableTrail in days
     DoubleProperty _period;
     /// The number of points that should be sampled between _period and now
     IntProperty _resolution;
 
-    /// A dirty flag that determines whether a full sweep (recomputing of all values) is
-    /// necessary
-    bool _needsFullSweep = true;
-    /// A dirty flag to determine whether the index buffer needs to be regenerated and
-    /// then reuploaded
-    bool _indexBufferDirty = true;
+    /// A dirty flag to determine whether the index buffer needs to be reuploaded, which
+    /// is the case when the number of points has changed
+    bool _indexBufferDirty = false;
+    /// A dirty flag to determine whether the entire vertex buffer needs to be uploaded
+    bool _needsFullUpload = true;
 	/// Previous phase such that we can track transitions to other phases
 	PhaseType _previousPhase = PhaseType::Normal;
 
@@ -156,17 +122,11 @@ private:
     /// The time stamp of when the last valid trail was generated
     double _previousTime = 0.0;
 
-    /// The number of consecutive vertices that share one anchor position
-    static constexpr int ChunkSize = 32;
-    /// Double precision copy of the trail points, used to recompute chunk offsets
-    std::vector<glm::dvec3> _positions;
-    /// One anchor per chunk. `_vertexArray` stores each vertex relative to its anchor
-    std::vector<glm::dvec3> _anchors;
-    /// Chunks whose vertices and anchor need to be uploaded in the next update
+    /// Chunks whose vertices and anchor need to be uploaded in the next update, unless
+    /// everything is uploaded
     std::vector<int> _dirtyChunks;
-    /// The chunk that was written to most recently, by a permanent point or by the
-    /// floating head. Its anchor is close to the newest points, so a write into any other
-    /// chunk re-anchors that chunk
+    /// The chunk that was written to most recently. Its anchor is close to the newest
+    /// points, so a write into any other chunk re-anchors that chunk
     int _recentChunk = -1;
 };
 

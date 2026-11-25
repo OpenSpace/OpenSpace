@@ -35,11 +35,12 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <numeric>
 
 namespace {
     using namespace openspace;
+
+    constexpr double Epsilon = 1e-7;
 
     constexpr BoolPropertyInfo ForceFullOrbitTrailInfo = {
         .identifier = "ForceFullOrbitTrail",
@@ -66,22 +67,6 @@ namespace {
         .defaults = {
             .value = true
         }
-    };
-
-    constexpr StringPropertyInfo StartTimeInfo = {
-        .identifier = "StartTime",
-        .name = "Start Time",
-        .description = "The start time for the range of this orbit. The date must be in "
-            "ISO 8601.",
-        .visibility = Visibility::AdvancedUser
-    };
-
-    constexpr StringPropertyInfo EndTimeInfo = {
-        .identifier = "EndTime",
-        .name = "End Time",
-        .description = "The end time for the range of this orbit. The date must be in "
-            "ISO 8601.",
-        .visibility = Visibility::AdvancedUser
     };
 
     constexpr DoublePropertyInfo PeriodInfo = {
@@ -118,10 +103,12 @@ namespace {
 
         std::optional<bool> limitToTimeRange [[codegen::Info(LimitToTimeRangeInfo)]];
 
-        std::optional<std::string> startTime [[codegen::Info(StartTimeInfo),
+        std::optional<std::string> startTime
+            [[codegen::Info(RenderableTrail::StartTimeInfo),
             codegen::annotation("A valid date in ISO 8601 format")]];
 
-        std::optional<std::string> endTime [[codegen::Info(EndTimeInfo),
+        std::optional<std::string> endTime
+            [[codegen::Info(RenderableTrail::EndTimeInfo),
             codegen::annotation("A valid date in ISO 8601 format")]];
 
         double period [[codegen::Info(PeriodInfo), codegen::greater(0.0)]];
@@ -190,280 +177,112 @@ RenderableTrailOrbit::RenderableTrailOrbit(const Dictionary& dictionary)
     : RenderableTrail(dictionary)
     , _forceFullOrbitTrail(ForceFullOrbitTrailInfo)
     , _limitToTimeRange(LimitToTimeRangeInfo)
-    , _startTime(StartTimeInfo)
-    , _endTime(EndTimeInfo)
     , _period(PeriodInfo)
     , _resolution(ResolutionInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    _translation->onParameterChange([this]() { _needsFullSweep = true; });
-
     _forceFullOrbitTrail = p.forceFullOrbitTrail.value_or(_forceFullOrbitTrail);
-    _forceFullOrbitTrail.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
+    _forceFullOrbitTrail.onChange([this]() { _needsFullSweep = true; });
     addProperty(_forceFullOrbitTrail);
 
     _limitToTimeRange = p.limitToTimeRange.value_or(_limitToTimeRange);
-    _limitToTimeRange.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
+    _limitToTimeRange.onChange([this]() { _needsFullSweep = true; });
     addProperty(_limitToTimeRange);
 
     // Start time in ISO 8601 format
     _startTime = p.startTime.value_or(_startTime);
-    _startTime.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
     addProperty(_startTime);
 
     // End time in ISO 8601 format
     _endTime = p.endTime.value_or(_endTime);
-    _endTime.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
     addProperty(_endTime);
 
     // Period is in days
     _period = p.period;
-    _period.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
+    _period.onChange([this]() { _needsFullSweep = true; });
     _period.setExponent(3.f);
     addProperty(_period);
 
     _resolution = p.resolution;
-    _resolution.onChange([&]() {
-        _needsFullSweep = true;
-        _indexBufferDirty = true;
-    });
+    _resolution.onChange([this]() { _needsFullSweep = true; });
     _resolution.setExponent(3.5f);
     addProperty(_resolution);
 
     // We store the vertices with (excluding the wrapping) descending temporal order
-    _primaryRenderInformation.sorting = RenderInformation::VertexSorting::NewestFirst;
-    _primaryRenderInformation.chunkSize = ChunkSize;
+    _renderInformation.sorting = RenderInformation::VertexSorting::NewestFirst;
 }
 
 void RenderableTrailOrbit::initializeGL() {
     RenderableTrail::initializeGL();
 
-    glCreateBuffers(1, &_primaryRenderInformation._vbo);
-    glCreateBuffers(1, &_primaryRenderInformation._ibo);
-    glCreateBuffers(1, &_primaryRenderInformation._anchorBuffer);
-    glCreateVertexArrays(1, &_primaryRenderInformation._vao);
-    glVertexArrayVertexBuffer(
-        _primaryRenderInformation._vao,
-        0,
-        _primaryRenderInformation._vbo,
-        0,
-        sizeof(TrailVBOLayout<float>)
-    );
-    glVertexArrayElementBuffer(
-        _primaryRenderInformation._vao,
-        _primaryRenderInformation._ibo
-    );
+    createBuffers();
 
-    glEnableVertexArrayAttrib(_primaryRenderInformation._vao, 0);
-    glVertexArrayAttribFormat(
-        _primaryRenderInformation._vao,
-        0,
-        3,
-        GL_FLOAT,
-        GL_FALSE,
-        0
+    // Create the index buffer used for the vertex (ring) buffer and attach it
+    glCreateBuffers(1, &_renderInformation._ibo);
+    glVertexArrayElementBuffer(
+        _renderInformation._vao,
+        _renderInformation._ibo
     );
-    glVertexArrayAttribBinding(_primaryRenderInformation._vao, 0, 0);
 }
 
 void RenderableTrailOrbit::deinitializeGL() {
-    glDeleteVertexArrays(1, &_primaryRenderInformation._vao);
-    glDeleteBuffers(1, &_primaryRenderInformation._vbo);
-    glDeleteBuffers(1, &_primaryRenderInformation._ibo);
-    glDeleteBuffers(1, &_primaryRenderInformation._anchorBuffer);
+    deleteBuffers();
 
     RenderableTrail::deinitializeGL();
 }
 
 void RenderableTrailOrbit::update(const UpdateData& data) {
+    const double time = data.time.j2000Seconds();
+
+    // When time stands still (at the iron hill), we don't need to perform any work
+    if (!_needsFullSweep && std::abs(time - _previousTime) < Epsilon) {
+        return;
+    }
+    _previousTime = time;
+
     // Overview:
     //   1. Update trails
     //   2. Update floating position
-    //   3. Determine which parts of the array to upload and upload the data
+    //   3. Upload the parts of the array that changed
 
     // 1
-    // Update the trails; the report contains whether any of the other values has been
-    // touched and if so, how many
-    const UpdateReport report = updateTrails(data);
-    _previousTime = data.time.j2000Seconds();
-
-    // Do not do anything if no point needs to be updated
-    if (!report.permanentPointsNeedUpdate && !report.floatingPointNeedsUpdate) {
-        return;
-    }
+    updateTrails(time); 
 
     // 2
-    const PhaseType phase = trailPhase(data.time.j2000Seconds());
-    if (phase == PhaseType::Normal) {
-        // Write the current location into the floating position
-        writeVertex(_primaryRenderInformation.first, translationPosition(data.time));
+    // The floating position is rendered from a uniform instead of from the vertex buffer
+    if (trailPhase(time) == PhaseType::Normal) {
+        _headVertex = _renderInformation.first;
+        _headPosition = translationPosition(data.time);
+    }
+    else {
+        _headVertex = -1;
     }
 
     // 3
-    if (!report.permanentPointsNeedUpdate) {
-        if (report.floatingPointNeedsUpdate) {
-            // If no other values have been touched, we only need to upload the floating
-            // value
-            glNamedBufferSubData(
-                _primaryRenderInformation._vbo,
-                _primaryRenderInformation.first * sizeof(TrailVBOLayout<float>),
-                sizeof(TrailVBOLayout<float>),
-                _vertexArray.data() + _primaryRenderInformation.first
+    if (_needsFullUpload) {
+        // All of the values have been invalidated, so we need to upload the entire array
+        uploadAll(GL_STREAM_DRAW);
+
+        if (_indexBufferDirty) {
+            // We only need to upload the index buffer if it has been invalidated by
+            // changing the number of values we want to represent
+            glNamedBufferData(
+                _renderInformation._ibo,
+                _indexArray.size() * sizeof(unsigned int),
+                _indexArray.data(),
+                GL_STATIC_DRAW
             );
+            _indexBufferDirty = false;
         }
+        _needsFullUpload = false;
     }
     else {
-        // Otherwise we need to check how many values have been changed
-        if (report.nUpdated == UpdateReport::All) {
-            // If all of the values have been invalidated, we need to upload the entire
-            // array
-            glNamedBufferData(
-                _primaryRenderInformation._vbo,
-                _vertexArray.size() * sizeof(TrailVBOLayout<float>),
-                _vertexArray.data(),
-                GL_STREAM_DRAW
-            );
-
-            if (_indexBufferDirty) {
-                // We only need to upload the index buffer if it has been invalidated by
-                // changing the number of values we want to represent
-                glNamedBufferData(
-                    _primaryRenderInformation._ibo,
-                    _indexArray.size() * sizeof(unsigned int),
-                    _indexArray.data(),
-                    GL_STATIC_DRAW
-                );
-                _indexBufferDirty = false;
-            }
-
-            glNamedBufferData(
-                _primaryRenderInformation._anchorBuffer,
-                _anchors.size() * sizeof(glm::dvec3),
-                _anchors.data(),
-                GL_STREAM_DRAW
-            );
-        }
-        else {
-            // The lambda expression that will upload parts of the array starting at begin
-            // and containing length number of elements
-            auto upload = [this](int begin, int length) {
-                glNamedBufferSubData(
-                    _primaryRenderInformation._vbo,
-                    begin * sizeof(TrailVBOLayout<float>),
-                    sizeof(TrailVBOLayout<float>) * length,
-                    _vertexArray.data() + begin
-                );
-            };
-
-            // Only update the changed ones
-            // Since we are using a ring buffer, the number of updated needed might be
-            // bigger than our current points, which means we have to split the upload
-            // into two calls
-            if (report.nUpdated > 0) {
-                // deltaT is positive, so the pointer is moving backwards and update has
-                // to happen towards the front
-
-                // Starting index
-                const int i = _primaryRenderInformation.first;
-                // Number of values
-                const int n = report.nUpdated + 1; // +1 for the floating position
-                // Total size of the array
-                const int s = _primaryRenderInformation.count;
-
-                if (i + n <= s) {
-                    // The current index is small enough to just use one upload call
-                    upload(i, n);
-                }
-                else {
-                    // The current index is too close to the wrap around part, so we need
-                    // to split the upload into two parts:
-                    // 1. from the current index to the end of the array
-                    // 2. the rest starting from the beginning of the array
-                    const int first = s - i;
-                    const int second = n - first;
-                    upload(i, first);  // 1
-                    upload(0, second); // 2
-                }
-            }
-            else {
-                // `deltaT` is negative, so the pointer is moving forwards
-
-                // The current index
-                const int i = _primaryRenderInformation.first;
-                // Number of values
-                const int n = std::abs(report.nUpdated) + 1; // +1 for the floating pos
-                // Total size of the array
-                const int s = _primaryRenderInformation.count;
-
-                if (i + 1 >= n) {
-                    // The current index is big enough to fit everything into one call
-                    upload(i+1 - n, n);
-                }
-                else {
-                    // The current index is too close to the beginning of the array, so we
-                    // need to split the upload into two parts:
-                    //   1. From the beginning of the array to the current index
-                    //   2. Filling the back of the array with the rest
-                    const int b = n - (i + 1);
-                    upload(0, i + 1); // 1
-                    upload(s-b, b);   // 2
-                }
-            }
-        }
-    }
-
-    // Rebasing a chunk changes all of its vertices and its anchor, also outside of the
-    // ranges uploaded above. A full upload has already included them
-    const bool hasUploadedAll =
-        report.permanentPointsNeedUpdate && report.nUpdated == UpdateReport::All;
-    if (!hasUploadedAll) {
         for (const int chunk : _dirtyChunks) {
-            const int begin = chunk * ChunkSize;
-            const int n = std::min(
-                ChunkSize,
-                static_cast<int>(_positions.size()) - begin
-            );
-            glNamedBufferSubData(
-                _primaryRenderInformation._vbo,
-                begin * sizeof(TrailVBOLayout<float>),
-                sizeof(TrailVBOLayout<float>) * n,
-                _vertexArray.data() + begin
-            );
-            glNamedBufferSubData(
-                _primaryRenderInformation._anchorBuffer,
-                chunk * sizeof(glm::dvec3),
-                sizeof(glm::dvec3),
-                &_anchors[chunk]
-            );
+            uploadChunk(chunk);
         }
     }
     _dirtyChunks.clear();
-}
-
-void RenderableTrailOrbit::rebaseChunk(int chunk, const glm::dvec3& anchor) {
-    _anchors[chunk] = anchor;
-    const int begin = chunk * ChunkSize;
-    const int end = std::min(begin + ChunkSize, static_cast<int>(_positions.size()));
-    for (int i = begin; i < end; i++) {
-        const glm::vec3 offset = glm::vec3(_positions[i] - anchor);
-        _vertexArray[i] = { offset.x, offset.y, offset.z };
-    }
 }
 
 void RenderableTrailOrbit::writeVertex(int slot, const glm::dvec3& position) {
@@ -472,22 +291,26 @@ void RenderableTrailOrbit::writeVertex(int slot, const glm::dvec3& position) {
     if (chunk != _recentChunk) {
         rebaseChunk(chunk, position);
         _recentChunk = chunk;
-        _dirtyChunks.push_back(chunk);
     }
     else {
-        const glm::vec3 offset = glm::vec3(position - _anchors[chunk]);
-        _vertexArray[slot] = { offset.x, offset.y, offset.z };
+        _vertexArray[slot] = glm::vec3(position - _anchors[chunk]);
+    }
+
+    // Consecutive writes are mostly to the same chunk, so this avoids most duplicates
+    if (_dirtyChunks.empty() || _dirtyChunks.back() != chunk) {
+        _dirtyChunks.push_back(chunk);
     }
 }
 
 RenderableTrailOrbit::PhaseType RenderableTrailOrbit::trailPhase(double time) {
+    // The phases need both dates
     const bool missingDates = _startTime.value().empty() || _endTime.value().empty();
     if (!_forceFullOrbitTrail || missingDates) {
         return PhaseType::Normal;
     }
 
-    const double startTime = Time::convertTime(_startTime);
-    const double endTime = Time::convertTime(_endTime);
+    const double startTime = _startJ2000;
+    const double endTime = _endJ2000;
     const double periodSeconds = _period * timeconstants::SecondsPerDay;
     PhaseType phase = PhaseType::Normal;
 
@@ -511,207 +334,143 @@ RenderableTrailOrbit::PhaseType RenderableTrailOrbit::trailPhase(double time) {
     return phase;
 }
 
-RenderableTrailOrbit::UpdateReport RenderableTrailOrbit::updateTrails(
-                                                                   const UpdateData& data)
-{
-    const double time = data.time.j2000Seconds();
+void RenderableTrailOrbit::updateTrails(double time) {
     if (_needsFullSweep) {
         fullSweep(time);
         _previousPhase = trailPhase(time);
-        return {
-            .floatingPointNeedsUpdate = false,
-            .permanentPointsNeedUpdate = true,
-            .nUpdated = UpdateReport::All
-         };
+        return;
     }
 
-    constexpr double Epsilon = 1e-7;
-    // When time stands still (at the iron hill), we don't need to perform any work
-    if (std::abs(time - _previousTime) < Epsilon) {
-        return {
-            .floatingPointNeedsUpdate = false,
-            .permanentPointsNeedUpdate = false,
-            .nUpdated = 0
-        };
+    const PhaseType currentPhase = trailPhase(time);
+    if (currentPhase != PhaseType::Normal) {
+        // _forceFullOrbitTrail = true and PhaseType is Pre, Beginning, Ending or Post.
+        // The trail doesn't move, so it only changes when entering the phase
+        if (_previousPhase != currentPhase) {
+            fullSweep(time);
+        }
+        _previousPhase = currentPhase;
+        return;
     }
+    _previousPhase = currentPhase;
 
     const double periodSeconds = _period * timeconstants::SecondsPerDay;
     const double secondsPerPoint = periodSeconds / (_resolution - 1);
 
-    const PhaseType currentPhase = trailPhase(time);
-    if (currentPhase == PhaseType::Normal) {
-        _previousPhase = currentPhase;
-        // How much time has passed since the last permanent point
-        const double delta = time - _lastPointTime;
+    // How much time has passed since the last permanent point
+    const double delta = time - _lastPointTime;
 
-        // We'd like to test for equality with 0 here, but due to rounding issues, we
-        // won't get there. If this check is not here, we will trigger the positive or
-        // negative branch below even though we don't have to
-        //
-        // This might become a bigger issue if we are starting to look at very short time
-        // intervals
+    // We'd like to test for equality with 0 here, but due to rounding issues, we won't
+    // get there. If this check is not here, we will trigger the positive or negative
+    // branch below even though we don't have to
+    //
+    // This might become a bigger issue if we are starting to look at very short time
+    // intervals
+    if (std::abs(delta) < Epsilon) {
+        return;
+    }
 
-        if (std::abs(delta) < Epsilon) {
-            return {
-                .floatingPointNeedsUpdate = false,
-                .permanentPointsNeedUpdate = false,
-                .nUpdated = 0
-            };
+    if (delta > 0.0) {
+        // See how many new points needs to be generated and check if we require
+        // fullsweep or not. A new permanent point is only dropped if enough (>
+        // secondsPerPoint) time has passed since the last permanent point
+        const bool needsFullSweep =
+            static_cast<long long>(floor(delta / secondsPerPoint))
+            >= static_cast<long long>(_resolution);
+
+        // If we would need to generate more new points than there are total points in
+        // the array, it is faster to regenerate the entire array
+        if (needsFullSweep) {
+            fullSweep(time);
+            return;
         }
 
-        if (delta > 0.0) {
-            // Check whether we need to drop a new permanent point. This is only the case
-            // if enough (> secondsPerPoint) time has passed since the last permanent
-            // point
-            if (std::abs(delta) < secondsPerPoint) {
-                return {
-                    .floatingPointNeedsUpdate = true,
-                    .permanentPointsNeedUpdate = false,
-                    .nUpdated = 0
-                };
+        // Casting to int here is fine since needsFullSweep is false, thus the number
+        // of new points fits within an integer
+        const int nNewPoints = static_cast<int>(floor(delta / secondsPerPoint));
+
+        for (int i = 0; i < nNewPoints; i++) {
+            _lastPointTime += secondsPerPoint;
+
+            // Get the new permanent point and write it into the (previously) floating
+            // location
+            writeVertex(
+                _renderInformation.first,
+                translationPosition(Time(_lastPointTime))
+            );
+
+            // Move the current pointer back one step to be used as the new floating
+            // location
+            --_renderInformation.first;
+            // And loop around if necessary
+            if (_renderInformation.first < 0) {
+                _renderInformation.first += _renderInformation.count;
             }
-
-            // See how many new points needs to be generated and check if we require
-            // fullsweep or not
-            const bool needsFullSweep =
-                static_cast<long long>(floor(delta / secondsPerPoint))
-                >= static_cast<long long>(_resolution);
-
-            // If we would need to generate more new points than there are total points in
-            // the array, it is faster to regenerate the entire array
-            if (needsFullSweep) {
-                fullSweep(time);
-                return {
-                    .floatingPointNeedsUpdate = false,
-                    .permanentPointsNeedUpdate = true,
-                    .nUpdated = UpdateReport::All
-                };
-            }
-
-            // Casting to int here is fine since needsFullSweep is false, thus the number
-            // of new points fits within an integer
-            const int nNewPoints = static_cast<int>(floor(delta / secondsPerPoint));
-
-            for (int i = 0; i < nNewPoints; i++) {
-                _lastPointTime += secondsPerPoint;
-
-                // Get the new permanent point and write it into the (previously) floating
-                // location
-                writeVertex(
-                    _primaryRenderInformation.first,
-                    translationPosition(Time(_lastPointTime))
-                );
-
-                // Move the current pointer back one step to be used as the new floating
-                // location
-                --_primaryRenderInformation.first;
-                // And loop around if necessary
-                if (_primaryRenderInformation.first < 0) {
-                    _primaryRenderInformation.first += _primaryRenderInformation.count;
-                }
-            }
-
-            // The previously oldest permanent point has been moved nNewPoints steps into
-            // the future
-            _firstPointTime += nNewPoints * secondsPerPoint;
-
-            return {
-                .floatingPointNeedsUpdate = false,
-                .permanentPointsNeedUpdate = true,
-                .nUpdated = nNewPoints
-            };
         }
-        else {
-            // See how many new points needs to be generated and check if we require
-            // fullsweep or not. Delta is negative, so we need to invert the ratio
-            const bool needsFullSweep = 
-                std::abs(static_cast<long long>(floor(delta / secondsPerPoint)))
-                >= static_cast<long long>(_resolution);
 
-            // If we would need to generate more new points than there are total points in
-            // the array, it is faster to regenerate the entire array
-            if (needsFullSweep) {
-                fullSweep(time);
-                return {
-                    .floatingPointNeedsUpdate = false,
-                    .permanentPointsNeedUpdate = true,
-                    .nUpdated = UpdateReport::All
-                };
-            }
-
-            // Casting to int here is fine since needsFullSweep is false, thus the number
-            // of new points fits within an integer
-            const int nNewPoints =
-                std::abs(static_cast<int>(floor(delta / secondsPerPoint)));
-
-            for (int i = 0; i < nNewPoints; i++) {
-                _firstPointTime -= secondsPerPoint;
-
-                // Get the new permanent point and write it into the (previously)
-                // floating location
-                writeVertex(
-                    _primaryRenderInformation.first,
-                    translationPosition(Time(_firstPointTime))
-                );
-
-                // if we are on the upper bounds of the array, we start at 0
-                if (_primaryRenderInformation.first ==
-                    _primaryRenderInformation.count - 1)
-                {
-                    // If it is at the beginning, set it to the end first
-                    _primaryRenderInformation.first = 0;
-                }
-                else {
-                    // Move the current pointer forwards one step to be used as the new
-                    // floating
-                    _primaryRenderInformation.first++;
-                }
-            }
-
-            // The previously youngest point has become nNewPoints steps older
-            _lastPointTime -= nNewPoints * secondsPerPoint;
-
-            return {
-                .floatingPointNeedsUpdate = false,
-                .permanentPointsNeedUpdate = true,
-                .nUpdated = -nNewPoints
-            };
-        }
+        // The previously oldest permanent point has been moved nNewPoints steps into
+        // the future
+        _firstPointTime += nNewPoints * secondsPerPoint;
     }
     else {
-        // _forceFullOrbitTrail = true and PhaseType is Pre, Beginning, Ending or Post
-        bool permanentPointsNeedUpdate = false;
-        bool nUpdated = 0;
-        if (_previousPhase != currentPhase) {
+        // See how many new points needs to be generated and check if we require
+        // fullsweep or not. Delta is negative, so we need to invert the ratio
+        const bool needsFullSweep =
+            std::abs(static_cast<long long>(floor(delta / secondsPerPoint)))
+            >= static_cast<long long>(_resolution);
+
+        // If we would need to generate more new points than there are total points in
+        // the array, it is faster to regenerate the entire array
+        if (needsFullSweep) {
             fullSweep(time);
-            permanentPointsNeedUpdate = true;
-            nUpdated = UpdateReport::All;
+            return;
         }
 
-        _previousPhase = currentPhase;
-        return {
-            .floatingPointNeedsUpdate = false,
-            .permanentPointsNeedUpdate = permanentPointsNeedUpdate,
-            .nUpdated = nUpdated
-        };
+        // Casting to int here is fine since needsFullSweep is false, thus the number
+        // of new points fits within an integer
+        const int nNewPoints =
+            std::abs(static_cast<int>(floor(delta / secondsPerPoint)));
+
+        for (int i = 0; i < nNewPoints; i++) {
+            _firstPointTime -= secondsPerPoint;
+
+            // Get the new permanent point and write it into the (previously)
+            // floating location
+            writeVertex(
+                _renderInformation.first,
+                translationPosition(Time(_firstPointTime))
+            );
+
+            // if we are on the upper bounds of the array, we start at 0
+            if (_renderInformation.first == _renderInformation.count - 1) {
+                // If it is at the beginning, set it to the end first
+                _renderInformation.first = 0;
+            }
+            else {
+                // Move the current pointer forwards one step to be used as the new
+                // floating
+                _renderInformation.first++;
+            }
+        }
+
+        // The previously youngest point has become nNewPoints steps older
+        _lastPointTime -= nNewPoints * secondsPerPoint;
     }
 }
 
 void RenderableTrailOrbit::fullSweep(double time) {
-    // Reserve the space for the vertices
-    _vertexArray.clear();
-    _vertexArray.resize(_resolution);
+    updateTimeRange();
+
+    // Reserve the space for the positions. The vertices are created below
     _positions.resize(_resolution);
-    _anchors.resize((_resolution + ChunkSize - 1) / ChunkSize);
-    _dirtyChunks.clear();
 
     // The index buffer stays constant until we change the size of the array
-    if (_indexBufferDirty) {
+    if (_indexArray.size() != 2 * static_cast<size_t>(_resolution.value())) {
         // Create the index buffer and fill it with two ranges for [0, _resolution)
         _indexArray.clear();
         _indexArray.resize(_resolution * 2);
         std::iota(_indexArray.begin(), _indexArray.begin() + _resolution, 0);
         std::iota(_indexArray.begin() + _resolution, _indexArray.end(), 0);
+        _indexBufferDirty = true;
     }
 
     using namespace std::chrono;
@@ -721,13 +480,12 @@ void RenderableTrailOrbit::fullSweep(double time) {
     const PhaseType phase = trailPhase(time);
 
     if ((phase == PhaseType::Beginning) || (phase == PhaseType::Pre)) {
-        time = Time::convertTime(_startTime) + periodSeconds;
+        time = _startJ2000 + periodSeconds;
     }
     else if ((phase == PhaseType::Ending) || (phase == PhaseType::Post)) {
-        time = Time::convertTime(_endTime);
+        time = _endJ2000;
     }
     _lastPointTime = time;
-
 
     for (int i = 0; i < _resolution; i++) {
         _positions[i] = translationPosition(Time(time));
@@ -735,29 +493,19 @@ void RenderableTrailOrbit::fullSweep(double time) {
         time -= secondsPerPoint;
     }
 
-    // The mid-point of a chunk minimizes the largest offset inside of it
-    for (int chunk = 0; chunk < static_cast<int>(_anchors.size()); chunk++) {
-        const int mid = std::min(chunk * ChunkSize + ChunkSize / 2, _resolution - 1);
-        rebaseChunk(chunk, _positions[mid]);
-    }
-    // The head starts in the first chunk, whose anchor is then close enough to it
+    rebaseAllChunks();
+    // The newest points are in the first chunk, whose anchor is close to them
     _recentChunk = 0;
 
-    _primaryRenderInformation.first = 0;
-    _primaryRenderInformation.count = _resolution;
+    _renderInformation.first = 0;
+    _renderInformation.count = _resolution;
 
     _firstPointTime = time + secondsPerPoint;
 
-    // Updating bounding sphere
-    glm::dvec3 maxVertex(-std::numeric_limits<double>::max());
-    glm::dvec3 minVertex(std::numeric_limits<double>::max());
-    for (const glm::dvec3& p : _positions) {
-        maxVertex = glm::max(maxVertex, p);
-        minVertex = glm::min(minVertex, p);
-    }
+    updateBoundingSphere();
 
-    setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.0);
-
+    _dirtyChunks.clear();
+    _needsFullUpload = true;
     _needsFullSweep = false;
 }
 

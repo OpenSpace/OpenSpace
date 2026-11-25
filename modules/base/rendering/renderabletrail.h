@@ -31,6 +31,7 @@
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/misc/optionproperty.h>
+#include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
@@ -49,8 +50,8 @@ class Translation;
  * advance.
  *
  * This class is responsible for the rendering of the vertex buffer objects which are
- * filled by the subclasses. The buffers contain a list of TrailVBOLayout objects that is
- * the three dimensional position for each point along the line.
+ * filled by the subclasses. The buffers contain a list of three dimensional vectors, one
+ * for each point along the line.
  *
  * Trails can be rendered either as lines, as points, or a combination of both with
  * varying colors, line thicknesses, or fading settings. If trails are rendered as points,
@@ -65,8 +66,6 @@ class Translation;
  */
 class RenderableTrail : public Renderable {
 public:
-    const double DISTANCE_CULLING_RADII = 800.0;
-
     struct Appearance : PropertyOwner {
         Appearance();
 
@@ -86,6 +85,24 @@ public:
         FloatProperty lineFadeAmount;
     };
 
+    /// The start and end time of the range that the trail is computed for. These are
+    /// shared by the subclasses, which differ in whether the range is required or not
+    static constexpr StringPropertyInfo StartTimeInfo = {
+        .identifier = "StartTime",
+        .name = "Start time",
+        .description = "The start time for the range of this trail. The date must be in "
+            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
+        .visibility = Visibility::AdvancedUser
+    };
+
+    static constexpr StringPropertyInfo EndTimeInfo = {
+        .identifier = "EndTime",
+        .name = "End time",
+        .description = "The end time for the range of this trail. The date must be in "
+            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
+        .visibility = Visibility::AdvancedUser
+    };
+
     ~RenderableTrail() override = default;
 
     void initialize() override;
@@ -93,9 +110,8 @@ public:
     void deinitializeGL() override;
 
     /**
-     * The render method will set up the shader information and then render first the
-     * information contained in the the `_primaryRenderInformation`, then the optional
-     * `_floatingRenderInformation` using the provided \p data.
+     * The render method will set up the shader information and then render the
+     * information contained in the `_renderInformation` using the provided \p data.
      *
      * \param data The data that is necessary to render this Renderable
      * \param rendererTask A place to store render tasks from this Renderable
@@ -116,17 +132,21 @@ protected:
 
     static openspace::Documentation Documentation();
 
-    /**
-     * The layout of the VBOs (use float if sending as positions to shader).
-     */
-    template <typename T>
-    struct TrailVBOLayout {
-        T x, y, z;
-    };
+    /// The number of consecutive vertices that share one anchor position
+    static constexpr int ChunkSize = 32;
 
     /// The backend storage for the vertex buffer object containing all points for this
+    /// trail. Each vertex is stored as an offset from the anchor of its chunk in
+    /// `_anchors`, which keeps the offsets small enough for float precision
+    std::vector<glm::vec3> _vertexArray;
+
+    /// Double precision copy of the trail points. Used to compute the offsets stored in
+    /// `_vertexArray`
+    std::vector<glm::dvec3> _positions;
+
+    /// One anchor per chunk of `ChunkSize` vertices, in the local coordinates of the
     /// trail
-    std::vector<TrailVBOLayout<float>> _vertexArray;
+    std::vector<glm::dvec3> _anchors;
 
     /// The index array that is potentially used in the draw call. If this is empty, no
     /// element draw call is used
@@ -134,6 +154,21 @@ protected:
 
     /// The Translation object that provides the position of the individual trail points
     mm_unique_ptr<Translation> _translation;
+
+    /// The start time of the trail
+    StringProperty _startTime;
+    /// The end time of the trail
+    StringProperty _endTime;
+
+    /// The start and end time in j2000 seconds, or 0 if the time is not set. These are
+    /// converted from the properties by `updateTimeRange`, which has to be called when
+    /// the trail is resampled
+    double _startJ2000 = 0.0;
+    double _endJ2000 = 0.0;
+
+    /// Dirty flag that determines whether the trail needs to be resampled. Set when the
+    /// translation, the start time or the end time changes
+    bool _needsFullSweep = true;
 
     /**
      * The RenderInformation contains information filled in by the concrete subclasses to
@@ -157,15 +192,8 @@ protected:
         /// Sorting of the vertices; required for correct fading
         VertexSorting sorting = VertexSorting::NoSorting;
 
-        /// Local model matrix transformation, used for rendering in camera space
-        glm::dmat4 _localTransform = glm::dmat4(1.0);
-
-        /// The number of consecutive vertices that share one anchor position, or 0 if
-        /// the vertices are stored relative to the origin of the local coordinates
-        int chunkSize = 0;
-        /// Shader storage buffer with one double precision anchor (three doubles) per
-        /// chunk. The position of a vertex is the anchor of its chunk plus the stored
-        /// offset, which keeps the offsets small enough for float precision
+        /// Shader storage buffer with the `_anchors`, three doubles per chunk. The
+        /// position of a vertex is the anchor of its chunk plus the stored offset
         GLuint _anchorBuffer = 0;
 
         /// The vertex array object for this RenderInformation
@@ -176,36 +204,76 @@ protected:
         GLuint _ibo = 0;
     };
 
-    /// Primary set of information about the main rendering parts
-    RenderInformation _primaryRenderInformation;
-    /// Optional render information that contains information about the last, floating
-    /// part of the trail
-    RenderInformation _floatingRenderInformation;
-    /// Render information that contains information about trail segments after the
-    /// object point (renderableTrailTrajectory)
-    RenderInformation _secondaryRenderInformation;
+    /**
+     * Creates the vertex array object, the vertex buffer and the anchor buffer of
+     * `_renderInformation`. The optional index buffer is not created.
+     */
+    void createBuffers();
 
-    /// Flag used to determine if we use a split trail or not during rendering
-    bool _useSplitRenderMode = false;
-    /// Number of unique vertices used when rendering segmented trails
-    int _nUniqueVertices = 0;
+    /**
+     * Deletes all buffers and the vertex array object of `_renderInformation`.
+     */
+    void deleteBuffers();
+
+    /**
+     * Makes \p anchor the anchor of \p chunk and recomputes the offsets of its vertices
+     * from `_positions`.
+     *
+     * \param chunk The index of the chunk
+     * \param anchor The new anchor position in the local coordinates of the trail
+     */
+    void rebaseChunk(int chunk, const glm::dvec3& anchor);
+
+    /**
+     * Resizes `_vertexArray` and `_anchors` to fit `_positions` and anchors every chunk
+     * at its mid-point.
+     */
+    void rebaseAllChunks();
+
+    /**
+     * Converts `_startTime` and `_endTime` to j2000 seconds, each one if it is set. This
+     * is done when the trail is resampled, as the conversion is not needed more often.
+     */
+    void updateTimeRange();
+
+    /**
+     * Sets the bounding sphere to the extent of `_positions`.
+     */
+    void updateBoundingSphere();
+
+    /**
+     * Uploads all vertices and anchors to the GPU.
+     *
+     * \param usage The OpenGL usage hint of the buffers
+     */
+    void uploadAll(GLenum usage);
+
+    /**
+     * Uploads the vertices and the anchor of \p chunk to the GPU.
+     *
+     * \param chunk The index of the chunk
+     */
+    void uploadChunk(int chunk);
+
+    /// Information about the vertices to render
+    RenderInformation _renderInformation;
+
+    /// The vertex whose position is replaced by `_headPosition` when rendering, or -1 if
+    /// no vertex is replaced. This is the vertex that connects the trail to the object,
+    /// which needs a precision that the float offsets in `_vertexArray` can't give
+    int _headVertex = -1;
+    /// The position of `_headVertex` in the local coordinates of the trail
+    glm::dvec3 _headPosition = glm::dvec3(0.0);
 
 private:
-    void internalRender(bool renderLines, bool renderPoints,
-        const RenderData& data,
-        const glm::dmat4& modelTransform,
-        RenderInformation& info, int nVertices, int ringOffset,
-        bool useSplitRenderMode = false, int numberOfUniqueVertices = 0,
-        int floatingOffset = 0);
-
-   Appearance _appearance;
+    Appearance _appearance;
 
     /// Program object used to render the data stored in RenderInformation
     opengl::ProgramObject* _programObject = nullptr;
     UniformCache(opacity, modelViewTransform, projectionTransform, color, useLineFade,
         lineLength, lineFadeAmount, vertexSortingMethod, idOffset, nVertices, stride,
-        pointSize, renderPhase, viewport, lineWidth, floatingOffset, useSplitRenderMode,
-        numberOfUniqueVertices, chunkSize
+        pointSize, renderPhase, viewport, lineWidth, chunkSize, headVertex,
+        headPosition
     ) _uniformCache;
 };
 

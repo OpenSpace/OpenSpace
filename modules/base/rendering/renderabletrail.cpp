@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 
@@ -228,6 +229,8 @@ RenderableTrail::Appearance::Appearance()
 
 RenderableTrail::RenderableTrail(const Dictionary& dictionary)
     : Renderable(dictionary)
+    , _startTime(StartTimeInfo)
+    , _endTime(EndTimeInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -236,6 +239,10 @@ RenderableTrail::RenderableTrail(const Dictionary& dictionary)
 
     _translation = Translation::createFromDictionary(p.translation);
     addPropertySubOwner(_translation.get());
+    _translation->onParameterChange([this]() { _needsFullSweep = true; });
+
+    _startTime.onChange([this]() { _needsFullSweep = true; });
+    _endTime.onChange([this]() { _needsFullSweep = true; });
 
     _appearance.lineColor = p.color;
     _appearance.lineWidth = p.lineWidth.value_or(_appearance.lineWidth);
@@ -309,126 +316,96 @@ glm::dvec3 RenderableTrail::translationPosition(Time time) const {
     return _translation->position(data);
 }
 
-void RenderableTrail::internalRender(bool renderLines, bool renderPoints,
-                                     const RenderData& data,
-                                     const glm::dmat4& modelTransform,
-                                     RenderInformation& info, int nVertices,
-                                     int ringOffset, bool useSplitRenderMode,
-                                     int numberOfUniqueVertices, int floatingOffset)
-{
-    ZoneScoped;
-
-    // We pass in the model view transformation matrix as double in order to maintain high
-    // precision for vertices; especially for the trails, a high vertex precision is
-    // necessary as they are usually far away from their reference
-    const glm::dmat4 modelViewTransform = calcModelViewTransform(data, modelTransform);
-    _programObject->setUniform(
-        _uniformCache.modelViewTransform,
-        modelViewTransform * info._localTransform
+void RenderableTrail::createBuffers() {
+    glCreateBuffers(1, &_renderInformation._vbo);
+    glCreateBuffers(1, &_renderInformation._anchorBuffer);
+    glCreateVertexArrays(1, &_renderInformation._vao);
+    glVertexArrayVertexBuffer(
+        _renderInformation._vao,
+        0,
+        _renderInformation._vbo,
+        0,
+        sizeof(glm::vec3)
     );
 
-    const int sorting = [](RenderInformation::VertexSorting s) {
-        switch (s) {
-            case RenderInformation::VertexSorting::NewestFirst: return 0;
-            case RenderInformation::VertexSorting::OldestFirst: return 1;
-            case RenderInformation::VertexSorting::NoSorting:   return 2;
-            default:                                         throw MissingCaseException();
-        }
-    }(info.sorting);
+    glEnableVertexArrayAttrib(_renderInformation._vao, 0);
+    glVertexArrayAttribFormat(_renderInformation._vao, 0, 3, GL_FLOAT, GL_FALSE, 0);
+    glVertexArrayAttribBinding(_renderInformation._vao, 0, 0);
+}
 
-    // The vertex sorting method is used to tweak the fading along the trajectory
-    _programObject->setUniform(_uniformCache.vertexSortingMethod, sorting);
+void RenderableTrail::deleteBuffers() {
+    glDeleteVertexArrays(1, &_renderInformation._vao);
+    glDeleteBuffers(1, &_renderInformation._vbo);
+    glDeleteBuffers(1, &_renderInformation._ibo);
+    glDeleteBuffers(1, &_renderInformation._anchorBuffer);
+}
 
-    // This value is subtracted from the vertex id in the case of a potential ring buffer
-    // (as used in RenderableTrailOrbit) to keep the first vertex at its brightest
-    _programObject->setUniform(_uniformCache.idOffset, ringOffset);
+void RenderableTrail::rebaseChunk(int chunk, const glm::dvec3& anchor) {
+    _anchors[chunk] = anchor;
+    const int begin = chunk * ChunkSize;
+    const int end = std::min(begin + ChunkSize, static_cast<int>(_positions.size()));
+    for (int i = begin; i < end; i++) {
+        _vertexArray[i] = glm::vec3(_positions[i] - anchor);
+    }
+}
 
-    _programObject->setUniform(_uniformCache.nVertices, nVertices);
-    _programObject->setUniform(_uniformCache.floatingOffset, floatingOffset);
-    _programObject->setUniform(_uniformCache.chunkSize, info.chunkSize);
-    _programObject->setUniform(_uniformCache.useSplitRenderMode, useSplitRenderMode);
-    _programObject->setUniform(
-        _uniformCache.numberOfUniqueVertices,
-        numberOfUniqueVertices
+void RenderableTrail::rebaseAllChunks() {
+    const int nPositions = static_cast<int>(_positions.size());
+    _vertexArray.resize(nPositions);
+    _anchors.resize((nPositions + ChunkSize - 1) / ChunkSize);
+
+    for (int chunk = 0; chunk < static_cast<int>(_anchors.size()); chunk++) {
+        const int mid = std::min(chunk * ChunkSize + ChunkSize / 2, nPositions - 1);
+        rebaseChunk(chunk, _positions[mid]);
+    }
+}
+
+void RenderableTrail::updateTimeRange() {
+    _startJ2000 = _startTime.value().empty() ? 0.0 : Time::convertTime(_startTime);
+    _endJ2000 = _endTime.value().empty() ? 0.0 : Time::convertTime(_endTime);
+}
+
+void RenderableTrail::updateBoundingSphere() {
+    glm::dvec3 maxVertex(-std::numeric_limits<double>::max());
+    glm::dvec3 minVertex(std::numeric_limits<double>::max());
+    for (const glm::dvec3& p : _positions) {
+        maxVertex = glm::max(maxVertex, p);
+        minVertex = glm::min(minVertex, p);
+    }
+
+    setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.0);
+}
+
+void RenderableTrail::uploadAll(GLenum usage) {
+    glNamedBufferData(
+        _renderInformation._vbo,
+        _vertexArray.size() * sizeof(glm::vec3),
+        _vertexArray.data(),
+        usage
     );
-
-    std::array<GLint, 4> viewport;
-    global::renderEngine->openglStateCache().viewport(viewport.data());
-    _programObject->setUniform(
-        _uniformCache.viewport,
-        static_cast<float>(viewport[0]),
-        static_cast<float>(viewport[1]),
-        static_cast<float>(viewport[2]),
-        static_cast<float>(viewport[3])
+    glNamedBufferData(
+        _renderInformation._anchorBuffer,
+        _anchors.size() * sizeof(glm::dvec3),
+        _anchors.data(),
+        usage
     );
-    _programObject->setUniform(
-        _uniformCache.lineWidth,
-        std::ceil((2.f * 1.f + _appearance.lineWidth) * std::sqrt(2.f))
+}
+
+void RenderableTrail::uploadChunk(int chunk) {
+    const int begin = chunk * ChunkSize;
+    const int n = std::min(ChunkSize, static_cast<int>(_vertexArray.size()) - begin);
+    glNamedBufferSubData(
+        _renderInformation._vbo,
+        begin * sizeof(glm::vec3),
+        sizeof(glm::vec3) * n,
+        _vertexArray.data() + begin
     );
-
-    if (renderPoints) {
-        // The stride parameter determines the distance between larger points and smaller
-        // ones
-        _programObject->setUniform(_uniformCache.stride, info.stride);
-        _programObject->setUniform(_uniformCache.pointSize, _appearance.pointSize);
-    }
-
-    // Fragile! Keep in sync with fragment shader
-    enum RenderPhase {
-        RenderPhaseLines = 0,
-        RenderPhasePoints
-    };
-
-    glBindVertexArray(info._vao);
-
-    opengl::BufferBinding<opengl::bufferbinding::Buffer::ShaderStorage> anchorBinding;
-    if (info.chunkSize > 0) {
-        glBindBufferBase(
-            GL_SHADER_STORAGE_BUFFER,
-            anchorBinding.bindingNumber(),
-            info._anchorBuffer
-        );
-        _programObject->setSsboBinding("ChunkAnchors", anchorBinding.bindingNumber());
-    }
-
-    if (renderLines) {
-        _programObject->setUniform(_uniformCache.renderPhase, RenderPhaseLines);
-        // Subclasses of this renderer might be using the index array or might now be so
-        // we check if there is data available and if there isn't, we use the glDrawArrays
-        // draw call; otherwise the glDrawElements
-        if (info._ibo == 0) {
-            glDrawArrays(
-                GL_LINE_STRIP,
-                info.first,
-                info.count
-            );
-        }
-        else {
-            glDrawElements(
-                GL_LINE_STRIP,
-                info.count,
-                GL_UNSIGNED_INT,
-                reinterpret_cast<void*>(info.first * sizeof(unsigned int))
-            );
-        }
-    }
-    if (renderPoints) {
-        // Subclasses of this renderer might be using the index array or might now be so
-        // we check if there is data available and if there isn't, we use the glDrawArrays
-        // draw call; otherwise the glDrawElements
-        _programObject->setUniform(_uniformCache.renderPhase, RenderPhasePoints);
-        if (info._ibo == 0) {
-            glDrawArrays(GL_POINTS, info.first, info.count);
-        }
-        else {
-            glDrawElements(
-                GL_POINTS,
-                info.count,
-                GL_UNSIGNED_INT,
-                reinterpret_cast<void*>(info.first * sizeof(unsigned int))
-            );
-        }
-    }
+    glNamedBufferSubData(
+        _renderInformation._anchorBuffer,
+        chunk * sizeof(glm::dvec3),
+        sizeof(glm::dvec3),
+        &_anchors[chunk]
+    );
 }
 
 void RenderableTrail::render(const RenderData& data, RendererTasks&) {
@@ -439,6 +416,13 @@ void RenderableTrail::render(const RenderData& data, RendererTasks&) {
 
     const glm::dmat4 modelTransform = calcModelTransform(data);
 
+    // We pass in the model view transformation matrix as double in order to maintain high
+    // precision for vertices; especially for the trails, a high vertex precision is
+    // necessary as they are usually far away from their reference
+    _programObject->setUniform(
+        _uniformCache.modelViewTransform,
+        calcModelViewTransform(data, modelTransform)
+    );
     _programObject->setUniform(
         _uniformCache.projectionTransform,
         data.camera.projectionMatrix()
@@ -455,6 +439,48 @@ void RenderableTrail::render(const RenderData& data, RendererTasks&) {
         _programObject->setUniform(_uniformCache.lineFadeAmount, endPoint);
     }
 
+    const int sorting = [](RenderInformation::VertexSorting s) {
+        switch (s) {
+            case RenderInformation::VertexSorting::NewestFirst: return 0;
+            case RenderInformation::VertexSorting::OldestFirst: return 1;
+            case RenderInformation::VertexSorting::NoSorting:   return 2;
+            default:                                         throw MissingCaseException();
+        }
+    }(_renderInformation.sorting);
+
+    // The vertex sorting method is used to tweak the fading along the trajectory
+    _programObject->setUniform(_uniformCache.vertexSortingMethod, sorting);
+
+    // The index buffer might be used, so we might need to start at an offset
+    const int ringOffset = (_renderInformation._ibo == 0) ? 0 : _renderInformation.first;
+
+    // This value is subtracted from the vertex id in the case of a potential ring buffer
+    // (as used in RenderableTrailOrbit) to keep the first vertex at its brightest
+    _programObject->setUniform(_uniformCache.idOffset, ringOffset);
+
+    // The number of vertices is used to convert the vertex id to a [0,1] range for the
+    // fading. The last vertex is not counted, so that the last segment ends at 1
+    _programObject->setUniform(
+        _uniformCache.nVertices,
+        std::max(1, _renderInformation.count - 1)
+    );
+    _programObject->setUniform(_uniformCache.chunkSize, ChunkSize);
+    _programObject->setUniform(_uniformCache.headVertex, _headVertex);
+    _programObject->setUniform(_uniformCache.headPosition, _headPosition);
+
+    std::array<GLint, 4> viewport;
+    global::renderEngine->openglStateCache().viewport(viewport.data());
+    _programObject->setUniform(
+        _uniformCache.viewport,
+        static_cast<float>(viewport[0]),
+        static_cast<float>(viewport[1]),
+        static_cast<float>(viewport[2]),
+        static_cast<float>(viewport[3])
+    );
+    const float lineWidth =
+        std::ceil((2.f * 1.f + _appearance.lineWidth) * std::sqrt(2.f));
+    _programObject->setUniform(_uniformCache.lineWidth, lineWidth);
+
     glDepthMask(false);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 
@@ -465,111 +491,56 @@ void RenderableTrail::render(const RenderData& data, RendererTasks&) {
                               (_appearance.renderingModes == RenderingModeLinesPoints);
 
     if (renderLines) {
-        glLineWidth(std::ceil((2.f * 1.f + _appearance.lineWidth) * std::sqrt(2.f)));
+        glLineWidth(lineWidth);
     }
     if (renderPoints) {
+        // The stride parameter determines the distance between larger points and smaller
+        // ones
+        _programObject->setUniform(_uniformCache.stride, _renderInformation.stride);
+        _programObject->setUniform(_uniformCache.pointSize, _appearance.pointSize);
         glEnable(GL_PROGRAM_POINT_SIZE);
     }
 
-    // The combined size of vertices; -1 because we duplicate the penultimate point
-    const int totalNumber = _primaryRenderInformation.count +
-                            _floatingRenderInformation.count - 1;
+    // Fragile! Keep in sync with fragment shader
+    enum RenderPhase {
+        RenderPhaseLines = 0,
+        RenderPhasePoints
+    };
 
-    // The primary information might use an index buffer, so we might need to start at an
-    // offset
-    const int primaryOffset = (_primaryRenderInformation._ibo == 0) ?
-        0 :
-        _primaryRenderInformation.first;
+    glBindVertexArray(_renderInformation._vao);
 
-    // Culling
-    //const glm::dvec3 trailPosWorld = glm::dvec3(
-    //    modelTransform * _primaryRenderInformation._localTransform *
-    //    glm::dvec4(0.0, 0.0, 0.0, 1.0)
-    //);
-    //const double distance = glm::distance(trailPosWorld, data.camera.eyePositionVec3());
+    opengl::BufferBinding<opengl::bufferbinding::Buffer::ShaderStorage> anchorBinding;
+    glBindBufferBase(
+        GL_SHADER_STORAGE_BUFFER,
+        anchorBinding.bindingNumber(),
+        _renderInformation._anchorBuffer
+    );
+    _programObject->setSsboBinding("ChunkAnchors", anchorBinding.bindingNumber());
 
-    //if (distance > boundingSphere() * DISTANCE_CULLING_RADII) {
-    //    // Reset
-    //    global::renderEngine->openglStateCache().resetBlendState();
-    //    global::renderEngine->openglStateCache().resetDepthState();
-    //    return;
-    //}
-
-    if (_useSplitRenderMode) {
-        // Splits the trail up into three parts for more accurate rendering of
-        // RenderableTrailTrajectory trails
-
-        internalRender(
-            renderLines,
-            renderPoints,
-            data,
-            modelTransform,
-            _primaryRenderInformation,
-            _primaryRenderInformation.count,
-            _primaryRenderInformation.first,
-            _useSplitRenderMode,
-            _nUniqueVertices
-        );
-
-        const int floatingOffset = std::max(0, _primaryRenderInformation.count - 1);
-        internalRender(
-            renderLines,
-            renderPoints,
-            data,
-            modelTransform,
-            _floatingRenderInformation,
-            _floatingRenderInformation.count,
-            _floatingRenderInformation.first,
-            _useSplitRenderMode,
-            _nUniqueVertices,
-            floatingOffset
-        );
-
-        const int offset = (_floatingRenderInformation.count > 0) ? 1 : 0;
-        internalRender(
-            renderLines,
-            renderPoints,
-            data,
-            modelTransform,
-            _secondaryRenderInformation,
-            _secondaryRenderInformation.count,
-            _secondaryRenderInformation.first,
-            _useSplitRenderMode,
-            _nUniqueVertices,
-            offset
-        );
-
-    }
-    else {
-        // Render the primary batch of vertices
-        internalRender(
-            renderLines,
-            renderPoints,
-            data,
-            modelTransform,
-            _primaryRenderInformation,
-            totalNumber,
-            primaryOffset
-        );
-
-        // The secondary batch is optional. We need to check whether we have any data
-        if (_floatingRenderInformation._vao != 0 && _floatingRenderInformation.count != 0)
-        {
-            internalRender(
-                renderLines,
-                renderPoints,
-                data,
-                modelTransform,
-                _floatingRenderInformation,
-                totalNumber,
-                // -1 because we duplicate the penultimate point between the vertices
-                -(primaryOffset + _primaryRenderInformation.count - 1)
+    // Subclasses of this renderer might be using the index array or might not be so we
+    // check if there is data available and if there isn't, we use the glDrawArrays draw
+    // call; otherwise the glDrawElements
+    const auto draw = [this](GLenum mode) {
+        if (_renderInformation._ibo == 0) {
+            glDrawArrays(mode, _renderInformation.first, _renderInformation.count);
+        }
+        else {
+            glDrawElements(
+                mode,
+                _renderInformation.count,
+                GL_UNSIGNED_INT,
+                reinterpret_cast<void*>(_renderInformation.first * sizeof(unsigned int))
             );
         }
+    };
+
+    if (renderLines) {
+        _programObject->setUniform(_uniformCache.renderPhase, RenderPhaseLines);
+        draw(GL_LINE_STRIP);
     }
-
-
     if (renderPoints) {
+        _programObject->setUniform(_uniformCache.renderPhase, RenderPhasePoints);
+        draw(GL_POINTS);
         glDisable(GL_PROGRAM_POINT_SIZE);
     }
 
