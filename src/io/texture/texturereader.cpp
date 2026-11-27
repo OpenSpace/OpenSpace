@@ -29,6 +29,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/opengl/texture.h>
 #include <stb_image.h>
+#include <algorithm>
 #include <cstring>
 #include <string_view>
 #include <thread>
@@ -223,7 +224,7 @@ ImageInfo imageInfo(const std::filesystem::path& filename) {
 bool isSupportedReadExtension(const std::string& extension) {
     const std::string e = toLowerCase(extension);
     std::vector<std::string> extensions = supportedReadExtensions();
-    return std::find(extensions.begin(), extensions.end(), e) != extensions.end();
+    return std::ranges::find(extensions, e) != extensions.end();
 }
 
 std::vector<std::string> supportedReadExtensions() {

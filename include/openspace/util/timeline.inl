@@ -155,13 +155,9 @@ void Timeline<T>::clearKeyframes() {
 
 template <typename T>
 void Timeline<T>::removeKeyframe(size_t id) {
-    _keyframes.erase(
-        std::remove_if(
-            _keyframes.begin(),
-            _keyframes.end(),
-            [id] (const Keyframe<T>& keyframe) { return keyframe.id == id; }
-        ),
-        _keyframes.end()
+    std::erase_if(
+        _keyframes,
+        [id] (const Keyframe<T>& keyframe) { return keyframe.id == id; }
     );
 }
 

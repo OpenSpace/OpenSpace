@@ -34,6 +34,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <algorithm>
 
 namespace {
     // We want to allow dependencies to be any file type
@@ -180,7 +181,7 @@ void DependenciesWidget::addDependency(const QString& filePath) {
     if (dependencyString.empty()) {
         dependencyString = selectedPath.string();
     }
-    std::replace(dependencyString.begin(), dependencyString.end(), '\\', '/');
+    std::ranges::replace(dependencyString, '\\', '/');
 
     // Avoid duplicates
     for (const std::string& existing : _asset.dependencies) {
@@ -293,7 +294,7 @@ void DependenciesWidget::convertDependencyPath(size_t row, PathType target) {
         converted = rel.string();
     }
 
-    std::replace(converted.begin(), converted.end(), '\\', '/');
+    std::ranges::replace(converted, '\\', '/');
     _asset.dependencies[row] = converted;
     emit assetModified();
 }

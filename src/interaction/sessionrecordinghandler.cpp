@@ -470,7 +470,7 @@ void SessionRecordingHandler::setupPlayback(double startTime) {
 
     std::string startFocusNode =
         std::get<SessionRecording::Entry::Camera>(firstCamera->value).focusNode;
-    auto it = std::find(_loadedNodes.begin(), _loadedNodes.end(), startFocusNode);
+    auto it = std::ranges::find(_loadedNodes, startFocusNode);
     if (it == _loadedNodes.end()) {
         global::openSpaceEngine->setMode(OpenSpaceEngine::Mode::UserControl);
         throw SessionRecordingError(std::format(
@@ -741,7 +741,7 @@ void SessionRecordingHandler::checkIfScriptUsesScenegraphNode(
             script.substr(script.find(',') + 1)
         );
         if (navNode != "nil") {
-            auto it = std::find(_loadedNodes.begin(), _loadedNodes.end(), navNode);
+            auto it = std::ranges::find(_loadedNodes, navNode);
             if (it == _loadedNodes.end()) {
                 LWARNING(std::format(
                     "Playback file contains a property setting of navigation using "
@@ -785,9 +785,8 @@ SessionRecordingHandler::CallbackHandle SessionRecordingHandler::addStateChangeC
 }
 
 void SessionRecordingHandler::removeStateChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _stateChangeCallbacks.begin(),
-        _stateChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _stateChangeCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -826,7 +825,7 @@ std::vector<std::string> SessionRecordingHandler::playbackList() const {
             fileList.push_back(filename);
         }
     }
-    std::sort(fileList.begin(), fileList.end());
+    std::ranges::sort(fileList);
     return fileList;
 }
 

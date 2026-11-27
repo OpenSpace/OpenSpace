@@ -200,9 +200,8 @@ bool WwtCommunicator::isImageCollectionLoaded() const {
 std::deque<std::pair<std::string, double>>::iterator WwtCommunicator::findSelectedImage(
                                                               const std::string& imageUrl)
 {
-    auto it = std::find_if(
-        _selectedImages.begin(),
-        _selectedImages.end(),
+    auto it = std::ranges::find_if(
+        _selectedImages,
         [imageUrl](const std::pair<std::string, double>& pair) {
             return pair.first == imageUrl;
         }

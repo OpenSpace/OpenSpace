@@ -105,7 +105,7 @@ void trimWhitespace(std::string& value) {
     // Trim from the left until the first non-whitespace character
     value.erase(
         value.begin(),
-        std::find_if(value.begin(), value.end(), [](int ch) { return !std::isspace(ch); })
+        std::ranges::find_if(value, [](int ch) { return !std::isspace(ch); })
     );
 
     // Trim from the right until the first non-whitespace character

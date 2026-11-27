@@ -92,9 +92,8 @@ namespace {
         if (name.empty() || ::isdigit(static_cast<unsigned char>(name.front()))) {
             return false;
         }
-        return std::all_of(
-            name.begin(),
-            name.end(),
+        return std::ranges::all_of(
+            name,
             [](char c) { return ::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
         );
     }
@@ -232,9 +231,8 @@ void ScriptEngine::addLibrary(LuaLibrary library) {
     };
 
     // Do we have a library with the same name as the incoming one
-    const auto it = std::find_if(
-        _registeredLibraries.begin(),
-        _registeredLibraries.end(),
+    const auto it = std::ranges::find_if(
+        _registeredLibraries,
         [&library](const LuaLibrary& lib) { return lib.name == library.name; }
     );
 
@@ -247,15 +245,14 @@ void ScriptEngine::addLibrary(LuaLibrary library) {
     }
 
     // If not, we can add it after we sorted it
-    std::sort(library.functions.begin(), library.functions.end(), sortFunc);
+    std::ranges::sort(library.functions, sortFunc);
     _registeredLibraries.push_back(std::move(library));
     std::sort(_registeredLibraries.begin(), _registeredLibraries.end());
 }
 
 bool ScriptEngine::hasLibrary(const std::string& name) {
-    const auto it = std::find_if(
-        _registeredLibraries.begin(),
-        _registeredLibraries.end(),
+    const auto it = std::ranges::find_if(
+        _registeredLibraries,
         [name](const LuaLibrary& i) { return i.name == name; }
     );
     return (it != _registeredLibraries.end());
@@ -748,9 +745,8 @@ void ScriptEngine::registerRepeatedScript(std::string identifier, std::string sc
                                           std::string postScript,
                                           ShouldBeLogged shouldBeLogged)
 {
-    auto it = std::find_if(
-        _repeatedScripts.begin(),
-        _repeatedScripts.end(),
+    auto it = std::ranges::find_if(
+        _repeatedScripts,
         [&identifier](const RepeatedScriptInfo& info) {
             return info.identifier == identifier;
         }
@@ -778,9 +774,8 @@ void ScriptEngine::registerRepeatedScript(std::string identifier, std::string sc
 }
 
 void ScriptEngine::removeRepeatedScript(std::string_view identifier) {
-    auto it = std::find_if(
-        _repeatedScripts.begin(),
-        _repeatedScripts.end(),
+    auto it = std::ranges::find_if(
+        _repeatedScripts,
         [&identifier](const RepeatedScriptInfo& info) {
             return info.identifier == identifier;
         }

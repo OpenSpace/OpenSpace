@@ -300,9 +300,8 @@ TemporalTileProvider::TemporalTileProvider(const Dictionary& dictionary)
 
         using K = double;
         using V = std::string;
-        std::sort(
-            _folder.files.begin(),
-            _folder.files.end(),
+        std::ranges::sort(
+            _folder.files,
             [](const std::pair<K, V>& lhs, const std::pair<K, V>& rhs) {
                 return lhs.first < rhs.first;
             }

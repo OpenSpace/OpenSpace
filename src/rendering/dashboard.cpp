@@ -91,9 +91,8 @@ void Dashboard::addDashboardItem(std::unique_ptr<DashboardItem> item) {
     const std::string& originalIdentifier = item->identifier();
     int suffix = 1;
     while (true) {
-        auto it = std::find_if(
-            _items.begin(),
-            _items.end(),
+        auto it = std::ranges::find_if(
+            _items,
             [&item](const std::unique_ptr<DashboardItem>& i) {
                 return (i->identifier() == item->identifier());
             }
@@ -122,9 +121,8 @@ void Dashboard::removeDashboardItem(int index) {
 }
 
 void Dashboard::removeDashboardItem(const std::string& identifier) {
-    const auto it = std::find_if(
-        _items.begin(),
-        _items.end(),
+    const auto it = std::ranges::find_if(
+        _items,
         [&identifier](const std::unique_ptr<DashboardItem>& i) {
             return i->identifier() == identifier;
         }

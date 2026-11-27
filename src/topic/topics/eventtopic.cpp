@@ -494,9 +494,8 @@ bool EventTopic::isSubscribed() const {
         return false;
     }
 
-    const bool hasActiveSubscription = std::any_of(
-        _subscribedEvents.begin(),
-        _subscribedEvents.end(),
+    const bool hasActiveSubscription = std::ranges::any_of(
+        _subscribedEvents,
         [](const std::pair<const Event::Type, bool>& subscription) {
             return subscription.second;
     });

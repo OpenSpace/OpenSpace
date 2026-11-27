@@ -121,12 +121,9 @@ void RenderableTimeVaryingSphere::extractMandatoryInfoFromSourceFolder() {
         _files.push_back({ std::move(filePath), time, std::move(t) });
     }
 
-    std::sort(
-        _files.begin(),
-        _files.end(),
-        [](const FileData& a, const FileData& b) {
-            return a.time < b.time;
-        }
+    std::ranges::sort(
+        _files,
+        [](const FileData& a, const FileData& b) { return a.time < b.time; }
     );
     // Ensure that there are available and valid source files left
     if (_files.empty()) {

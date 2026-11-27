@@ -389,7 +389,7 @@ std::vector<const ResourceSynchronization*> AssetManager::allSynchronizations() 
 }
 
 bool AssetManager::isRootAsset(const Asset* asset) const {
-    auto it = std::find(_rootAssets.begin(), _rootAssets.end(), asset);
+    auto it = std::ranges::find(_rootAssets, asset);
     return it != _rootAssets.end();
 }
 
@@ -507,9 +507,8 @@ void AssetManager::unloadAsset(Asset* asset) {
     lua_settop(*_luaState, top);
 
 
-    const auto it = std::find_if(
-        _assets.begin(),
-        _assets.end(),
+    const auto it = std::ranges::find_if(
+        _assets,
         [&asset](const std::unique_ptr<Asset>& a) { return a.get() == asset; }
     );
     if (it != _assets.end()) {
@@ -993,11 +992,7 @@ Asset* AssetManager::retrieveAsset(const std::filesystem::path& path,
                 // the load order as it is always guaranteed that the profile assets are
                 // loaded first
                 assert_msg(
-                    std::find(
-                        _rootAssets.begin(),
-                        _rootAssets.end(),
-                        a
-                    ) != _rootAssets.end(),
+                    std::ranges::find(_rootAssets, a) != _rootAssets.end(),
                     "Asset not loaded from profile"
                 );
             }
@@ -1162,7 +1157,7 @@ void AssetManager::updateAssetState(const std::filesystem::path& path,
     }
 
     // We may need to update the `otherAssetPaths` list
-    const auto it = std::find(_otherAssetPaths.begin(), _otherAssetPaths.end(), path);
+    const auto it = std::ranges::find(_otherAssetPaths, path);
     const bool alreadyTracked = it != _otherAssetPaths.end();
 
     // If we we're tracking a now unloaded asset, we need to remove it and notify

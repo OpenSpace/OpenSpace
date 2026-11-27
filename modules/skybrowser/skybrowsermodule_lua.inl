@@ -33,6 +33,8 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scripting/scriptengine.h>
 #include <scn/scan.h>
+#include <algorithm>
+#include <format>
 
 using namespace openspace;
 
@@ -123,10 +125,7 @@ std::string prunedIdentifier(std::string identifier) {
         const ImageData& image = found.value();
         std::string str = image.name;
         // Check if character is ASCII - if it isn't, remove
-        str.erase(
-            std::remove_if(str.begin(), str.end(), [](char c) { return c < 0; }),
-            str.end()
-        );
+        std::erase_if(str, [](char c) { return c < 0; });
         LINFO("Loading image " + str);
         selected->selectImage(image);
 
@@ -483,10 +482,10 @@ std::string prunedIdentifier(std::string identifier) {
     SkyBrowserModule* module = global::moduleEngine->module<SkyBrowserModule>();
 
     int uniqueIdentifier = module->uniqueIdentifierCounter();
-    std::string nameBrowser = "Sky Browser " + std::to_string(uniqueIdentifier);
-    std::string nameTarget = "Sky Target " + std::to_string(uniqueIdentifier);
-    std::string idBrowser = "SkyBrowser" + std::to_string(uniqueIdentifier);
-    std::string idTarget = "SkyTarget" + std::to_string(uniqueIdentifier);
+    std::string nameBrowser = std::format("Sky Browser {}", uniqueIdentifier);
+    std::string nameTarget = std::format("Sky Target {}", uniqueIdentifier);
+    std::string idBrowser = std::format("SkyBrowser{}", uniqueIdentifier);
+    std::string idTarget = std::format("SkyTarget{}", uniqueIdentifier);
     // Determine starting point on screen for the target
     glm::vec3 positionBrowser = glm::vec3(0.f, 0.f, -2.1f);
     glm::vec3 positionTarget = glm::vec3(0.9f, 0.4f, -2.1f);

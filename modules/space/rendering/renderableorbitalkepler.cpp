@@ -54,6 +54,7 @@
 #include <numeric>
 #include <random>
 #include <thread>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -354,9 +355,9 @@ RenderableOrbitalKepler::Appearance::Appearance()
     , outlineWidth(OutlineWidthInfo)
 {
     renderingModes.addOptions({
-        { static_cast<int>(RenderMode::RenderingModeTrail), "Trails" },
-        { static_cast<int>(RenderMode::RenderingModePoint), "Points"},
-        { static_cast<int>(RenderMode::RenderingModePointTrail), "Points and Trails" }
+        { std::to_underlying(RenderMode::RenderingModeTrail), "Trails" },
+        { std::to_underlying(RenderMode::RenderingModePoint), "Points"},
+        { std::to_underlying(RenderMode::RenderingModePointTrail), "Points and Trails" }
     });
     renderingModes.onChange([this]() { isRenderTypeDirty = true; });
     addProperty(renderingModes);
@@ -404,48 +405,48 @@ RenderableOrbitalKepler::RenderableOrbitalKepler(const Dictionary& dict)
         p.pointSizeExponent.value_or(_appearance.pointSizeExponent);
 
     _appearance.pointRenderOption.addOption(
-        static_cast<int>(PointRenderingMode::ViewDirection),
+        std::to_underlying(PointRenderingMode::ViewDirection),
         "Camera View Direction"
     );
     _appearance.pointRenderOption.addOption(
-        static_cast<int>(PointRenderingMode::PositionNormal),
+        std::to_underlying(PointRenderingMode::PositionNormal),
         "Camera Position Normal"
     );
     if (p.pointRenderingMode.has_value()) {
         switch (*p.pointRenderingMode) {
             case Parameters::PointRenderingMode::ViewDirection:
                 _appearance.pointRenderOption =
-                    static_cast<int>(PointRenderingMode::ViewDirection);
+                    std::to_underlying(PointRenderingMode::ViewDirection);
                 break;
             case Parameters::PointRenderingMode::PositionNormal:
                 _appearance.pointRenderOption =
-                    static_cast<int>(PointRenderingMode::PositionNormal);
+                    std::to_underlying(PointRenderingMode::PositionNormal);
                 break;
         }
     }
     else {
         _appearance.pointRenderOption =
-            static_cast<int>(PointRenderingMode::ViewDirection);
+            std::to_underlying(PointRenderingMode::ViewDirection);
     }
 
     if (p.renderingMode.has_value()) {
         switch (*p.renderingMode) {
             case Parameters::RenderingMode::Trail:
                 _appearance.renderingModes =
-                    static_cast<int>(RenderMode::RenderingModeTrail);
+                    std::to_underlying(RenderMode::RenderingModeTrail);
                 break;
             case Parameters::RenderingMode::Point:
                 _appearance.renderingModes =
-                    static_cast<int>(RenderMode::RenderingModePoint);
+                    std::to_underlying(RenderMode::RenderingModePoint);
                 break;
             case Parameters::RenderingMode::PointsTrails:
                 _appearance.renderingModes =
-                    static_cast<int>(RenderMode::RenderingModePointTrail);
+                    std::to_underlying(RenderMode::RenderingModePointTrail);
                 break;
         }
     }
     else {
-        _appearance.renderingModes = static_cast<int>(RenderMode::RenderingModeTrail);
+        _appearance.renderingModes = std::to_underlying(RenderMode::RenderingModeTrail);
     }
     addPropertySubOwner(_appearance);
 
@@ -833,7 +834,7 @@ void RenderableOrbitalKepler::updateBuffers() {
 
     std::vector<int> orbitIdHolder;
     orbitIdHolder.resize(_sizeRender);
-    std::iota(orbitIdHolder.begin(), orbitIdHolder.end(), 0);
+    std::ranges::iota(orbitIdHolder, 0);
 
     std::for_each(
         std::execution::par_unseq,
@@ -912,11 +913,11 @@ void RenderableOrbitalKepler::threadedSegmentCalculations(int threadId,
 
     const int selection = _appearance.renderingModes;
     _renderPoints =
-        selection == static_cast<int>(RenderMode::RenderingModePoint) ||
-        selection == static_cast<int>(RenderMode::RenderingModePointTrail);
+        selection == std::to_underlying(RenderMode::RenderingModePoint) ||
+        selection == std::to_underlying(RenderMode::RenderingModePointTrail);
     _renderTrails =
-        selection == static_cast<int>(RenderMode::RenderingModeTrail) ||
-        selection == static_cast<int>(RenderMode::RenderingModePointTrail);
+        selection == std::to_underlying(RenderMode::RenderingModeTrail) ||
+        selection == std::to_underlying(RenderMode::RenderingModePointTrail);
 
     const float fade = std::pow(
         _appearance.trailFade.maxValue() - _appearance.trailFade,

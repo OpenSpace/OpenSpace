@@ -26,6 +26,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/stringconversion.h>
+#include <algorithm>
 #include <iterator>
 #include <numeric>
 #include <sstream>
@@ -373,7 +374,7 @@ TestResult InListVerifier<T>::operator()(const Dictionary& dict,
         val = dict.value<typename T::Type>(key);
     }
 
-    auto it = std::find(values.begin(), values.end(), val);
+    auto it = std::ranges::find(values, val);
     if (it != values.end()) {
         return { true, {}, {} };
     }
@@ -467,7 +468,7 @@ TestResult NotInListVerifier<T>::operator()(const Dictionary& dict,
         val = dict.value<typename T::Type>(key);
     }
 
-    auto it = std::find(values.begin(), values.end(), val);
+    auto it = std::ranges::find(values, val);
     if (it == values.end()) {
         return { true, {}, {} };
     }

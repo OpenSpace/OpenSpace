@@ -33,6 +33,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <scn/scan.h>
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -166,7 +167,7 @@ namespace {
         assert_msg(!path.empty(), "Path must not be empty");
         assert_msg(std::filesystem::is_regular_file(path), "Path must exist");
 
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), path);
+        auto it = std::ranges::find(_includedFiles, path);
         if (it == _includedFiles.end()) {
             _includedFiles.push_back(path);
         }
@@ -607,7 +608,7 @@ namespace {
 
     void Env::addLineNumber() {
         const std::filesystem::path filename = _inputFiles.back().file;
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), filename);
+        auto it = std::ranges::find(_includedFiles, filename);
         assert_msg(it != _includedFiles.end(), "File not in included files");
 
         std::string_view includeSep;
@@ -702,7 +703,7 @@ void ShaderPreprocessor::addIncludePath(const std::filesystem::path& folderPath)
         "Folder path must be an existing directory"
     );
 
-    const auto it = std::find(_includePaths.begin(), _includePaths.end(), folderPath);
+    const auto it = std::ranges::find(_includePaths, folderPath);
     if (it == _includePaths.end()) {
         _includePaths.push_back(folderPath);
     }

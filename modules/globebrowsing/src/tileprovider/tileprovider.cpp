@@ -29,6 +29,7 @@
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/util/factorymanager.h>
+#include <algorithm>
 #include <filesystem>
 
 namespace {
@@ -239,7 +240,7 @@ ChunkTilePile TileProvider::chunkTilePile(TileIndex tileIndex, int pileSize) {
     assert_msg(pileSize >= 0, "pileSize must be positive");
 
     ChunkTilePile pile;
-    std::fill(pile.begin(), pile.end(), std::nullopt);
+    std::ranges::fill(pile, std::nullopt);
     for (int i = 0; i < pileSize; i++) {
         pile[i] = chunkTile(tileIndex, i);
         if (pile[i]->tile.status == Tile::Status::Unavailable) {

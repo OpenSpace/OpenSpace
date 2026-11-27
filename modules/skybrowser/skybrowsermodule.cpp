@@ -351,15 +351,12 @@ void SkyBrowserModule::removeTargetBrowserPair(const std::string& id) {
         return;
     }
 
-    auto it = std::remove_if(
-        _targetsBrowsers.begin(),
-        _targetsBrowsers.end(),
+    std::erase_if(
+        _targetsBrowsers,
         [&found](const std::unique_ptr<TargetBrowserPair>& pair) {
             return found == pair.get();
         }
     );
-
-    _targetsBrowsers.erase(it, _targetsBrowsers.end());
 }
 
 void SkyBrowserModule::lookAtTarget(const std::string& id) {
@@ -464,9 +461,8 @@ int SkyBrowserModule::nPairs() const {
 }
 
 TargetBrowserPair* SkyBrowserModule::pair(std::string_view id) const {
-    auto it = std::find_if(
-        _targetsBrowsers.begin(),
-        _targetsBrowsers.end(),
+    auto it = std::ranges::find_if(
+        _targetsBrowsers,
         [&id](const std::unique_ptr<TargetBrowserPair>& pair) {
             const bool foundBrowser = pair->browserId() == id;
             const bool foundTarget = pair->targetRenderableId() == id;

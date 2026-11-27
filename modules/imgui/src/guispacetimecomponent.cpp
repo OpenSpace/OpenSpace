@@ -96,9 +96,8 @@ void GuiSpaceTimeComponent::render() {
     std::vector<SceneGraphNode*> nodes =
         global::renderEngine->scene()->allSceneGraphNodes();
 
-    std::sort(
-        nodes.begin(),
-        nodes.end(),
+    std::ranges::sort(
+        nodes,
         [](SceneGraphNode* lhs, SceneGraphNode* rhs) {
             return lhs->guiName() < rhs->guiName();
         }
@@ -111,7 +110,7 @@ void GuiSpaceTimeComponent::render() {
     // Buttons for important SceneGraphNodes
     for (SceneGraphNode* n : nodes) {
         const std::vector<std::string>& tags = n->tags();
-        const auto it = std::find(tags.begin(), tags.end(), "GUI.Interesting");
+        const auto it = std::ranges::find(tags, "GUI.Interesting");
         if (it != tags.end()) {
             const bool pressed = ImGui::Button(n->guiName().c_str());
             ImGui::SameLine();
@@ -137,7 +136,7 @@ void GuiSpaceTimeComponent::render() {
         nodeNames += n->identifier() + '\0';
     }
 
-    const auto iCurrentFocus = std::find(nodes.begin(), nodes.end(), currentFocus);
+    const auto iCurrentFocus = std::ranges::find(nodes, currentFocus);
     if (!nodes.empty()) {
         // Only check if we found the current focus node if we have any nodes at all only
         // then it would be a real error

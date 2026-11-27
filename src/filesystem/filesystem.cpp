@@ -166,7 +166,7 @@ std::filesystem::path FileSystem::expandPathTokens(std::string path,
             }
 
             const std::string token = path.substr(beginning, closingLocation - beginning);
-            const auto it = std::find(ignoredTokens.begin(), ignoredTokens.end(), token);
+            const auto it = std::ranges::find(ignoredTokens, token);
             if (it != ignoredTokens.end()) {
                 // The found token is an ignored one
                 currentPosition = closingLocation;
@@ -367,7 +367,7 @@ std::vector<std::filesystem::path> walkDirectory(const std::filesystem::path& pa
             }
         }
         if (sorted) {
-            std::sort(result.begin(), result.end());
+            std::ranges::sort(result);
         }
     }
     catch (const fs::filesystem_error& e) {

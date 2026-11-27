@@ -28,6 +28,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/stringhelper.h>
+#include <algorithm>
 #include <functional>
 #include <utility>
 

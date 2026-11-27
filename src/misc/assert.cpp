@@ -29,6 +29,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <algorithm>
 #include <cstdlib>
+#include <format>
 #include <iostream>
 #include <utility>
 #include <vector>
@@ -43,7 +44,7 @@ namespace {
     std::vector<std::string> PermanentlyIgnoredAsserts;
 
     std::string hashing(const std::string& file, int line) {
-        return file + "||" + std::to_string(line);
+        return std::format("{}||{}", file, line);
     }
 
     void addPermanentlyIgnoredAssert(const std::string& file, int line) {

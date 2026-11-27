@@ -115,7 +115,7 @@ void ProgramObject::attachObject(std::shared_ptr<ShaderObject> shaderObject) {
 
 void ProgramObject::detachObject(const std::shared_ptr<ShaderObject>& shaderObject) {
     assert_msg(shaderObject, "ShaderObject must not be nullptr");
-    auto it = std::find(_shaderObjects.begin(), _shaderObjects.end(), shaderObject);
+    auto it = std::ranges::find(_shaderObjects, shaderObject);
     assert_msg(it != _shaderObjects.end(), "ShaderObject must have been registered");
 
     glDetachShader(_id, *shaderObject);

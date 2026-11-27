@@ -28,6 +28,7 @@
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/scene/scene.h>
 #include <openspace/scripting/scriptengine.h>
+#include <format>
 
 using namespace openspace;
 
@@ -197,7 +198,7 @@ constexpr glm::vec3 OrientationLineColor = glm::vec3(0.0, 1.0, 1.0);
 
     for (size_t i = 0; i < points.size(); i++) {
         const std::string& node = "{"
-            "Identifier = 'ControlPoint_" + std::to_string(i) + "',"
+            "Identifier = " + std::format("'ControlPoint_{}',", i) +
             "Parent = '" + RenderedPointsIdentifier + "',"
             "Transform = { "
                 "Translation = {"
@@ -213,7 +214,7 @@ constexpr glm::vec3 OrientationLineColor = glm::vec3(0.0, 1.0, 1.0);
                 "Texture = " + colorTexturePath + ""
             "},"
             "GUI = {"
-                "Name = 'Control Point " + std::to_string(i) + "',"
+                "Name = 'Control Point " + std::format("{}", i) + "',"
                 "Path = '" + guiPath + "'"
             "}"
         "}";

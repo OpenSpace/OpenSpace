@@ -52,6 +52,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -948,7 +949,7 @@ void SceneGraphNode::render(const RenderData& data, RendererTasks& tasks) {
     }
 
     const bool isInStickerBin =
-        data.renderBinMask & static_cast<int>(Renderable::RenderBin::Sticker);
+        data.renderBinMask & std::to_underlying(Renderable::RenderBin::Sticker);
     if (_showDebugSphere && isInStickerBin) [[unlikely]] {
         if (const double bs = boundingSphere();  bs > 0.0) {
             renderDebugSphere(data.camera, bs, glm::vec4(0.5f, 0.15f, 0.5f, 0.75f));
@@ -1039,9 +1040,8 @@ mm_unique_ptr<SceneGraphNode> SceneGraphNode::detachChild(SceneGraphNode& child)
     );
     assert_msg(child._parent != nullptr, "Node must be attached to a parent");
 
-    const auto iter = std::find_if(
-        _children.begin(),
-        _children.end(),
+    const auto iter = std::ranges::find_if(
+        _children,
         [&child] (const mm_unique_ptr<SceneGraphNode>& c) {
             return &child == c.get();
         }
@@ -1089,18 +1089,8 @@ void SceneGraphNode::addDependency(SceneGraphNode& dependency) {
 }
 
 void SceneGraphNode::removeDependency(SceneGraphNode& dependency) {
-    dependency._dependentNodes.erase(
-        std::remove(
-            dependency._dependentNodes.begin(),
-            dependency._dependentNodes.end(),
-            this
-        ),
-        dependency._dependentNodes.end()
-    );
-    _dependencies.erase(
-        std::remove(_dependencies.begin(), _dependencies.end(), &dependency),
-        _dependencies.end()
-    );
+    std::erase(dependency._dependentNodes, this);
+    std::erase(_dependencies, &dependency);
 
     if (_scene) {
         _scene->markNodeRegistryDirty();

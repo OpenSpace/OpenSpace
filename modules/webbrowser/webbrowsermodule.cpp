@@ -231,7 +231,7 @@ void WebBrowserModule::removeBrowser(BrowserInstance* browser) {
     if (!_enabled) {
         return;
     }
-    const auto p = std::find(_browsers.begin(), _browsers.end(), browser);
+    const auto p = std::ranges::find(_browsers, browser);
     if (p != _browsers.end()) {
         _browsers.erase(p);
     }

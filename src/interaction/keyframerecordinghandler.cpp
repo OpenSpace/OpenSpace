@@ -133,9 +133,8 @@ void KeyframeRecordingHandler::moveKeyframe(int index, double sequenceTime) {
     }
 
     _timeline.entries[index].timestamp = sequenceTime;
-    std::sort(
-        _timeline.entries.begin(),
-        _timeline.entries.end(),
+    std::ranges::sort(
+        _timeline.entries,
         [](const SessionRecording::Entry& lhs, const SessionRecording::Entry& rhs) {
             return lhs.timestamp < rhs.timestamp;
         }

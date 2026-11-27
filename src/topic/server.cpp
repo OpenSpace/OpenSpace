@@ -69,6 +69,7 @@
 #include <optional>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 
 namespace {
     constexpr std::string_view _loggerCat = "Server";
@@ -128,9 +129,8 @@ Server::~Server() {
 
 ServerInterface* Server::serverInterfaceByIdentifier(const std::string& identifier)
 {
-    const auto si = std::find_if(
-        _interfaces.begin(),
-        _interfaces.end(),
+    const auto si = std::ranges::find_if(
+        _interfaces,
         [identifier](std::unique_ptr<ServerInterface>& i) {
             return i->identifier() == identifier;
         }
@@ -249,15 +249,11 @@ void Server::cleanUpFinishedThreads() {
     }
 
     if (!_connections.empty()) {
-        _connections.erase(
-            std::remove_if(
-                _connections.begin(),
-                _connections.end(),
-                [](const ConnectionData& connectionData) {
-                    return connectionData.isMarkedForRemoval;
-                }
-            ),
-            _connections.end()
+        std::erase_if(
+            _connections,
+            [](const ConnectionData& connectionData) {
+                return connectionData.isMarkedForRemoval;
+            }
         );
     }
 }
@@ -273,7 +269,7 @@ void Server::disconnectAll() {
         Connection& connection = *connectionData.connection;
         if (connection.socket() && connection.socket()->isConnected()) {
             connection.socket()->disconnect(
-                static_cast<int>(io::WebSocket::ClosingReason::ClosingAll)
+                std::to_underlying(io::WebSocket::ClosingReason::ClosingAll)
             );
         }
     }
@@ -328,9 +324,8 @@ Server::CallbackHandle Server::addPreSyncCallback(CallbackFunction cb) {
 }
 
 void Server::removePreSyncCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _preSyncCallbacks.begin(),
-        _preSyncCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _preSyncCallbacks,
         [handle](const std::pair<CallbackHandle, CallbackFunction>& cb) {
             return cb.first == handle;
         }

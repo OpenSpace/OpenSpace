@@ -212,7 +212,7 @@ void BrickManager::buildBrickList(BufferIndex bufferIndex, std::vector<int>& bri
     }
 
     // Brick list is build, reset coordinate list
-    std::fill(_usedCoords[bufferIndex].begin(), _usedCoords[bufferIndex].end(), false);
+    std::ranges::fill(_usedCoords[bufferIndex], false);
 }
 
 void BrickManager::fillVolume(float* in, float* out, unsigned int x, unsigned int y,

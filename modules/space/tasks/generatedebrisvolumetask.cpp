@@ -35,6 +35,8 @@
 #include <openspace/misc/dictionaryluaformatter.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/spicemanager.h>
+#include <algorithm>
+#include <format>
 #include <fstream>
 #include <queue>
 
@@ -79,10 +81,10 @@ int countDays(int year) {
     }
 
     // Get the position of the most recent leap year
-    const auto lb = std::lower_bound(LeapYears.begin(), LeapYears.end(), year);
+    const auto lb = std::ranges::lower_bound(LeapYears, year);
 
     // Get the position of the epoch
-    const auto y2000 = std::find(LeapYears.begin(), LeapYears.end(), Epoch);
+    const auto y2000 = std::ranges::find(LeapYears, Epoch);
 
     // The distance between the two iterators gives us the number of leap years
     const int nLeapYears = static_cast<int>(std::abs(std::distance(y2000, lb)));
@@ -213,11 +215,7 @@ double epochFromSubstring(const std::string& epochString) {
     double daysInYear = std::atof(epochString.substr(2).c_str());
 
     // 2.b
-    const bool isInLeapYear = std::find(
-        LeapYears.begin(),
-        LeapYears.end(),
-        year
-    ) != LeapYears.end();
+    const bool isInLeapYear = std::ranges::find(LeapYears, year) != LeapYears.end();
     if (isInLeapYear && daysInYear >= 60) {
         // We are in a leap year, so we have an effective day more if we are
         // beyond the end of february (= 31+29 days)
@@ -738,11 +736,11 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
 
         size_t lastIndex = _rawVolumeOutputPath.find_last_of(".");
         std::string rawOutputName = _rawVolumeOutputPath.substr(0, lastIndex);
-        rawOutputName += std::to_string(i) + ".rawvolume";
+        rawOutputName += std::format("{}.rawvolume", i);
 
         lastIndex = _dictionaryOutputPath.find_last_of(".");
         std::string dictionaryOutputName = _dictionaryOutputPath.substr(0, lastIndex);
-        dictionaryOutputName += std::to_string(i) + ".dictionary";
+        dictionaryOutputName += std::format("{}.dictionary", i);
 
         filesystem::File file(rawOutputName);
         const std::string directory = file.directoryName();

@@ -42,6 +42,7 @@
 #include <iterator>
 #include <optional>
 #include <sstream>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -241,16 +242,16 @@ RenderableTimeVaryingFitsSphere::RenderableTimeVaryingFitsSphere(
     }
 
     _textureFilterProperty.addOptions({
-        { static_cast<int>(opengl::Texture::FilterMode::Nearest), "No Filter" },
-        { static_cast<int>(opengl::Texture::FilterMode::Linear), "Linear smoothing" }
+        { std::to_underlying(opengl::Texture::FilterMode::Nearest), "No Filter" },
+        { std::to_underlying(opengl::Texture::FilterMode::Linear), "Linear smoothing" }
     });
-    _textureFilterProperty = static_cast<int>(opengl::Texture::FilterMode::Nearest);
+    _textureFilterProperty = std::to_underlying(opengl::Texture::FilterMode::Nearest);
 
     _renderForever = p.showAtAllTimes.value_or(_renderForever);
 
     _textureFilterProperty.onChange([this]() {
         switch (_textureFilterProperty) {
-            case static_cast<int>(opengl::Texture::FilterMode::Nearest):
+            case std::to_underlying(opengl::Texture::FilterMode::Nearest):
                 for (File& file : _files) {
                     if (file.texture) {
                         // @TODO (2026-02-19, abock) This should be replaced with a
@@ -261,7 +262,7 @@ RenderableTimeVaryingFitsSphere::RenderableTimeVaryingFitsSphere(
                     }
                 }
                 break;
-            case static_cast<int>(opengl::Texture::FilterMode::Linear):
+            case std::to_underlying(opengl::Texture::FilterMode::Linear):
                 for (File& file : _files) {
                     if (file.texture) {
                         // @TODO (2026-02-19, abock) This should be replaced with a
@@ -411,12 +412,12 @@ void RenderableTimeVaryingFitsSphere::readFileFromFits(std::filesystem::path pat
     }
 
     using FilterMode = opengl::Texture::FilterMode;
-    if (_textureFilterProperty == static_cast<int>(FilterMode::Nearest)) {
+    if (_textureFilterProperty == std::to_underlying(FilterMode::Nearest)) {
         // @TODO (2026-02-19, abock) This should be replaced with a sampler at some point
         glTextureParameteri(*t, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTextureParameteri(*t, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
-    else if (_textureFilterProperty == static_cast<int>(FilterMode::Linear)) {
+    else if (_textureFilterProperty == std::to_underlying(FilterMode::Linear)) {
         // @TODO (2026-02-19, abock) This should be replaced with a sampler at some point
         glTextureParameteri(*t, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTextureParameteri(*t, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -464,8 +465,8 @@ glm::vec2 RenderableTimeVaryingFitsSphere::minMaxTextureDataValues(
     }
     t->clearDownloadedTexture();
     if (!pixelValues.empty()) {
-        float min = *std::min_element(pixelValues.begin(), pixelValues.end());
-        float max = *std::max_element(pixelValues.begin(), pixelValues.end());
+        float min = *std::ranges::min_element(pixelValues);
+        float max = *std::ranges::max_element(pixelValues);
         return glm::vec2(min, max);
     }
     else {
@@ -549,10 +550,11 @@ void RenderableTimeVaryingFitsSphere::update(const UpdateData& data) {
                 file.texture =
                     loadTextureFromFits(file.path, _fitsLayerName, minMax);
                 using FilterMode = opengl::Texture::FilterMode;
-                if (_textureFilterProperty == static_cast<int>(FilterMode::Nearest)) {
+                if (_textureFilterProperty == std::to_underlying(FilterMode::Nearest)) {
                     //file.texture->setFilter(FilterMode::Nearest);
                 }
-                else if (_textureFilterProperty == static_cast<int>(FilterMode::Linear)) {
+                else if (_textureFilterProperty == std::to_underlying(FilterMode::Linear))
+                {
                     //file.texture->setFilter(FilterMode::Linear);
                 }
                 file.status = File::FileStatus::Loaded;
@@ -701,8 +703,7 @@ void RenderableTimeVaryingFitsSphere::loadTexture() {
 
 void RenderableTimeVaryingFitsSphere::trackOldest(File& file) {
     if (file.status == File::FileStatus::Loaded) {
-        std::deque<File*>::iterator it =
-            std::find(_loadedFiles.begin(), _loadedFiles.end(), &file);
+        std::deque<File*>::iterator it = std::ranges::find(_loadedFiles, &file);
         if (it == _loadedFiles.end()) {
             _loadedFiles.push_back(&file);
         }

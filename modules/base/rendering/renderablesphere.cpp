@@ -43,6 +43,7 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -289,25 +290,25 @@ RenderableSphere::RenderableSphere(const Dictionary& dictionary,
     addProperty(_segments);
 
     _orientation.addOptions({
-        { static_cast<int>(Orientation::Outside), "Outside" },
-        { static_cast<int>(Orientation::Inside), "Inside" },
-        { static_cast<int>(Orientation::Both), "Both" }
+        { std::to_underlying(Orientation::Outside), "Outside" },
+        { std::to_underlying(Orientation::Inside), "Inside" },
+        { std::to_underlying(Orientation::Both), "Both" }
     });
     _orientation = p.orientation.has_value() ?
         static_cast<int>(codegen::map<Orientation>(*p.orientation)):
-        static_cast<int>(Orientation::Outside);
+        std::to_underlying(Orientation::Outside);
     addProperty(_orientation);
 
     _mirrorTexture = p.mirrorTexture.value_or(_mirrorTexture);
     addProperty(_mirrorTexture);
 
     _textureProjection.addOptions({
-        { static_cast<int>(TextureProjection::Equirectangular), "Equirectangular" },
-        { static_cast<int>(TextureProjection::AngularFisheye), "Angular Fisheye" }
+        { std::to_underlying(TextureProjection::Equirectangular), "Equirectangular" },
+        { std::to_underlying(TextureProjection::AngularFisheye), "Angular Fisheye" }
     });
     _textureProjection = p.textureProjection.has_value() ?
         static_cast<int>(codegen::map<TextureProjection>(*p.textureProjection)) :
-        static_cast<int>(TextureProjection::Equirectangular);
+        std::to_underlying(TextureProjection::Equirectangular);
     addProperty(_textureProjection);
 
     _disableFadeInDistance = p.disableFadeInOut.value_or(_disableFadeInDistance);

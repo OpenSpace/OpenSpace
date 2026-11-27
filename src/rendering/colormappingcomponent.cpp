@@ -296,7 +296,7 @@ ColorMappingComponent::ColorMappingComponent()
 
     invert.onChange([this]() {
         // Invert the entries of the colormap
-        std::reverse(_colorMap.entries.begin(), _colorMap.entries.end());
+        std::ranges::reverse(_colorMap.entries);
         _colorMapTextureIsDirty = true;
     });
     addProperty(invert);

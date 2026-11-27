@@ -38,6 +38,7 @@
 #include <openspace/util/updatestructures.h>
 #include <md_filter.h>
 #include <md_util.h>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -407,9 +408,9 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     addProperty(_animationSpeed);
 
     _animationRepeatMode.addOptions({
-        { static_cast<int>(AnimationRepeatMode::PingPong), "PingPong" },
-        { static_cast<int>(AnimationRepeatMode::Wrap), "Wrap" },
-        { static_cast<int>(AnimationRepeatMode::Clamp), "Clamp" }
+        { std::to_underlying(AnimationRepeatMode::PingPong), "PingPong" },
+        { std::to_underlying(AnimationRepeatMode::Wrap), "Wrap" },
+        { std::to_underlying(AnimationRepeatMode::Clamp), "Clamp" }
     });
     _animationRepeatMode = static_cast<int>(
         codegen::map<AnimationRepeatMode>(
@@ -753,10 +754,10 @@ RenderableMolecule::Representation::Representation(size_t number,
     addProperty(enabled);
 
     type.addOptions({
-        { static_cast<int>(molecule::rep::Type::SpaceFill), "SpaceFill" },
-        { static_cast<int>(molecule::rep::Type::Licorice), "Licorice" },
-        { static_cast<int>(molecule::rep::Type::Ribbons), "Ribbons" },
-        { static_cast<int>(molecule::rep::Type::Cartoon), "Cartoon" }
+        { std::to_underlying(molecule::rep::Type::SpaceFill), "SpaceFill" },
+        { std::to_underlying(molecule::rep::Type::Licorice), "Licorice" },
+        { std::to_underlying(molecule::rep::Type::Ribbons), "Ribbons" },
+        { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" }
     });
     type = static_cast<int>(type_);
     type.onChange([&]() {
@@ -769,17 +770,17 @@ RenderableMolecule::Representation::Representation(size_t number,
     addProperty(type);
 
     color.addOptions({
-        { static_cast<int>(molecule::rep::Color::Cpk), "CPK" },
-        { static_cast<int>(molecule::rep::Color::AtomIndex), "Atom Index" },
-        { static_cast<int>(molecule::rep::Color::ResId), "Residue ID" },
-        { static_cast<int>(molecule::rep::Color::ResIndex), "Residue Index" },
-        { static_cast<int>(molecule::rep::Color::ChainId), "Chain ID" },
-        { static_cast<int>(molecule::rep::Color::ChainIndex), "Chain Index" },
+        { std::to_underlying(molecule::rep::Color::Cpk), "CPK" },
+        { std::to_underlying(molecule::rep::Color::AtomIndex), "Atom Index" },
+        { std::to_underlying(molecule::rep::Color::ResId), "Residue ID" },
+        { std::to_underlying(molecule::rep::Color::ResIndex), "Residue Index" },
+        { std::to_underlying(molecule::rep::Color::ChainId), "Chain ID" },
+        { std::to_underlying(molecule::rep::Color::ChainIndex), "Chain Index" },
         {
-            static_cast<int>(molecule::rep::Color::SecondaryStructure),
+            std::to_underlying(molecule::rep::Color::SecondaryStructure),
             "Secondary Structure"
         },
-        { static_cast<int>(molecule::rep::Color::Uniform), "Uniform" }
+        { std::to_underlying(molecule::rep::Color::Uniform), "Uniform" }
     });
     color = static_cast<int>(color_);
     color.onChange([&]() {

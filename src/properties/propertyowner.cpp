@@ -108,9 +108,8 @@ std::vector<PropertyOwner*> PropertyOwner::subownersRecursive() const {
 }
 
 Property* PropertyOwner::property(std::string_view uri) const {
-    auto it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    auto it = std::ranges::find_if(
+        _properties,
         [&uri](Property* prop) { return prop->identifier() == uri; }
     );
 
@@ -187,12 +186,7 @@ PropertyOwner* PropertyOwner::owner() const {
 bool PropertyOwner::hasProperty(const Property* prop) const {
     precondition(prop != nullptr, "prop must not be nullptr");
 
-    std::vector<Property*>::const_iterator it = std::find(
-        _properties.begin(),
-        _properties.end(),
-        prop
-    );
-
+    std::vector<Property*>::const_iterator it = std::ranges::find(_properties, prop);
     return it != _properties.end();
 }
 
@@ -201,9 +195,8 @@ const std::vector<PropertyOwner*>& PropertyOwner::propertySubOwners() const {
 }
 
 PropertyOwner* PropertyOwner::propertySubOwner(std::string_view identifier) const {
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [&identifier](PropertyOwner* owner) { return owner->identifier() == identifier; }
     );
 
@@ -233,9 +226,8 @@ void PropertyOwner::addProperty(Property* prop) {
         return;
     }
     // See if we can find the identifier of the property to add in the properties list
-    std::vector<Property*>::const_iterator it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    std::vector<Property*>::const_iterator it = std::ranges::find_if(
+        _properties,
         [id = prop->identifier()](Property* p) { return p->identifier() == id; }
     );
 
@@ -284,9 +276,8 @@ void PropertyOwner::addPropertySubOwner(PropertyOwner* owner) {
     );
 
     // See if we can find the name of the propertyowner to add using the lower bound
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [identifier = owner->identifier()](PropertyOwner* o) {
             return o->identifier() == identifier;
         }
@@ -333,9 +324,8 @@ void PropertyOwner::removeProperty(Property* prop) {
     precondition(prop != nullptr, "prop must not be nullptr");
 
     // See if we can find the identifier of the property to add in the properties list
-    std::vector<Property*>::const_iterator it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    std::vector<Property*>::const_iterator it = std::ranges::find_if(
+        _properties,
         [id = prop->identifier()](Property* p) { return p->identifier() == id; }
     );
 
@@ -365,9 +355,8 @@ void PropertyOwner::removePropertySubOwner(PropertyOwner* owner) {
     precondition(owner != nullptr, "owner must not be nullptr");
 
     // See if we can find the name of the PropertyOwner to add
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [identifier = owner->identifier()](PropertyOwner* o) {
             return o->identifier() == identifier;
         }
@@ -452,7 +441,7 @@ void PropertyOwner::addTag(std::string tag) {
 }
 
 void PropertyOwner::removeTag(const std::string& tag) {
-    _tags.erase(std::remove(_tags.begin(), _tags.end(), tag), _tags.end());
+    std::erase(_tags, tag);
 }
 
 void PropertyOwner::updateUriCaches() {

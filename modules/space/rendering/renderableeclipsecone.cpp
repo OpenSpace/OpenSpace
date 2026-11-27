@@ -394,9 +394,8 @@ void RenderableEclipseCone::createCone(double et) {
     // rotating, which causes a mismatch in the direction calculations. In order to
     // prevent that, we rotate the positions so that the point with the highest z
     // component is always the first point
-    auto it = std::max_element(
-        resSrc.terminatorPoints.begin(),
-        resSrc.terminatorPoints.end(),
+    auto it = std::ranges::max_element(
+        resSrc.terminatorPoints,
         [](const glm::dvec3& p1, const glm::dvec3& p2) { return p1.z > p2.z; }
     );
     std::rotate(resSrc.terminatorPoints.begin(), it, resSrc.terminatorPoints.end());
@@ -422,9 +421,8 @@ void RenderableEclipseCone::createCone(double et) {
     }
 
     // 2a. Doing the same as in 1a
-    auto jt = std::max_element(
-        resDst.terminatorPoints.begin(),
-        resDst.terminatorPoints.end(),
+    auto jt = std::ranges::max_element(
+        resDst.terminatorPoints,
         [](const glm::dvec3& p1, const glm::dvec3& p2) { return p1.z > p2.z; }
     );
     std::rotate(resDst.terminatorPoints.begin(), jt, resDst.terminatorPoints.end());
@@ -434,7 +432,7 @@ void RenderableEclipseCone::createCone(double et) {
     // observer, this means that one of the sets of points is clockwise, while the other
     // is counterclockwise. In order for the right points to match up, we need to reverse
     // the order of one of them. It doesn't matter which one, so we pick this one
-    std::reverse(resDst.terminatorPoints.begin(), resDst.terminatorPoints.end());
+    std::ranges::reverse(resDst.terminatorPoints);
 
     assert_msg(
         resSrc.terminatorPoints.size() == resDst.terminatorPoints.size(),

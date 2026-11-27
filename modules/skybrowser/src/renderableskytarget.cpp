@@ -36,6 +36,7 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -269,7 +270,7 @@ void RenderableSkyTarget::render(const RenderData& data, RendererTasks&) {
     _shader->setUniform("modelViewTransform", glm::mat4(modelViewTransform));
     _shader->setUniform("multiplyColor", _multiplyColor);
 
-    const bool additiveBlending = _blendMode == static_cast<int>(BlendMode::Additive);
+    const bool additiveBlending = _blendMode == std::to_underlying(BlendMode::Additive);
     if (additiveBlending) {
         glDepthMask(false);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);

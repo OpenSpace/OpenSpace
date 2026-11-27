@@ -36,6 +36,7 @@
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/timemanager.h>
 #include <scn/scan.h>
+#include <algorithm>
 #include <execution>
 #include <format>
 #include <fstream>
@@ -566,16 +567,12 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
         }
     }
 
-    sequencePaths.erase(
-        std::remove_if(
-            sequencePaths.begin(),
-            sequencePaths.end(),
-            [](const std::filesystem::path& path) {
-                std::filesystem::path ext = path.extension();
-                return (ext != ".jp2") && (ext != ".j2k");
-            }
-        ),
-        sequencePaths.end()
+    std::erase_if(
+        sequencePaths,
+        [](const std::filesystem::path& path) {
+            std::filesystem::path ext = path.extension();
+            return (ext != ".jp2") && (ext != ".j2k");
+        }
     );
 
     LDEBUG("Processing metadata");

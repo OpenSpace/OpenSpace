@@ -66,12 +66,12 @@ void SelectionProperty::setValue(std::set<std::string> val) {
 }
 
 bool SelectionProperty::hasOption(const std::string& key) const {
-    auto it = std::find(_options.begin(), _options.end(), key);
+    auto it = std::ranges::find(_options, key);
     return it != _options.end();
 }
 
 bool SelectionProperty::isSelected(const std::string& key) const {
-    auto it = std::find(_value.begin(), _value.end(), key);
+    auto it = std::ranges::find(_value, key);
     return it != _value.end();
 }
 
@@ -190,7 +190,7 @@ nlohmann::json SelectionProperty::Schema() {
 }
 
 void SelectionProperty::sortOptions() {
-    std::sort(_options.begin(), _options.end());
+    std::ranges::sort(_options);
 }
 
 bool SelectionProperty::removeInvalidKeys(std::set<std::string>& keys) const {

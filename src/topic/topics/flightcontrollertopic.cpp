@@ -95,7 +95,7 @@ void FlightControllerTopic::handleJson(const nlohmann::json& json) {
 
     if (event == "connect") {
         _isDone = false;
-        std::fill(_inputState.axes.begin(), _inputState.axes.end(), 0.f);
+        std::ranges::fill(_inputState.axes, 0.f);
         return;
     }
 
@@ -184,7 +184,7 @@ Schema FlightControllerTopic::Schema() {
 }
 
 void FlightControllerTopic::processInputState(const nlohmann::json& json) {
-    std::fill(_inputState.axes.begin(), _inputState.axes.end(), 0.f);
+    std::ranges::fill(_inputState.axes, 0.f);
     _inputState.isConnected = true;
 
     nlohmann::json inputState = json.at("inputState");

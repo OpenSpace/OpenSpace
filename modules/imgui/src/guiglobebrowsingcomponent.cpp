@@ -77,20 +77,15 @@ void GuiGlobeBrowsingComponent::render() {
     std::vector<SceneGraphNode*> nodes =
         global::renderEngine->scene()->allSceneGraphNodes();
 
-    nodes.erase(
-        std::remove_if(
-            nodes.begin(),
-            nodes.end(),
-            [](SceneGraphNode* n) {
-                const Renderable* r = n->renderable();
-                return dynamic_cast<const RenderableGlobe*>(r) == nullptr;
-            }
-        ),
-        nodes.end()
+    std::erase_if(
+        nodes,
+        [](SceneGraphNode* n) {
+            const Renderable* r = n->renderable();
+            return dynamic_cast<const RenderableGlobe*>(r) == nullptr;
+        }
     );
-    std::sort(
-        nodes.begin(),
-        nodes.end(),
+    std::ranges::sort(
+        nodes,
         [module](SceneGraphNode* lhs, SceneGraphNode* rhs) {
             const bool lhsHasUrl = module->hasUrlInfo(lhs->identifier());
             const bool rhsHasUrl = module->hasUrlInfo(rhs->identifier());
@@ -107,9 +102,8 @@ void GuiGlobeBrowsingComponent::render() {
     );
 
 
-    auto firstWithoutUrl = std::find_if(
-        nodes.begin(),
-        nodes.end(),
+    auto firstWithoutUrl = std::ranges::find_if(
+        nodes,
         [module](SceneGraphNode* n) { return !module->hasUrlInfo(n->identifier()); }
     );
     nodes.insert(firstWithoutUrl, nullptr);
@@ -324,11 +318,8 @@ void GuiGlobeBrowsingComponent::render() {
 
         auto addFunc = [n = _currentNode, &l](const std::string& type) {
             std::string layerName = l.name;
-            std::replace(layerName.begin(), layerName.end(), '.', '-');
-            layerName.erase(
-                std::remove(layerName.begin(), layerName.end(), ' '),
-                layerName.end()
-            );
+            std::ranges::replace(layerName, '.', '-');
+            std::erase(layerName, ' ');
             const std::string script = std::format(
                 "openspace.globebrowsing.addLayer(\
                         '{}', \

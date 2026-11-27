@@ -316,7 +316,7 @@ namespace {
         // If LOD is growing too large then sort it and resize to [chunk size] to avoid
         // too much RAM usage and increase threshold for adding new stars
         if (node.magOrder.size() > maxStarsPerNode * 2) {
-            std::sort(node.magOrder.begin(), node.magOrder.end());
+            std::ranges::sort(node.magOrder);
             node.magOrder.resize(maxStarsPerNode);
         }
 
@@ -340,7 +340,7 @@ namespace {
 
         // Sort by magnitude. Inverse relation (i.e. a lower magnitude means a brighter
         // star)
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
         node.magOrder.resize(maxStarsPerNode);
 
         std::vector<float> tmpPos;
@@ -1124,7 +1124,7 @@ bool OctreeManager::insertInNode(OctreeNode& node, const std::vector<float>& sta
 
         // Sort magnitudes in inner node. The last value will be used as comparison for
         // what to store in LOD cache
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
     }
 
     // Node is an inner node, keep recursion going. This will also take care of the new

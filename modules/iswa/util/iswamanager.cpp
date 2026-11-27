@@ -675,7 +675,7 @@ void IswaManager::fillCygnetInfo(std::string jsonString) {
             nlohmann::json jCygnet = jsonList.at(i);
 
             std::string name = jCygnet["cygnetDisplayTitle"].get<std::string>();
-            std::replace(name.begin(), name.end(),'.', ',');
+            std::ranges::replace(name,'.', ',');
 
             CygnetInfo info = {
                 .name = name,

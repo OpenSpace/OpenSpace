@@ -390,7 +390,7 @@ namespace {
                 );
             }
         }
-        std::reverse(tilesAndSettings.begin(), tilesAndSettings.end());
+        std::ranges::reverse(tilesAndSettings);
         return tilesAndSettings;
     }
 

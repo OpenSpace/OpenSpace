@@ -119,7 +119,7 @@ void saveTexture(const opengl::Texture& texture, const std::string& filename) {
 bool isSupportedWriteExtension(const std::string& extension) {
     const std::string e = toLowerCase(extension);
     std::vector<std::string> extensions = supportedWriteExtensions();
-    return std::find(extensions.begin(), extensions.end(), e) != extensions.end();
+    return std::ranges::find(extensions, e) != extensions.end();
 }
 
 std::vector<std::string> supportedWriteExtensions() {

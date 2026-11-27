@@ -129,9 +129,8 @@ Layer* LayerGroup::addLayer(const Dictionary& layerDict) {
     // Re-sort the layer list according to the z-index. Using the stable_sort here is
     // important as we need to keep the same order as it already exists _within_ each
     // z-index grouping
-    std::stable_sort(
-        _layers.begin(),
-        _layers.end(),
+    std::ranges::stable_sort(
+        _layers,
         [](const std::unique_ptr<Layer>& a, const std::unique_ptr<Layer>& b) {
             return a->zIndex() < b->zIndex();
         }
@@ -156,7 +155,7 @@ Layer* LayerGroup::addLayer(const Dictionary& layerDict) {
 
         return aLayer->zIndex() < bLayer->zIndex();
     };
-    std::stable_sort(_subOwners.begin(), _subOwners.end(), compareZIndexSubOwners);
+    std::ranges::stable_sort(_subOwners, compareZIndexSubOwners);
 
     _levelBlendingEnabled.setVisibility(Visibility::User);
     return ptr;

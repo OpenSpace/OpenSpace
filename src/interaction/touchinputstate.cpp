@@ -24,6 +24,8 @@
 
 #include <openspace/interaction/touchinputstate.h>
 
+#include <algorithm>
+
 namespace {
     std::chrono::milliseconds now() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -90,21 +92,17 @@ void TouchInputState::processTouchInput(const std::vector<TouchInput>& inputs,
     }
 
     // Erase old input ids that no longer exist
-    _lastTouchInputs.erase(
-        std::remove_if(
-            _lastTouchInputs.begin(),
-            _lastTouchInputs.end(),
-            [this](const TouchInput& input) {
-                return !std::any_of(
-                    _touchPoints.cbegin(),
-                    _touchPoints.cend(),
-                    [&input](const TouchInputHolder& holder) {
-                        return holder.holdsInput(input);
-                    }
-                );
-            }
-        ),
-        _lastTouchInputs.end()
+    std::erase_if(
+        _lastTouchInputs,
+        [this](const TouchInput& input) {
+            return !std::any_of(
+                _touchPoints.cbegin(),
+                _touchPoints.cend(),
+                [&input](const TouchInputHolder& holder) {
+                    return holder.holdsInput(input);
+                }
+            );
+        }
     );
 }
 

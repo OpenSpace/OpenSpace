@@ -69,10 +69,10 @@ namespace {
         }
 
         // Get the position of the most recent leap year
-        const auto lb = std::lower_bound(LeapYears.begin(), LeapYears.end(), year);
+        const auto lb = std::ranges::lower_bound(LeapYears, year);
 
         // Get the position of the epoch
-        const auto y2000 = std::find(LeapYears.begin(), LeapYears.end(), Epoch);
+        const auto y2000 = std::ranges::find(LeapYears, Epoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapYears = static_cast<int>(std::abs(std::distance(y2000, lb)));
@@ -152,8 +152,7 @@ namespace {
         month -= 1;
         int dayCount = dayOfMonth - 1;
         constexpr int February = 1;
-        const bool isInLeapYear =
-            std::find(LeapYears.begin(), LeapYears.end(), year) != LeapYears.end();
+        const bool isInLeapYear = std::ranges::find(LeapYears, year) != LeapYears.end();
 
         for (int m = 0; m < month; m++) {
             dayCount += DaysOfMonths[m];
@@ -279,9 +278,8 @@ namespace {
             e += ".0";
         }
         // 1, 2
-        const size_t nDashes = std::count_if(
-            epoch.begin(),
-            epoch.end(),
+        const size_t nDashes = std::ranges::count_if(
+            epoch,
             [](char c) { return c == '-'; }
         );
         if (nDashes == 0) {

@@ -44,6 +44,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <utility>
 
@@ -154,7 +155,7 @@ namespace {
 
     std::string sanitizeInput(std::string str) {
         // Remove carriage returns
-        str.erase(std::remove(str.begin(), str.end(), '\r'), str.end());
+        std::erase(str, '\r');
 
         for (size_t i = 0; i < str.size(); i++) {
             // Replace newlines with spaces
@@ -690,7 +691,7 @@ void LuaConsole::render() {
         const std::string nClientsText =
             nClients == 1 ?
             "Broadcasting script to 1 client" :
-            "Broadcasting script to " + std::to_string(nClients) + " clients";
+            std::format("Broadcasting script to {} clients", nClients);
 
         const glm::vec2 loc = locationForRightJustifiedText(nClientsText);
         RenderFont(*_font, loc, nClientsText, Red);
@@ -780,7 +781,7 @@ void LuaConsole::registerKeyHandlers() {
         KeyModifier::Control,
         [this]() {
             std::string current = _commands[_activeCommand];
-            std::reverse(current.begin(), current.end());
+            std::ranges::reverse(current);
             const size_t start = current.size() - (_inputPosition - 1);
             const size_t jumpCharPos = current.find_first_of(JumpCharacters, start);
             if (jumpCharPos != std::string::npos) {
@@ -1173,7 +1174,7 @@ void LuaConsole::gatherFunctionSuggestions(size_t contextStart) {
     const std::string currentCommand = _commands[_activeCommand];
     // Get a list of all the available commands
     std::vector<std::string> allCommands = global::scriptEngine->allLuaFunctions();
-    std::sort(allCommands.begin(), allCommands.end());
+    std::ranges::sort(allCommands);
 
     _autoCompleteState.suggestions = std::move(allCommands);
 
@@ -1240,8 +1241,9 @@ void LuaConsole::filterSuggestions() {
     results.shrink_to_fit();
 
     // We're only interested in unique matches, and want them sorted alphabetically
-    std::sort(results.begin(), results.end());
-    results.erase(std::unique(results.begin(), results.end()), results.end());
+    std::ranges::sort(results);
+    auto sub = std::ranges::unique(results);
+    results.erase(sub.begin(), sub.end());
 
     _autoCompleteState.suggestions = std::move(results);
 }

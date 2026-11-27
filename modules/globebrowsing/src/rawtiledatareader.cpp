@@ -754,9 +754,9 @@ TileMetaData RawTileDataReader::tileMetaData(RawTile& rawTile,
     assert_msg(_initData.nRasters <= 4, "Unexpected number of rasters");
     ppData.nValues = static_cast<uint8_t>(_initData.nRasters);
 
-    std::fill(ppData.maxValues.begin(), ppData.maxValues.end(), -FLT_MAX);
-    std::fill(ppData.minValues.begin(), ppData.minValues.end(), FLT_MAX);
-    std::fill(ppData.hasMissingData.begin(), ppData.hasMissingData.end(), false);
+    std::ranges::fill(ppData.maxValues, -FLT_MAX);
+    std::ranges::fill(ppData.minValues, FLT_MAX);
+    std::ranges::fill(ppData.hasMissingData, false);
 
     bool allIsMissing = true;
     for (int y = 0; y < region.numPixels.y; y++) {

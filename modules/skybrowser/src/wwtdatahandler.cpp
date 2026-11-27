@@ -338,10 +338,9 @@ void WwtDataHandler::loadImages(const std::string& root,
         imageVector.push_back(img);
     }
     // Sort
-    std::sort(imageVector.begin(), imageVector.end(),
-        [](const ImageData& lhs, const ImageData& rhs) {
-            return lhs.name < rhs.name;
-        }
+    std::ranges::sort(
+        imageVector,
+        [](const ImageData& lhs, const ImageData& rhs) { return lhs.name < rhs.name; }
     );
     // Set the identifiers to the correct order
     for (size_t i = 0; i < imageVector.size(); i++) {

@@ -34,8 +34,8 @@ namespace openspace {
 void JoystickInputState::initializeAxesAndButtons() {
     axes.resize(nAxes);
     buttons.resize(nButtons);
-    std::fill(axes.begin(), axes.end(), 0.f);
-    std::fill(buttons.begin(), buttons.end(), JoystickAction::Idle);
+    std::ranges::fill(axes, 0.f);
+    std::ranges::fill(buttons, JoystickAction::Idle);
 }
 
 void JoystickInputState::updateButtonState(bool isPressed, int buttonIndex) {

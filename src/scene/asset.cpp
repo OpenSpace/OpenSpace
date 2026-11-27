@@ -105,11 +105,7 @@ void Asset::setState(State state) {
 void Asset::addSynchronization(ResourceSynchronization* synchronization) {
     precondition(synchronization != nullptr, "Synchronization must not be nullptr");
     precondition(
-        std::find(
-            _synchronizations.begin(),
-            _synchronizations.end(),
-            synchronization
-        ) == _synchronizations.end(),
+        std::ranges::find(_synchronizations, synchronization) == _synchronizations.end(),
         "Synchronization must not have been added before"
     );
     _synchronizations.push_back(synchronization);
@@ -175,19 +171,11 @@ Asset* Asset::firstParent() const {
 }
 
 bool Asset::hasLoadedParent() {
-    return std::any_of(
-        _parentAssets.begin(),
-        _parentAssets.end(),
-        std::mem_fn(&Asset::isLoaded)
-    );
+    return std::ranges::any_of(_parentAssets, std::mem_fn(&Asset::isLoaded));
 }
 
 bool Asset::hasInitializedParent() const {
-    return std::any_of(
-        _parentAssets.begin(),
-        _parentAssets.end(),
-        std::mem_fn(&Asset::isInitialized)
-    );
+    return std::ranges::any_of(_parentAssets, std::mem_fn(&Asset::isInitialized));
 }
 
 std::vector<std::filesystem::path> Asset::initializedParents() const {

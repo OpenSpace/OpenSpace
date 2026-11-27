@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -96,14 +97,14 @@ DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& diction
 
     auto updateFormatString = [this]() {
         switch (_displayFormat.value()) {
-            case static_cast<int>(DisplayFormat::DecimalDegrees):
+            case std::to_underlying(DisplayFormat::DecimalDegrees):
                 _formatString = std::format(
                     "Position: {{:03.{0}f}}, {{:03.{0}f}}  "
                     "Altitude: {{:03.{0}f}} {{}}",
                     _significantDigits.value()
                 );
                 break;
-            case static_cast<int>(DisplayFormat::DegreeMinuteSeconds):
+            case std::to_underlying(DisplayFormat::DegreeMinuteSeconds):
                 _formatString = std::format(
                     "Position: {{}}d {{}}' {{:03.{0}f}}\" {{}}, "
                     "{{}}d {{}}' {{:03.{0}f}}\" {{}}  "
@@ -115,8 +116,11 @@ DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& diction
     };
 
     _displayFormat.addOptions({
-        { static_cast<int>(DisplayFormat::DecimalDegrees), "Decimal Degrees" },
-        { static_cast<int>(DisplayFormat::DegreeMinuteSeconds), "Degree Minute Seconds" }
+        { std::to_underlying(DisplayFormat::DecimalDegrees), "Decimal Degrees" },
+        {
+            std::to_underlying(DisplayFormat::DegreeMinuteSeconds),
+            "Degree Minute Seconds"
+        }
     });
     _displayFormat.onChange(updateFormatString);
     addProperty(_displayFormat);
@@ -124,15 +128,15 @@ DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& diction
     if (p.displayFormat.has_value()) {
         switch (*p.displayFormat) {
             case Parameters::DisplayFormat::DecimalDegrees:
-                _displayFormat = static_cast<int>(DisplayFormat::DecimalDegrees);
+                _displayFormat = std::to_underlying(DisplayFormat::DecimalDegrees);
                 break;
             case Parameters::DisplayFormat::DegreeMinuteSeconds:
-                _displayFormat = static_cast<int>(DisplayFormat::DegreeMinuteSeconds);
+                _displayFormat = std::to_underlying(DisplayFormat::DegreeMinuteSeconds);
                 break;
         }
     }
     else {
-        _displayFormat = static_cast<int>(DisplayFormat::DecimalDegrees);
+        _displayFormat = std::to_underlying(DisplayFormat::DecimalDegrees);
     }
 
 
@@ -155,10 +159,10 @@ void DashboardItemGlobeLocation::update() {
 
     std::pair<double, std::string_view> dist = simplifyDistance(altitude);
 
-    std::fill(_localBuffer.begin(), _localBuffer.end(), char(0));
+    std::ranges::fill(_localBuffer, char(0));
     char* end = nullptr;
     switch (_displayFormat.value()) {
-        case static_cast<int>(DisplayFormat::DecimalDegrees):
+        case std::to_underlying(DisplayFormat::DecimalDegrees):
         {
             // @CPP26(abock): This can be replaced with std::runtime_format
             end = std::vformat_to(
@@ -168,7 +172,7 @@ void DashboardItemGlobeLocation::update() {
             );
             break;
         }
-        case static_cast<int>(DisplayFormat::DegreeMinuteSeconds):
+        case std::to_underlying(DisplayFormat::DegreeMinuteSeconds):
         {
             const bool isNorth = lat > 0.0;
             lat = std::abs(lat);

@@ -53,6 +53,7 @@
 #include <md_filter.h>
 #include <cmath>
 #include <string_view>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -318,10 +319,10 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     }
 
     _representation.addOptions({
-        { static_cast<int>(molecule::rep::Type::SpaceFill), "Space Fill" },
-        { static_cast<int>(molecule::rep::Type::Ribbons), "Ribbons" },
-        { static_cast<int>(molecule::rep::Type::Cartoon), "Cartoon" },
-        { static_cast<int>(molecule::rep::Type::Licorice), "Licorice" }
+        { std::to_underlying(molecule::rep::Type::SpaceFill), "Space Fill" },
+        { std::to_underlying(molecule::rep::Type::Ribbons), "Ribbons" },
+        { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" },
+        { std::to_underlying(molecule::rep::Type::Licorice), "Licorice" }
     });
     _representation = static_cast<int>(codegen::map<molecule::rep::Type>(
         p.representation.value_or(Parameters::Representation::SpaceFill)
@@ -330,14 +331,14 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     addProperty(_representation);
 
     _coloring.addOptions({
-        { static_cast<int>(molecule::rep::Color::Cpk), "CPK" },
-        { static_cast<int>(molecule::rep::Color::AtomIndex), "Atom Index" },
-        { static_cast<int>(molecule::rep::Color::ResId), "Residue ID" },
-        { static_cast<int>(molecule::rep::Color::ResIndex), "Residue Index" },
-        { static_cast<int>(molecule::rep::Color::ChainId), "Chain ID" },
-        { static_cast<int>(molecule::rep::Color::ChainIndex), "Chain Index" },
+        { std::to_underlying(molecule::rep::Color::Cpk), "CPK" },
+        { std::to_underlying(molecule::rep::Color::AtomIndex), "Atom Index" },
+        { std::to_underlying(molecule::rep::Color::ResId), "Residue ID" },
+        { std::to_underlying(molecule::rep::Color::ResIndex), "Residue Index" },
+        { std::to_underlying(molecule::rep::Color::ChainId), "Chain ID" },
+        { std::to_underlying(molecule::rep::Color::ChainIndex), "Chain Index" },
         {
-            static_cast<int>(molecule::rep::Color::SecondaryStructure),
+            std::to_underlying(molecule::rep::Color::SecondaryStructure),
             "Secondary Structure"
         }
     });

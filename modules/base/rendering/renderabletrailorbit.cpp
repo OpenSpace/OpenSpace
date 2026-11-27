@@ -688,7 +688,7 @@ void RenderableTrailOrbit::fullSweep(double time) {
         minVertex.z = std::min(minVertex.z, vertexData.z);
     };
 
-    std::for_each(_vertexArray.begin(), _vertexArray.end(), setMax);
+    std::ranges::for_each(_vertexArray, setMax);
 
     setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.f);
 

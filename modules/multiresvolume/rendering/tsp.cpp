@@ -30,6 +30,7 @@
 #include <openspace/glm.h>
 #include <openspace/logging/logmanager.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <list>
 #include <numeric>
@@ -544,11 +545,11 @@ bool TSP::writeCache() {
 }
 
 float TSP::spatialError(unsigned int brickIndex) const {
-    return *reinterpret_cast<const float*>(&_data[brickIndex*NUM_DATA + SPATIAL_ERR]);
+    return std::bit_cast<float>(_data[brickIndex*NUM_DATA + SPATIAL_ERR]);
 }
 
 float TSP::temporalError(unsigned int brickIndex) const {
-    return *reinterpret_cast<const float*>(&_data[brickIndex*NUM_DATA + TEMPORAL_ERR]);
+    return std::bit_cast<float>(_data[brickIndex*NUM_DATA + TEMPORAL_ERR]);
 }
 
 unsigned int TSP::firstOctreeChild(unsigned int brickIndex) const {

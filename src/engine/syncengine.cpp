@@ -93,10 +93,7 @@ void SyncEngine::addSyncables(const std::vector<Syncable*>& syncables) {
 }
 
 void SyncEngine::removeSyncable(Syncable* syncable) {
-    _syncables.erase(
-        std::remove(_syncables.begin(), _syncables.end(), syncable),
-        _syncables.end()
-    );
+    std::erase(_syncables, syncable);
 }
 
 void SyncEngine::removeSyncables(const std::vector<Syncable*>& syncables) {

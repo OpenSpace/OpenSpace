@@ -363,10 +363,7 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
 
         // Calculates number of vertices for the first segment (start point to object)
         _primaryRenderInformation.count = static_cast<GLsizei>(
-            std::distance(
-                _timeVector.begin(),
-                std::lower_bound(_timeVector.begin(), _timeVector.end(), j2k)
-            )
+            std::distance(_timeVector.begin(), std::ranges::lower_bound(_timeVector, j2k))
         );
 
         if (_renderFullTrail) {

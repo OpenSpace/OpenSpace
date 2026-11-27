@@ -198,7 +198,7 @@ bool Font::hasOutline() const {
 }
 
 glm::vec2 Font::boundingBox(std::string_view text) {
-    const size_t lines = std::count(text.begin(), text.end(), '\n') + 1;
+    const size_t lines = std::ranges::count(text, '\n') + 1;
     float sizeX = 0.f;
     do {
         const std::string_view line = extractLine(text);

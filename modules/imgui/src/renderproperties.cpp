@@ -132,9 +132,8 @@ void renderOptionProperty(Property* prop, const std::string& ownerName,
 
     int idx = static_cast<int>(std::distance(
         options.begin(),
-        std::find_if(
-            options.begin(),
-            options.end(),
+        std::ranges::find_if(
+            options,
             [value](const OptionProperty::Option& o) { return o.value == value; }
         )
     ));

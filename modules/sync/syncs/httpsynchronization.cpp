@@ -298,11 +298,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         }
 
         // If the file is among the stored files in ossync we ignore that download
-        auto it = std::find(
-            _existingSyncedFiles.begin(),
-            _existingSyncedFiles.end(),
-            line
-        );
+        auto it = std::ranges::find(_existingSyncedFiles, line);
 
         if (it != _existingSyncedFiles.end()) {
             // File has already been synced

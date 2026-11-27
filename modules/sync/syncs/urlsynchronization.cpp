@@ -140,7 +140,7 @@ UrlSynchronization::UrlSynchronization(const Dictionary& dictionary,
     if (useHash) {
         // We just merge all of the URLs together to generate a hash that works for this
         std::vector<std::string> urls = _urls;
-        std::sort(urls.begin(), urls.end());
+        std::ranges::sort(urls);
 
         size_t hash = std::hash<std::string>{}(
             std::accumulate(urls.begin(), urls.end(), std::string())
@@ -335,7 +335,7 @@ bool UrlSynchronization::trySyncUrls() {
             std::string name = fn.string();
 
             // We can not create filenames with question marks
-            name.erase(std::remove(name.begin(), name.end(), '?'), name.end());
+            std::erase(name, '?');
             _filename = name;
         }
 

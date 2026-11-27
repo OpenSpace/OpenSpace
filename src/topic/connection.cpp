@@ -31,6 +31,7 @@
 #include <openspace/misc/templatefactory.h>
 #include <openspace/topic/topics/topic.h>
 #include <openspace/util/factorymanager.h>
+#include <algorithm>
 #include <string_view>
 
 namespace {
@@ -255,12 +256,10 @@ const std::string& Connection::password() const {
 }
 
 Topic* Connection::findTopicByType(const std::string& type) {
-    const auto it = std::find_if(
-        _topics.begin(),
-        _topics.end(),
-        [&type](const auto& pair) {
-            return pair.second->type() == type;
-        });
+    const auto it = std::ranges::find_if(
+        _topics,
+        [&type](const auto& pair) { return pair.second->type() == type; }
+    );
 
     if (it == _topics.end()) {
         return nullptr;

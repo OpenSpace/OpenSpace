@@ -151,7 +151,7 @@ namespace {
         for (int i = 0; i < nSubdatasets; i++) {
             int iDataset = -1;
             std::array<char, 256> IdentifierBuffer;
-            std::fill(IdentifierBuffer.begin(), IdentifierBuffer.end(), '\0');
+            std::ranges::fill(IdentifierBuffer, '\0');
             const int ret = sscanf(
                 subDatasets[i],
                 "SUBDATASET_%i_%255[^=]",

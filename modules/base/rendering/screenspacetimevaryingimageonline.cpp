@@ -182,7 +182,7 @@ void ScreenSpaceTimeVaryingImageOnline::loadJsonData(const std::filesystem::path
         _urls[j2000] = entry["url"].get<std::string>();
     }
 
-    std::sort(_timestamps.begin(), _timestamps.end());
+    std::ranges::sort(_timestamps);
     computeSequenceEndTime();
 }
 
@@ -265,7 +265,7 @@ int ScreenSpaceTimeVaryingImageOnline::activeIndex(double currentTime) const {
         return -1;
     }
 
-    auto it = std::upper_bound(_timestamps.begin(), _timestamps.end(), currentTime);
+    auto it = std::ranges::upper_bound(_timestamps, currentTime);
     if (it == _timestamps.begin()) {
         return 0;
     }

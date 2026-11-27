@@ -37,9 +37,8 @@ bool LuaLibrary::operator<(const LuaLibrary& rhs) const {
 
 void LuaLibrary::merge(LuaLibrary rhs) {
     for (const LuaLibrary::Function& fun : rhs.functions) {
-        const auto itf = std::find_if(
-            functions.begin(),
-            functions.end(),
+        const auto itf = std::ranges::find_if(
+            functions,
             [&fun](const LuaLibrary::Function& function) {
                 return fun.name == function.name;
             }
@@ -66,8 +65,8 @@ void LuaLibrary::merge(LuaLibrary rhs) {
             LERRORC("LuaLibrary", "Sublibraries must have a non-empty name");
         }
 
-        auto it = std::find_if(
-            subLibraries.begin(), subLibraries.end(),
+        auto it = std::ranges::find_if(
+            subLibraries,
             [&s](const LuaLibrary& lib) { return lib.name == s.name; }
         );
         if (it == subLibraries.end()) {

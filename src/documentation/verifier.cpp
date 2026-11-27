@@ -791,9 +791,8 @@ TestResult ReferencingVerifier::operator()(const Dictionary& dictionary,
 
     std::vector<Documentation> docs = DocEng.documentations();
 
-    auto it = std::find_if(
-        docs.begin(),
-        docs.end(),
+    auto it = std::ranges::find_if(
+        docs,
         [this](const Documentation& doc) { return doc.id == identifier; }
     );
 

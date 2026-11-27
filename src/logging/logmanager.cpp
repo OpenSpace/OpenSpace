@@ -140,7 +140,7 @@ int LogManager::messageCounter(LogLevel level) {
 }
 
 void LogManager::resetMessageCounters() {
-    std::fill(_logCounters.begin(), _logCounters.end(), 0);
+    std::ranges::fill(_logCounters, 0);
 }
 
 } // namespace openspace::logging

@@ -46,6 +46,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -151,13 +152,13 @@ TelemetryModule::TelemetryModule()
 
     // Add options to the drop down menu
     _modeOptions.addOptions({
-        { static_cast<int>(AngleCalculationMode::Horizontal), "Horizontal" },
-        { static_cast<int>(AngleCalculationMode::Circular), "Circular" }
+        { std::to_underlying(AngleCalculationMode::Horizontal), "Horizontal" },
+        { std::to_underlying(AngleCalculationMode::Circular), "Circular" }
     });
     _modeOptions.onChange([this]() { guiOnChangeAngleCalculationMode(); });
 
     // Select Horizontal angle calculation mode as the default
-    _modeOptions.setValue(static_cast<int>(AngleCalculationMode::Horizontal));
+    _modeOptions.setValue(std::to_underlying(AngleCalculationMode::Horizontal));
     addProperty(_modeOptions);
 
     addProperty(_includeElevationAngle);

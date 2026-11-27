@@ -203,7 +203,7 @@ namespace {
     std::string currAnchor =
         global::navigationHandler->orbitalNavigator().anchorNode()->identifier();
 
-    auto it = std::find(markNodes.begin(), markNodes.end(), currAnchor);
+    auto it = std::ranges::find(markNodes, currAnchor);
     if (it == markNodes.end() || ((it + 1) == markNodes.end())) {
         // We want to use the first node either if
         //  1. The current node is not an interesting node
@@ -235,7 +235,7 @@ namespace {
     std::string currAnchor =
         global::navigationHandler->orbitalNavigator().anchorNode()->identifier();
 
-    auto it = std::find(markNodes.begin(), markNodes.end(), currAnchor);
+    auto it = std::ranges::find(markNodes, currAnchor);
     if (it == markNodes.end()) {
         // We want to use the first node if the current node is not an interesting node
         global::navigationHandler->orbitalNavigator().setFocusNode(markNodes.front());

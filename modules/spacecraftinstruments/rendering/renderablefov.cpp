@@ -974,7 +974,7 @@ std::pair<std::string, bool> RenderableFov::determineTarget(double time) {
         );
 
         // The iterator points to the item with the minimal distance
-        const auto iterator = std::min_element(distances.begin(), distances.end());
+        const auto iterator = std::ranges::min_element(distances);
 
         // Since the two vectors are ordered the same, we can use the distance as offset
         _previousTarget = _instrument.potentialTargets[
