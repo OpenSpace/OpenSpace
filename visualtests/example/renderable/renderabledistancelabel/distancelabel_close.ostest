@@ -1,0 +1,25 @@
+{
+  "profile": "empty",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "examples/renderable/renderabledistancelabel/distancelabel.asset"
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Mars",
+        "position": [
+          31795163515.591,
+          74563724532.355,
+          -127660413228.954
+        ],
+        "referenceFrame": "Root",
+        "timestamp": "2025 JUL 13 10:59:32"
+      }
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}
