@@ -671,11 +671,11 @@ FontRenderer::BoundingBoxInformation FontRenderer::render(Font& font,
                 glm::length(topLeft - bottomLeft) :
                 heightInPixels;
 
-            // Size-based culling
-            if (heightInPixels < static_cast<float>(labelInfo.minSize) ||
-                heightInPixels > _framebufferSize.x ||
-                heightInPixels > _framebufferSize.y)
-            {
+            // Size-based culling. Labels that are too large are not culled since they
+            // are scaled down to the maximum size below. Culling them when they are
+            // larger than the screen would make them disappear when the camera gets
+            // close to them.
+            if (heightInPixels < static_cast<float>(labelInfo.minSize)) {
                 return { size, static_cast<int>(lines) };
             }
 
