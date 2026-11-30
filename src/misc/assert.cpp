@@ -63,10 +63,11 @@ namespace {
 namespace openspace {
 
 AssertionException::AssertionException(std::string exp, std::string msg,
-                                       std::string file, std::string func, int line)
+                                       std::source_location location)
     : std::runtime_error(std::format(
         "{}, \"{}\" ({}:{} ({})",
-        std::move(exp), std::move(msg), std::move(file), line, std::move(func)
+        std::move(exp), std::move(msg), location.file_name(), location.line(),
+        location.function_name()
     ))
 {}
 
@@ -74,9 +75,11 @@ MissingCaseException::MissingCaseException()
     : std::logic_error("Missing Case")
 {}
 
-void internalAssert(std::string expression, std::string message, std::string file,
-                    std::string function, int line)
+void internalAssert(std::string expression, std::string message,
+                    std::source_location location)
 {
+    const std::string file = location.file_name();
+    const int line = static_cast<int>(location.line());
     if (isPermanentlyIgnored(file, line)) {
         return;
     }
@@ -89,7 +92,7 @@ void internalAssert(std::string expression, std::string message, std::string fil
         "{0}Function:   {3}\n"
         "{0}Assertion:  {4}"
         "{0}{5}\n",
-        padding, file, line, function, expression, message
+        padding, file, line, location.function_name(), expression, message
     );
 
     if (AlwaysAssert) {
@@ -97,13 +100,7 @@ void internalAssert(std::string expression, std::string message, std::string fil
         __debugbreak();
 #endif // _MSC_VER
 
-        throw AssertionException(
-            std::move(expression),
-            std::move(message),
-            std::move(file),
-            std::move(function),
-            line
-        );
+        throw AssertionException(std::move(expression), std::move(message), location);
     }
 
     while (true) {
@@ -132,9 +129,7 @@ void internalAssert(std::string expression, std::string message, std::string fil
             throw AssertionException(
                 std::move(expression),
                 std::move(message),
-                std::move(file),
-                std::move(function),
-                line
+                location
             );
         }
         else if (inputLine[0] == 's') {
