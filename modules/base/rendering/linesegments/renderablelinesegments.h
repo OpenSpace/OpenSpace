@@ -29,24 +29,23 @@
 
 #include <openspace/data/dataloader.h>
 #include <openspace/data/datamapping.h>
-#include <openspace/properties/misc/stringproperty.h>
+#include <openspace/glm.h>
+#include <openspace/opengl/gl.h>
+#include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/uintproperty.h>
 #include <openspace/properties/vector/vec3property.h>
 #include <openspace/rendering/colormappingcomponent.h>
 #include <openspace/util/distanceconversion.h>
-#include <ghoul/glm.h>
-#include <ghoul/opengl/ghoul_gl.h>
-#include <ghoul/opengl/uniformcache.h>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace ghoul::opengl { class ProgramObject; }
-
 namespace openspace {
+
+namespace opengl { class ProgramObject; }
 
 /**
  * This class describes a renderable that draws arbitrary lines based on a CSV data file
@@ -58,7 +57,7 @@ namespace openspace {
  */
 class RenderableLineSegments : public Renderable {
 public:
-    explicit RenderableLineSegments(const ghoul::Dictionary& dictionary);
+    explicit RenderableLineSegments(const Dictionary& dictionary);
     ~RenderableLineSegments() override = default;
 
     void initialize() override;
@@ -135,7 +134,7 @@ protected:
     bool _useCaching = true;
 
     struct ColorSettings : PropertyOwner {
-        explicit ColorSettings(const ghoul::Dictionary& dictionary);
+        explicit ColorSettings(const Dictionary& dictionary);
         Vec3Property fixedColor;
         std::unique_ptr<ColorMappingComponent> colorMapping;
     };
@@ -158,7 +157,7 @@ protected:
     /// Dataset-entry indices in draw order, two per line segment
     std::vector<unsigned int> _segmentEndpoints;
 
-    ghoul::opengl::ProgramObject* _program = nullptr;
+    opengl::ProgramObject* _program = nullptr;
 
     UniformCache(
         modelViewTransform, projectionTransform, color, opacity, useColorMap,

@@ -27,16 +27,16 @@
 #include <modules/base/basemodule.h>
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/globals.h>
+#include <openspace/filesystem/filesystem.h>
+#include <openspace/format.h>
+#include <openspace/logging/logmanager.h>
+#include <openspace/misc/dictionary.h>
+#include <openspace/opengl/openglstatecache.h>
+#include <openspace/opengl/programobject.h>
+#include <openspace/opengl/textureunit.h>
 #include <openspace/properties/misc/optionproperty.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
-#include <ghoul/filesystem/filesystem.h>
-#include <ghoul/format.h>
-#include <ghoul/logging/logmanager.h>
-#include <ghoul/misc/dictionary.h>
-#include <ghoul/opengl/openglstatecache.h>
-#include <ghoul/opengl/programobject.h>
-#include <ghoul/opengl/textureunit.h>
 #include <algorithm>
 #include <filesystem>
 
@@ -45,32 +45,48 @@ namespace {
 
     constexpr std::string_view _loggerCat = "RenderableLineSegments";
 
-    constexpr Property::PropertyInfo DrawElementsInfo = {
-        "DrawElements",
-        "Draw elements",
-        "Enables/disables the drawing of the lines.",
-        Property::Visibility::NoviceUser
+    constexpr BoolPropertyInfo DrawElementsInfo = {
+        .identifier = "DrawElements",
+        .name = "Draw elements",
+        .description = "Enables/Disables the drawing of the lines.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = true
+        }
     };
 
-    constexpr Property::PropertyInfo LineWidthInfo = {
-        "LineWidth",
-        "Line width",
-        "The width of the lines. The larger the number, the thicker the lines.",
-        Property::Visibility::NoviceUser
+    constexpr FloatPropertyInfo LineWidthInfo = {
+        .identifier = "LineWidth",
+        .name = "Line width",
+        .description = "The width of the lines. The larger the number, the thicker the "
+            "lines.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 1.f, 20.f }
+        }
     };
 
-    constexpr Property::PropertyInfo NumLineSegmentsInfo = {
-        "NumberOfLineSegments",
-        "Number of line segments",
-        "Information about how many line segments are being rendered.",
-        Property::Visibility::User
+    constexpr UIntPropertyInfo NumLineSegmentsInfo = {
+        .identifier = "NumberOfLineSegments",
+        .name = "Number of line segments",
+        .description = "Information about how many line segments are being rendered.",
+        .visibility = Visibility::User,
+        .isReadOnly = IsReadOnly::Yes,
+        .defaults = {
+            .value = 0
+        }
     };
 
-    constexpr Property::PropertyInfo FixedColorInfo = {
-        "FixedColor",
-        "Fixed color",
-        "The color of the lines, when no color map is used.",
-        Property::Visibility::NoviceUser
+    constexpr Vec3PropertyInfo FixedColorInfo = {
+        .identifier = "FixedColor",
+        .name = "Fixed color",
+        .description = "The color of the lines, when no color map is used.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = glm::vec3(1.f),
+            .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
+        }
     };
 
     // This `Renderable` draws arbitrary lines in 3D space based on a CSV data file. Each
@@ -98,7 +114,7 @@ namespace {
 
         // A dictionary specifying details on how to load the dataset. Updating the data
         // mapping will lead to a new cached version of the dataset.
-        std::optional<ghoul::Dictionary> dataMapping
+        std::optional<Dictionary> dataMapping
             [[codegen::reference("core_dataloader_datamapping")]];
 
         // The name of the data column that is used to group rows into connected
@@ -107,11 +123,10 @@ namespace {
         // of rows is interpreted as a separate line segment instead.
         std::optional<std::string> lineIdentifierColumn;
 
-        // [[codegen::verbatim(DrawElementsInfo.description)]]
-        std::optional<bool> drawElements;
+        std::optional<bool> drawElements [[codegen::Info(DrawElementsInfo)]];
 
-        // [[codegen::verbatim(LineWidthInfo.description)]]
-        std::optional<float> lineWidth [[codegen::greaterequal(1.f)]];
+        std::optional<float> lineWidth
+            [[codegen::Info(LineWidthInfo), codegen::greaterequal(1.f)]];
 
         enum class [[codegen::map(openspace::DistanceUnit)]] Unit {
             Meter [[codegen::key("m")]],
@@ -127,11 +142,11 @@ namespace {
         std::optional<Unit> unit;
 
         struct ColorSettings {
-            // [[codegen::verbatim(FixedColorInfo.description)]]
-            std::optional<glm::vec3> fixedColor [[codegen::color()]];
+            std::optional<glm::vec3> fixedColor
+                [[codegen::Info(FixedColorInfo), codegen::color()]];
 
             // Settings related to the choice of color map, parameters, etc.
-            std::optional<ghoul::Dictionary> colorMapping
+            std::optional<Dictionary> colorMapping
                 [[codegen::reference("core_colormappingcomponent")]];
         };
         // Settings related to the coloring of the lines, such as a fixed color or a
@@ -150,9 +165,9 @@ Documentation RenderableLineSegments::Documentation() {
     );
 }
 
-RenderableLineSegments::ColorSettings::ColorSettings(const ghoul::Dictionary& dictionary)
+RenderableLineSegments::ColorSettings::ColorSettings(const Dictionary& dictionary)
     : PropertyOwner({ "Coloring", "Coloring", "" })
-    , fixedColor(FixedColorInfo, glm::vec3(1.f), glm::vec3(0.f), glm::vec3(1.f))
+    , fixedColor(FixedColorInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -172,12 +187,12 @@ RenderableLineSegments::ColorSettings::ColorSettings(const ghoul::Dictionary& di
     }
 }
 
-RenderableLineSegments::RenderableLineSegments(const ghoul::Dictionary& dictionary)
+RenderableLineSegments::RenderableLineSegments(const Dictionary& dictionary)
     : Renderable(dictionary)
     , _colorSettings(dictionary)
-    , _drawElements(DrawElementsInfo, true)
-    , _lineWidth(LineWidthInfo, 1.f, 1.f, 20.f)
-    , _nLineSegments(NumLineSegmentsInfo, 0)
+    , _drawElements(DrawElementsInfo)
+    , _lineWidth(LineWidthInfo)
+    , _nLineSegments(NumLineSegmentsInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -210,7 +225,6 @@ RenderableLineSegments::RenderableLineSegments(const ghoul::Dictionary& dictiona
     _lineWidth = p.lineWidth.value_or(_lineWidth);
     addProperty(_lineWidth);
 
-    _nLineSegments.setReadOnly(true);
     addProperty(_nLineSegments);
 
     addPropertySubOwner(_colorSettings);
@@ -258,7 +272,7 @@ void RenderableLineSegments::initialize() {
 
 void RenderableLineSegments::initializeGL() {
     initializeShaders();
-    ghoul::opengl::updateUniformLocations(*_program, _uniformCache);
+    opengl::updateUniformLocations(*_program, _uniformCache);
 
     glCreateVertexArrays(1, &_vao);
     glCreateBuffers(1, &_vbo);
@@ -290,7 +304,7 @@ void RenderableLineSegments::initializeShaders() {
 void RenderableLineSegments::deinitializeShaders() {
     BaseModule::ProgramObjectManager.release(
         "RenderableLineSegments",
-        [](ghoul::opengl::ProgramObject* p) {
+        [](opengl::ProgramObject* p) {
             global::renderEngine->removeRenderProgram(p);
         }
     );
@@ -510,7 +524,7 @@ void RenderableLineSegments::render(const RenderData& data, RendererTasks&) {
         _colorSettings.colorMapping->texture();
     _program->setUniform(_uniformCache.useColorMap, useColorMap);
 
-    ghoul::opengl::TextureUnit colorMapTextureUnit;
+    opengl::TextureUnit colorMapTextureUnit;
     _program->setUniform(_uniformCache.colorMapTexture, colorMapTextureUnit);
 
     if (useColorMap) {

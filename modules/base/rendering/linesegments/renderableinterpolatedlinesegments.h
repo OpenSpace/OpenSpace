@@ -42,7 +42,7 @@ namespace openspace {
  */
 class RenderableInterpolatedLineSegments : public RenderableLineSegments {
 public:
-    explicit RenderableInterpolatedLineSegments(const ghoul::Dictionary& dictionary);
+    explicit RenderableInterpolatedLineSegments(const Dictionary& dictionary);
     ~RenderableInterpolatedLineSegments() override = default;
 
     void initialize() override;
