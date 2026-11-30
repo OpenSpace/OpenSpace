@@ -154,10 +154,7 @@ void TransferFunction::setTextureFromTxt() {
     }
 
     // Allocate new float array with zeros
-    float* transferFunction = new float[width * 4];
-    for (int i = 0; i < 4 * width; i++) {
-        transferFunction[i] = 0.f;
-    }
+    std::vector<float> transferFunction = std::vector<float>(4 * width, 0.f);
 
     const size_t lowerIndex = static_cast<size_t>(
         std::floor(lower * static_cast<float>(width - 1))
@@ -207,7 +204,7 @@ void TransferFunction::setTextureFromTxt() {
         opengl::Texture::SamplerInit {
             .wrapping = opengl::Texture::WrappingMode::ClampToEdge
         },
-        reinterpret_cast<std::byte*>(transferFunction)
+        reinterpret_cast<const std::byte*>(transferFunction.data())
     );
 }
 

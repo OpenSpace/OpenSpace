@@ -303,9 +303,8 @@ void Font::loadGlyphs(std::vector<wchar_t> characters) {
     for (const wchar_t charcode : characters) {
         ZoneScopedN("Character");
 
-        const auto it = std::find_if(
-            _glyphs.cbegin(),
-            _glyphs.cend(),
+        const auto it = std::ranges::find_if(
+            _glyphs,
             [charcode](const Glyph& glyph) { return glyph.charcode == charcode; }
         );
         if (it != _glyphs.cend()) {

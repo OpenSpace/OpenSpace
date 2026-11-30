@@ -529,16 +529,16 @@ namespace {
             return resolved.substr(1, resolved.length() - 2);
         }
         else if (hasValueRecursive<bool>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<bool>(_dictionary, resolved));
+            return std::format("{:d}", valueRecursive<bool>(_dictionary, resolved));
         }
         else if (hasValueRecursive<std::string>(_dictionary, resolved)) {
             return valueRecursive<std::string>(_dictionary, resolved);
         }
         else if (hasValueRecursive<int>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<int>(_dictionary, resolved));
+            return std::format("{}", valueRecursive<int>(_dictionary, resolved));
         }
         else if (hasValueRecursive<double>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<double>(_dictionary, resolved));
+            return std::format("{:f}", valueRecursive<double>(_dictionary, resolved));
         }
         else if (hasValueRecursive<glm::ivec2>(_dictionary, resolved)) {
             glm::ivec2 vec = valueRecursive<glm::ivec2>(_dictionary, resolved);

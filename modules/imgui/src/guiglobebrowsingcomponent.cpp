@@ -128,21 +128,20 @@ void GuiGlobeBrowsingComponent::render() {
         const SceneGraphNode* const focus =
             global::navigationHandler->orbitalNavigator().anchorNode();
 
-        const auto it = std::find(nodes.cbegin(), nodes.cend(), focus);
+        const auto it = std::ranges::find(nodes, focus);
         if (it != nodes.end()) {
             _currentNode = focus->identifier();
-            iNode = static_cast<int>(std::distance(nodes.cbegin(), it));
+            iNode = static_cast<int>(std::distance(nodes.begin(), it));
         }
     }
     else {
-        const auto it = std::find_if(
-            nodes.cbegin(),
-            nodes.cend(),
+        const auto it = std::ranges::find_if(
+            nodes,
             [this](SceneGraphNode* lhs) {
                 return lhs && (lhs->identifier() == _currentNode);
             }
         );
-        iNode = static_cast<int>(std::distance(nodes.cbegin(), it));
+        iNode = static_cast<int>(std::distance(nodes.begin(), it));
     }
 
     bool isNodeChanged = ImGui::Combo("Globe", &iNode, nodeNames.c_str());
@@ -153,10 +152,10 @@ void GuiGlobeBrowsingComponent::render() {
         const SceneGraphNode* const focus =
             global::navigationHandler->orbitalNavigator().anchorNode();
 
-        const auto it = std::find(nodes.cbegin(), nodes.cend(), focus);
+        const auto it = std::ranges::find(nodes, focus);
         if (it != nodes.end()) {
             _currentNode = focus->identifier();
-            iNode = static_cast<int>(std::distance(nodes.cbegin(), it));
+            iNode = static_cast<int>(std::distance(nodes.begin(), it));
             isNodeChanged = true;
         }
     }
@@ -201,15 +200,14 @@ void GuiGlobeBrowsingComponent::render() {
         }
     }
     else {
-        const auto it = std::find_if(
-            urlInfo.cbegin(),
-            urlInfo.cend(),
+        const auto it = std::ranges::find_if(
+            urlInfo,
             [this](const GlobeBrowsingModule::UrlInfo& i) {
                 return i.name == _currentServer;
             }
         );
         if (it != urlInfo.end()) {
-            iServer = static_cast<int>(std::distance(urlInfo.cbegin(), it));
+            iServer = static_cast<int>(std::distance(urlInfo.begin(), it));
         }
     }
 

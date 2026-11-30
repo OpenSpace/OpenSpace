@@ -29,6 +29,7 @@
 #include <openspace/misc/profiling.h>
 #include <openspace/scripting/lualibrary.h>
 #include <algorithm>
+#include <format>
 #include <utility>
 
 #include "dashboard_lua.inl"
@@ -103,8 +104,8 @@ void Dashboard::addDashboardItem(std::unique_ptr<DashboardItem> item) {
             break;
         }
         else {
-            item->setIdentifier(originalIdentifier + std::to_string(suffix));
-            item->setGuiName(originalIdentifier + " " + std::to_string(suffix));
+            item->setIdentifier(std::format("{}{}", originalIdentifier, suffix));
+            item->setGuiName(std::format("{} {}", originalIdentifier, suffix));
             suffix++;
         }
     }

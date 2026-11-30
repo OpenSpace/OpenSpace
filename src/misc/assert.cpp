@@ -52,9 +52,8 @@ namespace {
     }
 
     bool isPermanentlyIgnored(const std::string& file, int line) {
-        const auto it = std::find(
-            PermanentlyIgnoredAsserts.cbegin(),
-            PermanentlyIgnoredAsserts.cend(),
+        const auto it = std::ranges::find(
+            PermanentlyIgnoredAsserts,
             hashing(file, line)
         );
         return it != PermanentlyIgnoredAsserts.cend();

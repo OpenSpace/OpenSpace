@@ -268,7 +268,7 @@ std::string ServerInterface::password() const {
 }
 
 bool ServerInterface::clientHasAccessWithoutPassword(
-                                                   const std::string& clientAddress) const
+                                                   std::string_view clientAddress) const
 {
     for (const std::string& address : _allowAddresses.value()) {
         if (clientAddress == address) {
@@ -294,7 +294,7 @@ bool ServerInterface::clientHasAccessWithoutPassword(
     return false;
 }
 
-bool ServerInterface::clientIsBlocked(const std::string& clientAddress) const {
+bool ServerInterface::clientIsBlocked(std::string_view clientAddress) const {
     for (const std::string& address : _denyAddresses.value()) {
         if (clientAddress == address) {
             return true;

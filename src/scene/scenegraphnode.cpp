@@ -1002,9 +1002,8 @@ void SceneGraphNode::setParent(SceneGraphNode& parent) {
     assert_msg(_parent != nullptr, "Node must be attached to a parent");
 
     // 1. Remove `this` from its currents parent's children
-    auto iter = std::find_if(
-        _parent->_children.begin(),
-        _parent->_children.end(),
+    auto iter = std::ranges::find_if(
+        _parent->_children,
         [this](const mm_unique_ptr<SceneGraphNode>& node) {
             return node.get() == this;
         }
@@ -1099,14 +1098,7 @@ void SceneGraphNode::removeDependency(SceneGraphNode& dependency) {
 
 void SceneGraphNode::clearDependencies() {
     for (SceneGraphNode* dependency : _dependencies) {
-        dependency->_dependentNodes.erase(
-            std::remove(
-                dependency->_dependentNodes.begin(),
-                dependency->_dependentNodes.end(),
-                this
-            ),
-            dependency->_dependentNodes.end()
-        );
+        std::erase(dependency->_dependentNodes, this);
     }
     _dependencies.clear();
 
@@ -1438,7 +1430,7 @@ Renderable* SceneGraphNode::renderable() {
     return _renderable.get();
 }
 
-SceneGraphNode* SceneGraphNode::childNode(const std::string& id) {
+SceneGraphNode* SceneGraphNode::childNode(std::string_view id) {
     if (identifier() == id) {
         return this;
     }

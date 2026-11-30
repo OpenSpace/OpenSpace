@@ -126,15 +126,13 @@ void Asset::setSynchronizationStateRejected() {
 }
 
 bool Asset::isSyncResolveReady() const {
-    const bool allParentsSynced = std::all_of(
-        _requiredAssets.cbegin(),
-        _requiredAssets.cend(),
+    const bool allParentsSynced = std::ranges::all_of(
+        _requiredAssets,
         std::mem_fn(&Asset::isSynchronized)
     );
 
-    const bool allSynced = std::all_of(
-        _synchronizations.cbegin(),
-        _synchronizations.cend(),
+    const bool allSynced = std::ranges::all_of(
+        _synchronizations,
         std::mem_fn(&ResourceSynchronization::isResolved)
     );
 
@@ -257,11 +255,7 @@ void Asset::unload() {
 
         _requiredAssets.erase(_requiredAssets.begin());
 
-        auto parentIt = std::find(
-            child->_parentAssets.cbegin(),
-            child->_parentAssets.cend(),
-            this
-        );
+        auto parentIt = std::ranges::find(child->_parentAssets, this);
         assert_msg(
             parentIt != child->_parentAssets.cend(),
             "Parent asset was not correctly registered"
@@ -368,7 +362,7 @@ void Asset::deinitialize() {
 void Asset::require(Asset* dependency) {
     precondition(dependency, "Dependency must not be nullptr");
 
-    auto it = std::find(_requiredAssets.cbegin(), _requiredAssets.cend(), dependency);
+    auto it = std::ranges::find(_requiredAssets, dependency);
     if (it == _requiredAssets.cend()) {
         _requiredAssets.push_back(dependency);
         dependency->_parentAssets.push_back(this);

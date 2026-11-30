@@ -78,9 +78,8 @@ void LogManager::addLog(std::unique_ptr<Log> log) {
 }
 
 void LogManager::removeLog(Log* log) {
-    const auto it = std::find_if(
-        _logs.cbegin(),
-        _logs.cend(),
+    const auto it = std::ranges::find_if(
+        _logs,
         [log](const std::unique_ptr<Log>& l) { return l.get() == log; }
     );
     if (it != _logs.end()) {

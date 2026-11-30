@@ -384,9 +384,8 @@ void MemoryAwareTileCache::resetTextureContainerSize(size_t numTexturesPerTextur
 }
 
 bool MemoryAwareTileCache::exist(const ProviderTileKey& key) const {
-    const TextureContainerMap::const_iterator result = std::find_if(
-        _textureContainerMap.cbegin(),
-        _textureContainerMap.cend(),
+    const TextureContainerMap::const_iterator result = std::ranges::find_if(
+        _textureContainerMap,
         [&key](const std::pair<const TileTextureInitData::HashKey,
                                TextureContainerTileCache>& p)
         {
@@ -399,9 +398,8 @@ bool MemoryAwareTileCache::exist(const ProviderTileKey& key) const {
 Tile MemoryAwareTileCache::get(const ProviderTileKey& key) {
     ZoneScoped;
 
-    const TextureContainerMap::const_iterator it = std::find_if(
-        _textureContainerMap.cbegin(),
-        _textureContainerMap.cend(),
+    const TextureContainerMap::const_iterator it = std::ranges::find_if(
+        _textureContainerMap,
         [&key](const std::pair<const TileTextureInitData::HashKey,
                                TextureContainerTileCache>& p)
         {
@@ -474,9 +472,8 @@ void MemoryAwareTileCache::update() {
 }
 
 size_t MemoryAwareTileCache::gpuAllocatedDataSize() const {
-    return std::accumulate(
-        _textureContainerMap.cbegin(),
-        _textureContainerMap.cend(),
+    return std::ranges::fold_left(
+        _textureContainerMap,
         size_t(0),
         [](size_t s, const std::pair<const TileTextureInitData::HashKey,
                                      TextureContainerTileCache>& p)

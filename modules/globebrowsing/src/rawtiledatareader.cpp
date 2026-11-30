@@ -561,7 +561,7 @@ RawTile RawTileDataReader::readTileData(TileIndex tileIndex) const {
     const size_t numBytes = _initData.totalNumBytes;
 
     RawTile rawTile;
-    rawTile.imageData = std::unique_ptr<std::byte[]>(new std::byte[numBytes]);
+    rawTile.imageData = std::make_unique<std::byte[]>(numBytes);
     memset(rawTile.imageData.get(), 0xFF, numBytes);
 
     IODescription io = ioDescription(tileIndex);

@@ -374,9 +374,7 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
             );
 
             // Calculate number of vertices in the trail
-            _nUniqueVertices = static_cast<GLsizei>(
-                std::distance(_timeVector.begin(), _timeVector.end())
-            );
+            _nUniqueVertices = static_cast<GLsizei>(_timeVector.size());
         }
         else {
             // If we don't render full, trail there's no trail after the object

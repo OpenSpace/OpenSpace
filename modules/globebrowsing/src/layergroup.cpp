@@ -246,9 +246,8 @@ void LayerGroup::moveLayer(int oldPosition, int newPosition) {
 
     _layers.insert(newLayerPos, std::move(layer));
     assert_msg(
-        std::is_sorted(
-            _layers.cbegin(),
-            _layers.cend(),
+        std::ranges::is_sorted(
+            _layers,
             [](const std::unique_ptr<Layer>& a, const std::unique_ptr<Layer>& b) {
                 return a->zIndex() < b->zIndex();
             }

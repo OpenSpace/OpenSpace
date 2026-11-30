@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
 namespace {
     constexpr std::string_view _loggerCat = "Histogram";
@@ -36,22 +37,16 @@ namespace {
 
 namespace openspace {
 
-Histogram::Histogram(float minValue, float maxValue, int numBins, float* data)
+Histogram::Histogram(float minValue, float maxValue, int numBins,
+                     std::vector<float> data)
     : _numBins(numBins)
     , _minValue(minValue)
     , _maxValue(maxValue)
-    , _data(data)
+    , _data(std::move(data))
 {
-    if (!data) {
-        _data = new float[numBins];
-        for (int i = 0; i < numBins; i++) {
-            _data[i] = 0.0;
-        }
+    if (_data.empty()) {
+        _data.resize(numBins, 0.f);
     }
-}
-
-Histogram::~Histogram() {
-    delete[] _data;
 }
 
 int Histogram::numBins() const {
@@ -93,11 +88,10 @@ void Histogram::changeRange(float minValue, float maxValue) {
         return;
     }
 
-    float* oldData = _data;
     const float oldMin = _minValue;
     const float oldMax = _maxValue;
 
-    float* newData = new float[_numBins]{0.0};
+    std::vector<float> newData = std::vector<float>(_numBins, 0.f);
     for (int i = 0; i < _numBins; i++) {
         const float unNormalizedValue = i * (oldMax - oldMin) + oldMin;
         const float normalizedValue = (unNormalizedValue - _minValue) /
@@ -107,11 +101,10 @@ void Histogram::changeRange(float minValue, float maxValue) {
             _numBins - 1.f
         ));
 
-        newData[binIndex] = oldData[i];
+        newData[binIndex] = _data[i];
     }
 
-    _data = newData;
-    delete oldData;
+    _data = std::move(newData);
 
     _minValue = minValue;
     _maxValue = maxValue;
@@ -198,7 +191,7 @@ float Histogram::sample(int binIndex) const {
 }
 
 const float* Histogram::data() const {
-    return _data;
+    return _data.data();
 }
 
 std::vector<std::pair<float,float>> Histogram::getDecimated(int) const {
@@ -271,8 +264,8 @@ float Histogram::entropy() {
 
 std::vector<char> Histogram::getBinaryData() const {
     std::vector<char> dataVector(
-        reinterpret_cast<char*>(_data),
-        reinterpret_cast<char*>(_data + _numValues)
+        reinterpret_cast<const char*>(_data.data()),
+        reinterpret_cast<const char*>(_data.data() + _numValues)
     );
     return dataVector;
 }

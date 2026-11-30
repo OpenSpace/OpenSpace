@@ -955,9 +955,8 @@ std::pair<std::string, bool> RenderableFov::determineTarget(double time) {
         // have a previously selected target, so the next best heuristic for a target is
         // the closest one
         std::vector<double> distances(_instrument.potentialTargets.size());
-        std::transform(
-            _instrument.potentialTargets.begin(),
-            _instrument.potentialTargets.end(),
+        std::ranges::transform(
+            _instrument.potentialTargets,
             distances.begin(),
             [&i = _instrument, &t = time] (const std::string& pt) {
                 double lt = 0.0;

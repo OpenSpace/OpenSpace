@@ -110,7 +110,7 @@ struct JoystickInputStates : public std::array<JoystickInputState, MaxJoysticks>
      *        empty the max number of axes for all joysticks are returned
      * \return The number of axes for the joystick with the given name
      */
-    int numAxes(const std::string& joystickName = "") const;
+    int numAxes(std::string_view joystickName = "") const;
 
     /**
      * This function return the number of buttons the joystick with the given name has.
@@ -119,7 +119,7 @@ struct JoystickInputStates : public std::array<JoystickInputState, MaxJoysticks>
      *        empty the max number of buttons for all joysticks are returned
      * \return The number of buttons for the joystick with the given name
      */
-    int numButtons(const std::string& joystickName = "") const;
+    int numButtons(std::string_view joystickName = "") const;
 
     /**
      * This function adds the contributions of all connected joysticks for the provided
@@ -133,7 +133,7 @@ struct JoystickInputStates : public std::array<JoystickInputState, MaxJoysticks>
      *
      * \pre \p axis must be 0 or positive
      */
-    float axis(const std::string& joystickName, int axis) const;
+    float axis(std::string_view joystickName, int axis) const;
 
     /**
      * This functions checks whether any connected joystick has its \p button in the
@@ -148,7 +148,7 @@ struct JoystickInputStates : public std::array<JoystickInputState, MaxJoysticks>
      *
      * \pre \p button must be 0 or positive
      */
-    bool button(const std::string& joystickName, int button, JoystickAction action) const;
+    bool button(std::string_view joystickName, int button, JoystickAction action) const;
 };
 
 template <>

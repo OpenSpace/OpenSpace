@@ -34,7 +34,7 @@
 
 namespace openspace {
 
-std::string escapedJson(const std::string& text) {
+std::string escapedJson(std::string_view text) {
     std::string jsonString;
     jsonString.reserve(text.size());
     for (const char& c : text) {

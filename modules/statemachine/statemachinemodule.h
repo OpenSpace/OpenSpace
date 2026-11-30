@@ -30,6 +30,7 @@
 #include <modules/statemachine/include/statemachine.h>
 #include <memory>
 #include <optional>
+#include <string_view>
 
 namespace openspace {
 
@@ -49,11 +50,11 @@ public:
     /**
      * #initializeStateMachine must have been called before.
      */
-    void setInitialState(const std::string& initialState);
+    void setInitialState(std::string_view initialState);
     std::string currentState() const;
     std::vector<std::string> possibleTransitions() const;
-    void transitionTo(const std::string& newState);
-    bool canGoToState(const std::string& state) const;
+    void transitionTo(std::string_view newState);
+    bool canGoToState(std::string_view state) const;
 
     /**
      * Save the state machine to a file given by the name and optional directory.

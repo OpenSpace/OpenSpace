@@ -203,7 +203,7 @@ PropertyOwner* PropertyOwner::propertySubOwner(std::string_view identifier) cons
     return it != _subOwners.end() && (*it)->identifier() == identifier ? *it : nullptr;
 }
 
-bool PropertyOwner::hasPropertySubOwner(const std::string& identifier) const {
+bool PropertyOwner::hasPropertySubOwner(std::string_view identifier) const {
     return propertySubOwner(identifier) != nullptr;
 }
 
@@ -440,7 +440,7 @@ void PropertyOwner::addTag(std::string tag) {
     _tags.push_back(std::move(tag));
 }
 
-void PropertyOwner::removeTag(const std::string& tag) {
+void PropertyOwner::removeTag(std::string_view tag) {
     std::erase(_tags, tag);
 }
 

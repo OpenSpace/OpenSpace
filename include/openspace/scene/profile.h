@@ -213,7 +213,7 @@ public:
     /**
      * Removes an asset unless the `ignoreUpdates` member is set to `true`.
      */
-    void removeAsset(const std::string& path);
+    void removeAsset(std::string_view path);
 
     static constexpr Version CurrentVersion = Version{ 1, 6 };
 

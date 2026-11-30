@@ -222,7 +222,7 @@ const std::vector<std::string>& OpenGLCapabilitiesComponent::extensions() const 
 }
 
 bool OpenGLCapabilitiesComponent::isExtensionSupported(std::string_view extension) const {
-    const auto result = std::find(_extensions.cbegin(), _extensions.cend(), extension);
+    const auto result = std::ranges::find(_extensions, extension);
     return (result != _extensions.cend());
 }
 

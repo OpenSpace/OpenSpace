@@ -104,7 +104,7 @@ void ProgramObject::setProgramObjectCallback(ProgramObjectCallback changeCallbac
 
 void ProgramObject::attachObject(std::shared_ptr<ShaderObject> shaderObject) {
     assert_msg(shaderObject, "ShaderObject must not be nullptr");
-    auto it = std::find(_shaderObjects.cbegin(), _shaderObjects.cend(), shaderObject);
+    auto it = std::ranges::find(_shaderObjects, shaderObject);
     assert_msg(it == _shaderObjects.cend(), "ShaderObject was already registered");
 
     shaderObject->setShaderObjectCallback([this]() { _programIsDirty = true; });

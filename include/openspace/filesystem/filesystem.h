@@ -32,6 +32,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef WIN32
@@ -119,7 +120,7 @@ public:
      *
      * \pre \p path must not be empty
      */
-    bool containsToken(const std::string& path) const;
+    bool containsToken(std::string_view path) const;
 
     /**
      * Creates a CacheManager for this FileSystem. If a CacheManager already exists, this

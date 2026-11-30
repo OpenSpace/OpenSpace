@@ -844,20 +844,15 @@ TestResult OrVerifier::operator()(const Dictionary& dictionary,
                                   const std::string& key) const
 {
     std::vector<TestResult> res(values.size());
-    std::transform(
-        values.cbegin(),
-        values.cend(),
+    std::ranges::transform(
+        values,
         res.begin(),
         [dictionary, key](const std::shared_ptr<Verifier>& v) {
             return v->operator()(dictionary, key);
         }
     );
 
-    const bool success = std::any_of(
-        res.cbegin(),
-        res.cend(),
-        std::mem_fn(&TestResult::success)
-    );
+    const bool success = std::ranges::any_of(res, std::mem_fn(&TestResult::success));
 
     if (success) {
         return {

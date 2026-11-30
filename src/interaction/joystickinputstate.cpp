@@ -69,7 +69,7 @@ void JoystickInputState::resetInputs() {
     initializeAxesAndButtons();
 }
 
-int JoystickInputStates::numAxes(const std::string& joystickName) const {
+int JoystickInputStates::numAxes(std::string_view joystickName) const {
     if (joystickName.empty()) {
         int maxNumAxes = -1;
         for (auto it = begin(); it < end(); it++) {
@@ -88,7 +88,7 @@ int JoystickInputStates::numAxes(const std::string& joystickName) const {
     return -1;
 }
 
-int JoystickInputStates::numButtons(const std::string& joystickName) const {
+int JoystickInputStates::numButtons(std::string_view joystickName) const {
     if (joystickName.empty()) {
         int maxNumButtons = -1;
         for (const JoystickInputState& state : *this) {
@@ -108,7 +108,7 @@ int JoystickInputStates::numButtons(const std::string& joystickName) const {
     return -1;
 }
 
-float JoystickInputStates::axis(const std::string& joystickName, int axis) const {
+float JoystickInputStates::axis(std::string_view joystickName, int axis) const {
     precondition(axis >= 0, "axis must be 0 or positive");
 
     if (joystickName.empty()) {
@@ -138,7 +138,7 @@ float JoystickInputStates::axis(const std::string& joystickName, int axis) const
     return 0.f;
 }
 
-bool JoystickInputStates::button(const std::string& joystickName, int button,
+bool JoystickInputStates::button(std::string_view joystickName, int button,
                                  JoystickAction action) const
 {
     precondition(button >= 0, "button must be 0 or positive");

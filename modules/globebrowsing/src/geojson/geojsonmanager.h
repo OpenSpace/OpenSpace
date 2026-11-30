@@ -29,6 +29,7 @@
 
 #include <modules/globebrowsing/src/geojson/geojsoncomponent.h>
 #include <memory>
+#include <string_view>
 
 namespace openspace {
 
@@ -50,7 +51,7 @@ public:
     bool isReady() const;
 
     void addGeoJsonLayer(const Dictionary& layerDict);
-    void deleteLayer(const std::string& layerIdentifier);
+    void deleteLayer(std::string_view layerIdentifier);
 
     void update();
     void render(const RenderData& data);

@@ -485,13 +485,11 @@ void SessionRecordingHandler::setupPlayback(double startTime) {
 }
 
 void SessionRecordingHandler::seek(double recordingTime) {
-    _currentEntry = std::upper_bound(
-        _timeline.entries.begin(),
-        _timeline.entries.end(),
+    _currentEntry = std::ranges::upper_bound(
+        _timeline.entries,
         recordingTime,
-        [](double rt, const SessionRecording::Entry& e) {
-            return rt < e.timestamp;
-        }
+        std::ranges::less{},
+        &SessionRecording::Entry::timestamp
     );
     _playback.elapsedTime = recordingTime;
 }

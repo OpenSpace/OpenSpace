@@ -531,7 +531,7 @@ NavigationState NavigationHandler::navigationState(
 }
 
 void NavigationHandler::saveNavigationState(const std::filesystem::path& filepath,
-                                        const std::string& referenceFrameIdentifier) const
+                                        std::string_view referenceFrameIdentifier) const
 {
     precondition(!filepath.empty(), "File path must not be empty");
 

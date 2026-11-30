@@ -453,13 +453,11 @@ DefaultTileProvider* TemporalTileProvider::retrieveTileProvider(const Time& t) {
                 // Yes this will have to be done twice since we do the check previously
                 // but it is only happening when the images change, so I think that should
                 // be fine
-                auto it = std::lower_bound(
-                    _folder.files.cbegin(),
-                    _folder.files.cend(),
+                auto it = std::ranges::lower_bound(
+                    _folder.files,
                     time,
-                    [](const std::pair<double, std::string>& p, double sec) {
-                        return p.first < sec;
-                    }
+                    std::ranges::less{},
+                    &std::pair<double, std::string>::first
                 );
                 return std::string_view(it->second);
             }
@@ -483,11 +481,11 @@ TemporalTileProvider::tileProvider<TemporalTileProvider::Mode::Folder, false>(
     // Find the most current image that matches the current time. We can't pass the `time`
     // variable into the retrieveTileProvider function as it would generate a new
     // non-existing TileProvider for every new frame
-    auto it = std::lower_bound(
-        _folder.files.cbegin(),
-        _folder.files.cend(),
+    auto it = std::ranges::lower_bound(
+        _folder.files,
         time.j2000Seconds(),
-        [](const std::pair<double, std::string>& p, double t) { return p.first < t; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     if (it != _folder.files.cbegin()) {
@@ -503,18 +501,18 @@ TileProvider*
 TemporalTileProvider::tileProvider<TemporalTileProvider::Mode::Folder, true>(
                                                                          const Time& time)
 {
-    auto next = std::lower_bound(
-        _folder.files.cbegin(),
-        _folder.files.cend(),
+    auto next = std::ranges::lower_bound(
+        _folder.files,
         time.j2000Seconds(),
-        [](const std::pair<double, std::string>& p, double t) { return p.first < t; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     auto curr = next != _folder.files.cbegin() ? next - 1 : next;
     auto nextNext = next != _folder.files.cend() ? next + 1 : curr;
 
     if (next == _folder.files.cend()) {
-        curr = _folder.files.cend() - 1;
+        curr = _folder.files.end() - 1;
         next = curr;
         nextNext = curr;
     }

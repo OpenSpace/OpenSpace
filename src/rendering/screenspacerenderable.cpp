@@ -43,6 +43,7 @@
 #include <openspace/util/factorymanager.h>
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <string>
 #include <utility>
@@ -380,9 +381,8 @@ std::string ScreenSpaceRenderable::makeUniqueIdentifier(std::string name) {
         global::renderEngine->screenSpaceRenderables();
 
     auto nameTaken = [&rs](const std::string& n) {
-        const bool taken = std::any_of(
-            rs.cbegin(),
-            rs.cend(),
+        const bool taken = std::ranges::any_of(
+            rs,
             [&n](ScreenSpaceRenderable* r) { return r->identifier() == n; }
         );
         return taken;
@@ -391,7 +391,7 @@ std::string ScreenSpaceRenderable::makeUniqueIdentifier(std::string name) {
     const std::string baseName = name;
     int i = 1;
     while (nameTaken(name)) {
-        name = baseName + std::to_string(i);
+        name = std::format("{}{}", baseName, i);
         i++;
     }
     return name;

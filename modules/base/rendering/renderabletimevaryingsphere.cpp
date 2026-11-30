@@ -174,15 +174,15 @@ void RenderableTimeVaryingSphere::bindTexture(opengl::TextureUnit& unit) {
 }
 
 void RenderableTimeVaryingSphere::updateActiveTriggerTimeIndex(double currentTime) {
-    auto iter = std::upper_bound(
-        _files.cbegin(),
-        _files.cend(),
+    auto iter = std::ranges::upper_bound(
+        _files,
         currentTime,
-        [](double value, const FileData& f) { return value < f.time; }
+        std::ranges::less{},
+        &FileData::time
     );
     if (iter != _files.cend()) {
         if (iter != _files.cbegin()) {
-            const ptrdiff_t idx = std::distance(_files.cbegin(), iter);
+            const ptrdiff_t idx = std::distance(_files.begin(), iter);
             _activeTriggerTimeIndex = static_cast<int>(idx - 1);
         }
         else {

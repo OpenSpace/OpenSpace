@@ -28,6 +28,7 @@
 #include <openspace/lua/lua_helper.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <algorithm>
+#include <format>
 
 namespace {
     using namespace openspace;
@@ -185,9 +186,8 @@ void OptionProperty::setLuaValue(lua_State* state) {
     }
     else if (lua::hasValue<std::string>(state)) {
         std::string value = lua::value<std::string>(state);
-        const auto it = std::find_if(
-            _options.cbegin(),
-            _options.cend(),
+        const auto it = std::ranges::find_if(
+            _options,
             [&value](const Option& option) { return option.description == value; }
         );
         if (it == _options.cend()) {

@@ -216,7 +216,7 @@ bool FileSystem::hasRegisteredToken(const std::string& token) const {
     return _tokenMap.find(token) != _tokenMap.end();
 }
 
-bool FileSystem::containsToken(const std::string& path) const {
+bool FileSystem::containsToken(std::string_view path) const {
     assert_msg(!path.empty(), "Path must not be empty");
 
     const bool hasOpeningBrace = path.contains("${");

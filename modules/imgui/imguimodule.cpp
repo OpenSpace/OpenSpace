@@ -742,9 +742,8 @@ bool ImGUIModule::touchUpdatedCallback(TouchInput input) {
     }
     ImGuiIO& io = ImGui::GetIO();
 
-    auto it = std::find_if(
-        _validTouchStates.cbegin(),
-        _validTouchStates.cend(),
+    auto it = std::ranges::find_if(
+        _validTouchStates,
         [&input](const TouchInput& state) {
             return state.fingerId == input.fingerId &&
                    state.touchDeviceId == input.touchDeviceId;
@@ -768,9 +767,8 @@ void ImGUIModule::touchExitCallback(TouchInput input) {
         return;
     }
 
-    const auto found = std::find_if(
-        _validTouchStates.cbegin(),
-        _validTouchStates.cend(),
+    const auto found = std::ranges::find_if(
+        _validTouchStates,
         [&input](const TouchInput& state) {
             return state.fingerId == input.fingerId &&
                    state.touchDeviceId == input.touchDeviceId;

@@ -226,10 +226,6 @@ lua::LuaState* ScriptEngine::luaState() {
 void ScriptEngine::addLibrary(LuaLibrary library) {
     ZoneScoped;
 
-    auto sortFunc = [](const LuaLibrary::Function& lhs, const LuaLibrary::Function& rhs) {
-        return lhs.name < rhs.name;
-    };
-
     // Do we have a library with the same name as the incoming one
     const auto it = std::ranges::find_if(
         _registeredLibraries,
@@ -245,9 +241,13 @@ void ScriptEngine::addLibrary(LuaLibrary library) {
     }
 
     // If not, we can add it after we sorted it
-    std::ranges::sort(library.functions, sortFunc);
+    std::ranges::sort(
+        library.functions,
+        std::ranges::less{},
+        &LuaLibrary::Function::name
+    );
     _registeredLibraries.push_back(std::move(library));
-    std::sort(_registeredLibraries.begin(), _registeredLibraries.end());
+    std::ranges::sort(_registeredLibraries, std::ranges::less{}, &LuaLibrary::name);
 }
 
 bool ScriptEngine::hasLibrary(const std::string& name) {

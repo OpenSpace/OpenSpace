@@ -31,20 +31,4 @@ KeyframeBase::KeyframeBase(size_t id_, double timestamp_)
     , timestamp(timestamp_)
 {}
 
-bool compareKeyframeTimes(const KeyframeBase& a, const KeyframeBase& b) {
-    return a.timestamp < b.timestamp;
-}
-
-bool compareTimeWithKeyframeTime(double a, const KeyframeBase& b) {
-    return a < b.timestamp;
-}
-
-bool compareKeyframeTimeWithTime(const KeyframeBase& a, double b) {
-    return a.timestamp < b;
-}
-
-bool compareKeyframeTimeWithTime_playbackWithFrames(const KeyframeBase& a, double b) {
-    return a.timestamp <= b;
-}
-
 } // namespace openspace

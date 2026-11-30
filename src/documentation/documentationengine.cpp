@@ -428,9 +428,8 @@ namespace {
                     return "table";
                 }
 
-                const bool onlyWildcards = std::all_of(
-                    v->documentations.begin(),
-                    v->documentations.end(),
+                const bool onlyWildcards = std::ranges::all_of(
+                    v->documentations,
                     [](const DocumentationEntry& e) {
                         return e.key == DocumentationEntry::Wildcard;
                     }

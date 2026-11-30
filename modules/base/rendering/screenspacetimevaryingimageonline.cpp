@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <utility>
 
 namespace {
@@ -241,8 +242,7 @@ void ScreenSpaceTimeVaryingImageOnline::update() {
 
         try {
             _texture = io::texture::loadTexture(
-                imageFile.buffer.data(),
-                imageFile.buffer.size(),
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     // TODO: AnisotropicMipMap crashes on ATI cards ---abock

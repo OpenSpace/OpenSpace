@@ -151,9 +151,8 @@ DefaultTileProvider::DefaultTileProvider(const Dictionary& dictionary)
     _performPreProcessing = p.performPreProcessing.value_or(_performPreProcessing);
 
     // Get the name of the layergroup to which this layer belongs
-    auto it = std::find_if(
-        layers::Groups.begin(),
-        layers::Groups.end(),
+    auto it = std::ranges::find_if(
+        layers::Groups,
         [id = _layerGroupID](const layers::Group& gi) { return gi.id == id; }
     );
 

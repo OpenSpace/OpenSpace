@@ -335,9 +335,8 @@ void RenderableShadowCylinder::createCylinder(double time) {
     );
 
     std::vector<glm::vec3> terminatorPoints;
-    std::transform(
-        res.terminatorPoints.begin(),
-        res.terminatorPoints.end(),
+    std::ranges::transform(
+        res.terminatorPoints,
         std::back_inserter(terminatorPoints),
         [](const glm::dvec3& p) { return p * 1000.0; }
     );

@@ -81,7 +81,7 @@ bool StateMachineModule::hasStateMachine() const {
     return _machine != nullptr;
 }
 
-void StateMachineModule::setInitialState(const std::string& initialState) {
+void StateMachineModule::setInitialState(std::string_view initialState) {
     if (!_machine) {
         LERROR("Attempting to use uninitialized state machine");
         return;
@@ -108,7 +108,7 @@ std::vector<std::string> StateMachineModule::possibleTransitions() const {
     return _machine->possibleTransitions();
 }
 
-void StateMachineModule::transitionTo(const std::string& newState) {
+void StateMachineModule::transitionTo(std::string_view newState) {
     if (!_machine) {
         LERROR("Attempting to use uninitialized state machine");
         return;
@@ -117,7 +117,7 @@ void StateMachineModule::transitionTo(const std::string& newState) {
     _machine->transitionTo(newState);
 }
 
-bool StateMachineModule::canGoToState(const std::string& state) const {
+bool StateMachineModule::canGoToState(std::string_view state) const {
     if (!_machine) {
         LERROR("Attempting to use uninitialized state machine");
         return false;

@@ -95,9 +95,8 @@ void TouchInputState::processTouchInput(const std::vector<TouchInput>& inputs,
     std::erase_if(
         _lastTouchInputs,
         [this](const TouchInput& input) {
-            return !std::any_of(
-                _touchPoints.cbegin(),
-                _touchPoints.cend(),
+            return !std::ranges::any_of(
+                _touchPoints,
                 [&input](const TouchInputHolder& holder) {
                     return holder.holdsInput(input);
                 }

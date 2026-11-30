@@ -232,11 +232,11 @@ void TimeManager::preSynchronization(double dt) {
 TimeManager::TimeKeyframeData TimeManager::interpolate(double applicationTime) {
     const std::deque<Keyframe<TimeKeyframeData>>& keyframes = _timeline.keyframes();
 
-    auto firstFutureKeyframe = std::lower_bound(
-        keyframes.begin(),
-        keyframes.end(),
+    auto firstFutureKeyframe = std::ranges::lower_bound(
+        keyframes,
         applicationTime,
-        &compareKeyframeTimeWithTime
+        std::ranges::less{},
+        &KeyframeBase::timestamp
     );
 
     const bool hasFutureKeyframes = firstFutureKeyframe != keyframes.end();
@@ -318,16 +318,9 @@ void TimeManager::progressTime(double dt) {
     const double now = currentApplicationTimeForInterpolation();
     const std::deque<Keyframe<TimeKeyframeData>>& keyframes = _timeline.keyframes();
 
-    const std::function<bool(const KeyframeBase&, double)> comparisonFunc =
-        (isPlayingBackSessionRecording()) ?
-        &compareKeyframeTimeWithTime_playbackWithFrames : &compareKeyframeTimeWithTime;
-
-    auto firstFutureKeyframe = std::lower_bound(
-        keyframes.begin(),
-        keyframes.end(),
-        now,
-        comparisonFunc
-    );
+    auto firstFutureKeyframe = isPlayingBackSessionRecording() ?
+        std::ranges::upper_bound(keyframes, now, {}, &KeyframeBase::timestamp) :
+        std::ranges::lower_bound(keyframes, now, {}, &KeyframeBase::timestamp);
 
     const bool hasFutureKeyframes = firstFutureKeyframe != keyframes.end();
     const bool hasPastKeyframes = firstFutureKeyframe != keyframes.begin();
@@ -468,12 +461,7 @@ void TimeManager::setDeltaTimeSteps(std::vector<double> deltaTimes) {
     // Add negative versions
     std::vector<double> negatives;
     negatives.reserve(deltaTimes.size());
-    std::transform(
-        deltaTimes.begin(),
-        deltaTimes.end(),
-        std::back_inserter(negatives),
-        std::negate<>()
-    );
+    std::ranges::transform(deltaTimes, std::back_inserter(negatives), std::negate<>());
 
     deltaTimes.reserve(2 * deltaTimes.size());
     deltaTimes.insert(deltaTimes.end(), negatives.begin(), negatives.end());
@@ -511,9 +499,8 @@ void TimeManager::addDeltaTimesKeybindings() {
     std::vector<double> steps;
     const int nStepsGuess = static_cast<int>(std::floor(_deltaTimeSteps.size() * 0.5f));
     steps.reserve(nStepsGuess);
-    std::copy_if(
-        _deltaTimeSteps.begin(),
-        _deltaTimeSteps.end(),
+    std::ranges::copy_if(
+        _deltaTimeSteps,
         std::back_inserter(steps),
         [](double value) { return value >= 0.0; }
     );

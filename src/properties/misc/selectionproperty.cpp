@@ -65,12 +65,12 @@ void SelectionProperty::setValue(std::set<std::string> val) {
     _isValueDirty = true;
 }
 
-bool SelectionProperty::hasOption(const std::string& key) const {
+bool SelectionProperty::hasOption(std::string_view key) const {
     auto it = std::ranges::find(_options, key);
     return it != _options.end();
 }
 
-bool SelectionProperty::isSelected(const std::string& key) const {
+bool SelectionProperty::isSelected(std::string_view key) const {
     auto it = std::ranges::find(_value, key);
     return it != _value.end();
 }

@@ -215,8 +215,8 @@ namespace {
         sourceIdx = std::get<int>(source);
     }
     else {
-        auto it = std::find_if(
-            layers.cbegin(), layers.cend(),
+        auto it = std::ranges::find_if(
+            layers,
             [s = std::get<std::string>(source)](Layer* l) {
                 return l->identifier() == s;
             }
@@ -227,7 +227,7 @@ namespace {
             ));
         }
 
-        sourceIdx = static_cast<int>(std::distance(layers.cbegin(), it));
+        sourceIdx = static_cast<int>(std::distance(layers.begin(), it));
     }
 
     int destinationIdx = 0;
@@ -235,8 +235,8 @@ namespace {
         destinationIdx = std::get<int>(destination);
     }
     else {
-        auto it = std::find_if(
-            layers.cbegin(), layers.cend(),
+        auto it = std::ranges::find_if(
+            layers,
             [d = std::get<std::string>(destination)](Layer* l) {
                 return l->identifier() == d;
             }
@@ -248,7 +248,7 @@ namespace {
         }
 
         // +1 since we want to move the layer _below_ the specified layer
-        destinationIdx = static_cast<int>(std::distance(layers.cbegin(), it));
+        destinationIdx = static_cast<int>(std::distance(layers.begin(), it));
     }
 
     lg.moveLayer(sourceIdx, destinationIdx);

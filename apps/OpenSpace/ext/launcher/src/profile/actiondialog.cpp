@@ -598,8 +598,8 @@ void ActionDialog::actionSaved() {
         // new valid identifier, we need to make sure that we update all keybinds that
         // referenced the old value are updated to use the new name instead
 
-        const auto it = std::find_if(
-            _actionData.begin(), _actionData.end(),
+        const auto it = std::ranges::find_if(
+            _actionData,
             [id = newIdentifier](const Profile::Action& a) { return a.identifier == id; }
         );
         if (it != _actionData.end()) {

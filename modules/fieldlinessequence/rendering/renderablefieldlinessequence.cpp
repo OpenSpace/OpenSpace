@@ -791,7 +791,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
             _atLeastOneFileLoaded = true;
         }
     }
-    std::sort(_files.begin(), _files.end());
+    std::ranges::sort(_files, std::ranges::less{}, &File::timestamp);
 }
 
 void RenderableFieldlinesSequence::initialize() {
@@ -1002,13 +1002,11 @@ int RenderableFieldlinesSequence::updateActiveIndex(double currentTime) {
         return 0;
     }
 
-    const std::deque<File>::const_iterator iter = std::upper_bound(
-        _files.begin(),
-        _files.end(),
+    const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
+        _files,
         currentTime,
-        [](double timeRef, const File& fileRef) {
-            return timeRef < fileRef.timestamp;
-        }
+        std::ranges::less{},
+        &File::timestamp
     );
 
     if (iter == _files.begin()) {
@@ -1034,13 +1032,11 @@ void RenderableFieldlinesSequence::updateDynamicDownloading(double currentTime,
             .path = filePath,
             .timestamp = extractTriggerTimeFromFilename(filePath.filename())
         };
-        const std::deque<File>::const_iterator iter = std::upper_bound(
-            _files.begin(),
-            _files.end(),
+        const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
+            _files,
             newFile.timestamp,
-            [](double timeRef, const File& fileRef) {
-                return timeRef < fileRef.timestamp;
-            }
+            std::ranges::less{},
+            &File::timestamp
         );
         std::deque<File>::iterator it = _files.insert(iter, std::move(newFile));
         trackOldest(*it);

@@ -751,7 +751,7 @@ Documentation Configuration::Documentation() {
     return doc;
 }
 
-std::filesystem::path findConfiguration(const std::string& filename) {
+std::filesystem::path findConfiguration(std::string_view filename) {
     std::filesystem::path directory = absPath("${BIN}");
 
     while (true) {

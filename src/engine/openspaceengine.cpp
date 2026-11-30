@@ -515,9 +515,8 @@ void OpenSpaceEngine::initialize() {
             return a.identifier == addon;
         };
 
-        auto iRecommended = std::find_if(
-            global::profile->addons.recommended.begin(),
-            global::profile->addons.recommended.end(),
+        auto iRecommended = std::ranges::find_if(
+            global::profile->addons.recommended,
             findIdentifier
         );
         if (iRecommended != global::profile->addons.recommended.end()) {
@@ -525,18 +524,16 @@ void OpenSpaceEngine::initialize() {
             continue;
         }
 
-        auto iCustom = std::find_if(
-            global::profile->addons.custom.begin(),
-            global::profile->addons.custom.end(),
+        auto iCustom = std::ranges::find_if(
+            global::profile->addons.custom,
             findIdentifier
         );
         if (iCustom != global::profile->addons.custom.end()) {
             iCustom->isEnabled = true;
         }
 
-        auto iGeneral = std::find_if(
-            global::profile->addons.general.begin(),
-            global::profile->addons.general.end(),
+        auto iGeneral = std::ranges::find_if(
+            global::profile->addons.general,
             findIdentifier
         );
         if (iGeneral != global::profile->addons.general.end()) {

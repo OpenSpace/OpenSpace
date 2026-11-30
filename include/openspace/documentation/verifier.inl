@@ -407,11 +407,7 @@ std::string InListVerifier<T>::documentation() const {
     std::string result = "In list { ";
 
     std::stringstream s;
-    std::copy(
-        values.begin(),
-        values.end(),
-        std::ostream_iterator<typename T::Type>(s, ", ")
-    );
+    std::ranges::copy(values, std::ostream_iterator<typename T::Type>(s, ", "));
 
     std::string joined = s.str();
     // We need to remove a trailing ',' and whitespace at the end of the string
@@ -490,11 +486,7 @@ std::string NotInListVerifier<T>::documentation() const {
     std::string result = "Not in list { ";
 
     std::stringstream s;
-    std::copy(
-        values.begin(),
-        values.end(),
-        std::ostream_iterator<typename T::Type>(s, ",")
-    );
+    std::ranges::copy(values, std::ostream_iterator<typename T::Type>(s, ","));
 
     std::string joined = s.str();
     // We need to remove a trailing ',' at the end of the string

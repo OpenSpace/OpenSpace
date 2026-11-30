@@ -63,11 +63,11 @@ bool ImageSequencer::isReady() const {
 }
 
 std::pair<double, std::string> ImageSequencer::nextTarget(double time) const {
-    const auto it = std::lower_bound(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    const auto it = std::ranges::lower_bound(
+        _targetTimes,
         time,
-        [](const std::pair<double, std::string>& a, double b) { return a.first < b; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     if (it != _targetTimes.end() && it != _targetTimes.begin()) {
@@ -79,11 +79,11 @@ std::pair<double, std::string> ImageSequencer::nextTarget(double time) const {
 }
 
 std::pair<double, std::string> ImageSequencer::currentTarget(double time) const {
-    const auto it = std::lower_bound(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    const auto it = std::ranges::lower_bound(
+        _targetTimes,
         time,
-        [](const std::pair<double, std::string>& a, double b) { return a.first < b; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     if (it != _targetTimes.end() && it != _targetTimes.begin()) {
@@ -151,7 +151,7 @@ std::vector<std::pair<std::string, bool>> ImageSequencer::activeInstruments(doub
     return _switchingMap;
 }
 
-bool ImageSequencer::isInstrumentActive(double time, const std::string& instrument) const
+bool ImageSequencer::isInstrumentActive(double time, std::string_view instrument) const
 {
     for (const std::pair<std::string, TimeRange>& i : _instrumentTimes) {
         if (!i.second.includes(time)) {
@@ -168,7 +168,7 @@ bool ImageSequencer::isInstrumentActive(double time, const std::string& instrume
 }
 
 float ImageSequencer::instrumentActiveTime(double time,
-                                           const std::string& instrumentID) const
+                                           std::string_view instrumentID) const
 {
     for (const std::pair<std::string, TimeRange>& i : _instrumentTimes) {
         if (!i.second.includes(time)) {

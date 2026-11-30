@@ -31,10 +31,6 @@
 
 namespace openspace {
 
-bool LuaLibrary::operator<(const LuaLibrary& rhs) const {
-    return name < rhs.name;
-}
-
 void LuaLibrary::merge(LuaLibrary rhs) {
     for (const LuaLibrary::Function& fun : rhs.functions) {
         const auto itf = std::ranges::find_if(

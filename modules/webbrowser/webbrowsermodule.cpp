@@ -268,11 +268,7 @@ bool WebBrowserModule::canUseAcceleratedRendering() {
     systemcapabilities::Version acceleratedVersion = {
         .major = 4, .minor = 5, .release = 0
     };
-    auto it = std::find(
-        OpenGLCap.extensions().begin(),
-        OpenGLCap.extensions().end(),
-        "GL_EXT_memory_object_win32"
-    );
+    auto it = std::ranges::find(OpenGLCap.extensions(), "GL_EXT_memory_object_win32");
     bool isVersionOk = OpenGLCap.openGLVersion() >= acceleratedVersion;
     bool isExtensionsOk = it != OpenGLCap.extensions().end();
     bool isVendorOk =

@@ -153,9 +153,8 @@ void WwtCommunicator::sendMessageToWwt(const Dictionary& msg) const {
 std::vector<std::string> WwtCommunicator::selectedImages() const {
     std::vector<std::string> selectedImagesVector;
     selectedImagesVector.resize(_selectedImages.size());
-    std::transform(
-        _selectedImages.cbegin(),
-        _selectedImages.cend(),
+    std::ranges::transform(
+        _selectedImages,
         selectedImagesVector.begin(),
         [](const std::pair<std::string, double>& image) { return image.first; }
     );
@@ -165,9 +164,8 @@ std::vector<std::string> WwtCommunicator::selectedImages() const {
 std::vector<double> WwtCommunicator::opacities() const {
     std::vector<double> opacities;
     opacities.resize(_selectedImages.size());
-    std::transform(
-        _selectedImages.cbegin(),
-        _selectedImages.cend(),
+    std::ranges::transform(
+        _selectedImages,
         opacities.begin(),
         [](const std::pair<std::string, double>& image) { return image.second; }
     );

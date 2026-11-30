@@ -340,7 +340,7 @@ bool TSP::calculateSpatialError() {
         medianArray[brick] = stdDev;
     }
 
-    std::sort(medianArray.begin(), medianArray.end());
+    std::ranges::sort(medianArray);
 
     // "Normalize" errors
     float minNorm = 1e20f;
@@ -358,7 +358,7 @@ bool TSP::calculateSpatialError() {
         }
     }
 
-    std::sort(stdDevs.begin(), stdDevs.end());
+    std::ranges::sort(stdDevs);
     float medNorm = stdDevs[stdDevs.size() / 2];
 
     _minSpatialError = minNorm;
@@ -448,7 +448,7 @@ bool TSP::calculateTemporalError() {
         }
     }
 
-    std::sort(meanArray.begin(), meanArray.end());
+    std::ranges::sort(meanArray);
 
     // Adjust errors using user-provided exponents
     float minNorm = 1e20f;
@@ -466,7 +466,7 @@ bool TSP::calculateTemporalError() {
         }
     }
 
-    std::sort(errors.begin(), errors.end());
+    std::ranges::sort(errors);
     float medNorm = errors[errors.size() / 2];
 
     _minTemporalError = minNorm;

@@ -301,9 +301,8 @@ TouchCameraStates::interpretInteraction(const std::vector<TouchInputHolder>& inp
             break;
         }
 
-        const auto it = std::find_if(
-            lastProcessed.cbegin(),
-            lastProcessed.cend(),
+        const auto it = std::ranges::find_if(
+            lastProcessed,
             [&inputHolder](const TouchInput& input) {
                 return inputHolder.holdsInput(input);
             }
@@ -331,9 +330,8 @@ TouchCameraStates::interpretInteraction(const std::vector<TouchInputHolder>& inp
     constexpr float RollAngleThreshold = 0.025f;
 
     for (const TouchInputHolder& inputHolder : inputs) {
-        const auto it = std::find_if(
-            lastProcessed.cbegin(),
-            lastProcessed.cend(),
+        const auto it = std::ranges::find_if(
+            lastProcessed,
             [&inputHolder](const TouchInput& input) {
                 return inputHolder.holdsInput(input);
             }

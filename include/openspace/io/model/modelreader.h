@@ -26,6 +26,7 @@
 #define __OPENSPACE_CORE___MODELREADER___H__
 
 #include <openspace/misc/exception.h>
+#include <string_view>
 
 namespace openspace::modelgeometry { class ModelGeometry; }
 
@@ -114,7 +115,7 @@ public:
      * \return The first match of a reader that can read the provided \p extension, or
      *         `nullptr` if no such reader exists
      */
-    ModelReaderBase* readerForExtension(const std::string& extension);
+    ModelReaderBase* readerForExtension(std::string_view extension);
 
 private:
     /// The list of all registered readers

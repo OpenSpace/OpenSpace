@@ -29,6 +29,7 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 
 namespace openspace::logging {
 
@@ -191,7 +192,7 @@ public:
      * \param filename The path to the file which will hold the contents of the buffer.
      *        Any existing file at that location will be overwritten in the process
      */
-    void writeToDisk(const std::string& filename);
+    void writeToDisk(std::string_view filename);
 
 protected:
     /**

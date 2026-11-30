@@ -514,11 +514,11 @@ std::string prunedIdentifier(std::string identifier) {
         "Transform = {"
             "Translation = {"
                 "Type = 'StaticTranslation',"
-                "Position = {" +
-                    std::to_string(galacticTarget.x) + ", " +
-                    std::to_string(galacticTarget.y) + ", " +
-                    std::to_string(galacticTarget.z) + ", " +
-                "},"
+                "Position = " +
+                    std::format(
+                        "{{{}, {}, {}}},",
+                        galacticTarget.x, galacticTarget.y, galacticTarget.z
+                    ) +
             "},"
             "Rotation = {"
                 "Type = 'StaticRotation',"
@@ -528,8 +528,8 @@ std::string prunedIdentifier(std::string identifier) {
         "Renderable = {"
             "Identifier = 'RenderableSkyTarget',"
             "Type = 'RenderableSkyTarget',"
-            "Size = " + std::to_string(size) + ","
-            "VerticalFieldOfView = " + std::to_string(fov) + ","
+            "Size = " + std::format("{}", size) + ","
+            "VerticalFieldOfView = " + std::format("{}", fov) + ","
             "Origin = 'Center',"
             "Billboard = true,"
             "Opacity = 0.99"

@@ -240,7 +240,7 @@ void GuiSpaceTimeComponent::render() {
             // send because time settings are always synced and sent to the connected
             // nodes and peers
             global::scriptEngine->queueScript(
-                "openspace.time.setTime(" + std::to_string(newTime) + ")"
+                std::format("openspace.time.setTime({})", newTime)
             );
         }
         else {

@@ -69,13 +69,11 @@ void KeyframeRecordingHandler::addCameraKeyframe(double sequenceTime) {
         .value = std::move(pose)
     };
 
-    auto it = std::upper_bound(
-        _timeline.entries.begin(),
-        _timeline.entries.end(),
+    auto it = std::ranges::upper_bound(
+        _timeline.entries,
         sequenceTime,
-        [](double value, const SessionRecording::Entry& e) {
-            return value < e.timestamp;
-        }
+        std::ranges::less{},
+        &SessionRecording::Entry::timestamp
     );
     _timeline.entries.insert(it, std::move(entry));
 }
@@ -88,13 +86,11 @@ void KeyframeRecordingHandler::addScriptKeyframe(double sequenceTime, std::strin
         .value = std::move(script)
     };
 
-    auto it = std::upper_bound(
-        _timeline.entries.begin(),
-        _timeline.entries.end(),
+    auto it = std::ranges::upper_bound(
+        _timeline.entries,
         sequenceTime,
-        [](double value, const SessionRecording::Entry& e) {
-            return value < e.timestamp;
-        }
+        std::ranges::less{},
+        &SessionRecording::Entry::timestamp
     );
     _timeline.entries.insert(it, std::move(entry));
 }

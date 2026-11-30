@@ -1100,7 +1100,7 @@ namespace {
             markNode(child, marked);
         }
 
-        const auto it = std::find(marked.cbegin(), marked.cend(), node);
+        const auto it = std::ranges::find(marked, node);
         if (it == marked.end()) {
             marked.push_back(node);
         }

@@ -28,6 +28,7 @@
 #include <openspace/properties/propertyowner.h>
 
 #include <openspace/properties/scalar/boolproperty.h>
+#include <memory>
 
 namespace openspace {
 
@@ -79,7 +80,7 @@ protected:
 
     std::string _identifier;
     BoolProperty _enabled;
-    OpenSoundControlConnection* _connection = nullptr;
+    std::unique_ptr<OpenSoundControlConnection> _connection;
 };
 
 } // namespace openspace

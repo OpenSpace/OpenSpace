@@ -781,7 +781,7 @@ void RenderableOrbitalKepler::updateBuffers() {
     else {
         // First shuffle the whole array
         std::default_random_engine rng;
-        std::shuffle(_parameters.begin(), _parameters.end(), rng);
+        std::ranges::shuffle(_parameters, rng);
 
         // Then take the first _sizeRender values
         _parameters = std::vector<kepler::Parameters>(

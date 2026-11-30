@@ -206,7 +206,7 @@ namespace {
 
     // Erase carriage return characters
     for (std::string& line : lines) {
-        line.erase(std::remove(begin(line), end(line), '\r'), end(line));
+        std::erase(line, '\r');
     }
 
     const size_t nElements = lines.size() / 3;

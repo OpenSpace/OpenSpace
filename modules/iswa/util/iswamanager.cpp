@@ -150,7 +150,7 @@ IswaManager& IswaManager::ref() {
     return *_instance;
 }
 
-void IswaManager::addIswaCygnet(int id, const std::string& type, std::string group) {
+void IswaManager::addIswaCygnet(int id, std::string_view type, std::string group) {
     if (id > 0) {
         createScreenSpace(id);
     }
@@ -198,7 +198,7 @@ void IswaManager::addIswaCygnet(int id, const std::string& type, std::string gro
 
         // Download metadata
         global::downloadManager->fetchFile(
-            _baseUrl + std::to_string(-id),
+            std::format("{}{}", _baseUrl, -id),
             metadataCallback,
             [id](const std::string& err) {
                 LDEBUG(std::format(
@@ -230,16 +230,14 @@ std::future<DownloadManager::MemoryFile> IswaManager::fetchImageCygnet(int id,
     return global::downloadManager->fetchFile(
         iswaUrl(id, timestamp, "image"),
         [id](const DownloadManager::MemoryFile&) {
-            LDEBUG(
-                "Download to memory finished for image cygnet with id: " +
-                std::to_string(id)
-            );
+            LDEBUG(std::format(
+                "Download to memory finished for image cygnet with id: {}", id
+            ));
         },
         [id](const std::string& err) {
-            LDEBUG(
-                "Download to memory was aborted for image cygnet with id " +
-                std::to_string(id) + ": " + err
-            );
+            LDEBUG(std::format(
+                "Download to memory was aborted for image cygnet with id {}: {}", id, err
+            ));
         }
     );
 }
@@ -337,7 +335,7 @@ std::shared_ptr<MetadataFuture> IswaManager::downloadMetadata(int id) {
     auto metaFuture = std::make_shared<MetadataFuture>();
     metaFuture->id = id;
     global::downloadManager->fetchFile(
-        _baseUrl + std::to_string(-id),
+        std::format("{}{}", _baseUrl, -id),
         [&metaFuture](const DownloadManager::MemoryFile& file) {
             metaFuture->json = std::string(file.buffer.begin(), file.buffer.end());
             metaFuture->isFinished = true;
@@ -502,7 +500,7 @@ std::string IswaManager::jsonSphereToLuaTable(MetadataFuture& data) {
     "Parent = '" + parent + "', "
     "Renderable = {"
         "Type = '" + _cygnetType[data.type] + _geom[data.geom] + "', "
-        "Id = " + std::to_string(data.id) + ", "
+        "Id = " + std::format("{}", data.id) + ", "
         "Frame = '" + frame + "' , "
         "GridMin = " + to_string(min) + ", "
         "GridMax = " + to_string(max) + ", "

@@ -511,9 +511,8 @@ void GeoJsonComponent::deinitializeGL() {
 }
 
 bool GeoJsonComponent::isReady() const {
-    const bool isReady = std::all_of(
-        _geometryFeatures.cbegin(),
-        _geometryFeatures.cend(),
+    const bool isReady = std::ranges::all_of(
+        _geometryFeatures,
         std::mem_fn(&GlobeGeometryFeature::isReady)
     );
     return isReady && _linesAndPolygonsProgram && _pointsProgram;

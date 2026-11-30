@@ -33,6 +33,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace {
@@ -163,7 +164,7 @@ struct Configuration {
     lua::LuaState state;
 };
 
-std::filesystem::path findConfiguration(const std::string& filename = "openspace.cfg");
+std::filesystem::path findConfiguration(std::string_view filename = "openspace.cfg");
 
 Configuration loadConfigurationFromFile(const std::filesystem::path& configurationFile,
     const std::filesystem::path& settingsFile);

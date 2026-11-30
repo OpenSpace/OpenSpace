@@ -433,11 +433,11 @@ void RenderableTimeVaryingFitsSphere::readFileFromFits(std::filesystem::path pat
         .dataMinMax = minMaxDataValues
     };
 
-    const std::deque<File>::const_iterator iter = std::upper_bound(
-        _files.begin(),
-        _files.end(),
+    const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
+        _files,
         newFile.time,
-        [](double timeRef, const File& fileRef) { return timeRef < fileRef.time; }
+        std::ranges::less{},
+        &File::time
     );
     std::deque<File>::iterator it = _files.insert(iter, std::move(newFile));
     trackOldest(*it);
@@ -593,15 +593,15 @@ void RenderableTimeVaryingFitsSphere::bindTexture(opengl::TextureUnit& unit) {
 }
 
 void RenderableTimeVaryingFitsSphere::updateActiveTriggerTimeIndex(double currentTime) {
-    auto iter = std::upper_bound(
-        _files.cbegin(),
-        _files.cend(),
+    auto iter = std::ranges::upper_bound(
+        _files,
         currentTime,
-        [](double value, const File& f) { return value < f.time; }
+        std::ranges::less{},
+        &File::time
     );
     if (iter != _files.cend()) {
         if (iter != _files.cbegin()) {
-            const ptrdiff_t idx = std::distance(_files.cbegin(), iter);
+            const ptrdiff_t idx = std::distance(_files.begin(), iter);
             _activeTriggerTimeIndex = static_cast<int>(idx - 1);
         }
         else {

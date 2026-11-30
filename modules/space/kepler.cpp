@@ -33,6 +33,7 @@
 #include <scn/scan.h>
 #include <algorithm>
 #include <charconv>
+#include <compare>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -93,9 +94,7 @@ namespace {
         struct LeapSecond {
             int year;
             int dayOfYear;
-            bool operator<(const LeapSecond& rhs) const {
-                return std::tie(year, dayOfYear) < std::tie(rhs.year, rhs.dayOfYear);
-            }
+            auto operator<=>(const LeapSecond&) const = default;
         };
 
         constexpr const LeapSecond LeapEpoch = { .year = 2000, .dayOfYear = 1 };
@@ -133,14 +132,10 @@ namespace {
         };
         // Get the position of the last leap second before the desired date
         const LeapSecond date = { year, dayOfYear };
-        const auto it = std::lower_bound(LeapSeconds.begin(), LeapSeconds.end(), date);
+        const auto it = std::ranges::lower_bound(LeapSeconds, date);
 
         // Get the position of the Epoch
-        const auto y2000 = std::lower_bound(
-            LeapSeconds.begin(),
-            LeapSeconds.end(),
-            LeapEpoch
-        );
+        const auto y2000 = std::ranges::lower_bound(LeapSeconds, LeapEpoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapSeconds = static_cast<int>(std::abs(std::distance(y2000, it)));

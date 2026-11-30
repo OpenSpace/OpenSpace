@@ -48,6 +48,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <limits>
 #include <memory>
 #include <string>
@@ -1399,8 +1400,8 @@ void FramebufferRenderer::updateRendererData() {
 
     Dictionary dict;
     dict.setValue("fragmentRendererPath", std::string(RenderFragmentShaderPath));
-    dict.setValue("hdrExposure", std::to_string(_hdrExposure));
-    dict.setValue("disableHDR", std::to_string(_disableHDR));
+    dict.setValue("hdrExposure", std::format("{:f}", _hdrExposure));
+    dict.setValue("disableHDR", std::format("{:d}", _disableHDR));
     _rendererData = dict;
     global::renderEngine->setRendererData(dict);
 }

@@ -1293,9 +1293,8 @@ LuaLibrary RenderEngine::luaLibrary() {
 void RenderEngine::addScreenSpaceRenderable(std::unique_ptr<ScreenSpaceRenderable> s) {
     const std::string identifier = s->identifier();
 
-    auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [&identifier](const std::unique_ptr<ScreenSpaceRenderable>& ssr) {
             return ssr->identifier() == identifier;
         }
@@ -1320,9 +1319,8 @@ void RenderEngine::addScreenSpaceRenderable(std::unique_ptr<ScreenSpaceRenderabl
 }
 
 void RenderEngine::removeScreenSpaceRenderable(ScreenSpaceRenderable* s) {
-    const auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    const auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [s](const std::unique_ptr<ScreenSpaceRenderable>& r) { return r.get() == s; }
     );
 
@@ -1342,9 +1340,8 @@ void RenderEngine::removeScreenSpaceRenderable(std::string_view identifier) {
 }
 
 ScreenSpaceRenderable* RenderEngine::screenSpaceRenderable(std::string_view identifier) {
-    const auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    const auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [&identifier](const std::unique_ptr<ScreenSpaceRenderable>& s) {
             return s->identifier() == identifier;
         }
@@ -1360,9 +1357,8 @@ ScreenSpaceRenderable* RenderEngine::screenSpaceRenderable(std::string_view iden
 
 std::vector<ScreenSpaceRenderable*> RenderEngine::screenSpaceRenderables() const {
     std::vector<ScreenSpaceRenderable*> res(global::screenSpaceRenderables->size());
-    std::transform(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    std::ranges::transform(
+        *global::screenSpaceRenderables,
         res.begin(),
         std::mem_fn(&std::unique_ptr<ScreenSpaceRenderable>::get)
     );

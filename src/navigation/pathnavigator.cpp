@@ -503,7 +503,7 @@ double PathNavigator::findValidBoundingSphere(const SceneGraphNode* node) const 
     return result;
 }
 
-double PathNavigator::defaultArrivalHeight(const std::string& sgnIdentifier) const {
+double PathNavigator::defaultArrivalHeight(std::string_view sgnIdentifier) const {
     const SceneGraphNode* node = sceneGraphNode(sgnIdentifier);
     if (!node) {
         LERROR(std::format("Could not find scene graph node '{}'", sgnIdentifier));
@@ -571,12 +571,7 @@ void PathNavigator::findRelevantNodes() {
     };
 
     std::vector<SceneGraphNode*> resultingNodes;
-    std::copy_if(
-        allNodes.begin(),
-        allNodes.end(),
-        std::back_inserter(resultingNodes),
-        isRelevant
-    );
+    std::ranges::copy_if(allNodes, std::back_inserter(resultingNodes), isRelevant);
 
     _relevantNodes = resultingNodes;
 }

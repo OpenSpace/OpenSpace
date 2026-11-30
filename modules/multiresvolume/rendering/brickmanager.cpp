@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <vector>
 
 namespace {
     constexpr std::string_view _loggerCat = "BrickManager";
@@ -314,7 +315,7 @@ bool BrickManager::diskToPBO(BufferIndex pboIndex) {
         }
 
         // Read the sequence into a buffer
-        float* seqBuffer = new float[sequence * _numBrickVals];
+        std::vector<float> seqBuffer = std::vector<float>(sequence * _numBrickVals);
         size_t bufSize = sequence * _numBrickVals * sizeof(float);
 
         long long offset = TSP::dataPosition() +
@@ -323,7 +324,7 @@ bool BrickManager::diskToPBO(BufferIndex pboIndex) {
         // Skip reading if all bricks in sequence is already in PBO
         if (inPBO != sequence) {
             _tsp->file().seekg(offset);
-            _tsp->file().read(reinterpret_cast<char*>(seqBuffer), bufSize);
+            _tsp->file().read(reinterpret_cast<char*>(seqBuffer.data()), bufSize);
 
             // For each brick in the buffer, put it the correct buffer spot
             for (unsigned int i = 0; i < sequence; i++) {
@@ -353,8 +354,6 @@ bool BrickManager::diskToPBO(BufferIndex pboIndex) {
 
         // Update the brick index
         brickIndex += sequence;
-
-        delete[] seqBuffer;
     }
 
     glUnmapNamedBuffer(_pboHandle[pboIndex]);

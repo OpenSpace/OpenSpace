@@ -84,9 +84,8 @@ void Connection::handleMessage(const std::string& message) {
         // instead of once for every character
         const std::locale locale = std::locale("");
         std::string sanitizedString = std::string(shortened(message));
-        std::transform(
-            sanitizedString.begin(),
-            sanitizedString.end(),
+        std::ranges::transform(
+            sanitizedString,
             sanitizedString.begin(),
             [&locale](wchar_t c) {
                 return std::isprint(c, locale) ? char(c) : ' ';

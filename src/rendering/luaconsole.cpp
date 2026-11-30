@@ -714,7 +714,7 @@ void LuaConsole::setCommandInputButton(Key key) {
     _commandInputButton = key;
 }
 
-void LuaConsole::addToCommand(const std::string& c) {
+void LuaConsole::addToCommand(std::string_view c) {
     const size_t length = c.length();
     _commands[_activeCommand].insert(_inputPosition, c);
     _inputPosition += length;
