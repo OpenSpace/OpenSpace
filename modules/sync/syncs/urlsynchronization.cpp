@@ -188,8 +188,8 @@ void UrlSynchronization::start() {
         return;
     }
 
-    _syncThread = std::thread([this]() {
-        const bool success = trySyncUrls();
+    _syncThread = std::jthread([this](std::stop_token stopToken) {
+        const bool success = trySyncUrls(std::move(stopToken));
 
         if (success) {
             createSyncFile();
@@ -202,7 +202,7 @@ void UrlSynchronization::start() {
 }
 
 void UrlSynchronization::cancel() {
-    _shouldCancel = true;
+    _syncThread.request_stop();
     _state = State::Unsynced;
 }
 
@@ -312,7 +312,7 @@ void UrlSynchronization::createSyncFile(bool) const {
     syncFile << msg;
 }
 
-bool UrlSynchronization::trySyncUrls() {
+bool UrlSynchronization::trySyncUrls(std::stop_token stopToken) {
     struct SizeData {
         int64_t downloadedBytes = 0;
         std::optional<int64_t> totalBytes;
@@ -366,11 +366,11 @@ bool UrlSynchronization::trySyncUrls() {
         sizeData[url] = SizeData();
 
         dl->onProgress(
-            [this, url, &sizeData, &fileSizeMutex](int64_t downloadedBytes,
-                                                std::optional<int64_t> totalBytes)
+            [this, url, &sizeData, &fileSizeMutex, stopToken](
+                int64_t downloadedBytes, std::optional<int64_t> totalBytes)
             {
                 if (!totalBytes.has_value()) {
-                    return !_shouldCancel;
+                    return !stopToken.stop_requested();
                 }
 
                 const std::unique_lock lock(fileSizeMutex);
@@ -394,7 +394,7 @@ bool UrlSynchronization::trySyncUrls() {
                 };
                 global::downloadEventEngine->publish(event);
 
-                return !_shouldCancel;
+                return !stopToken.stop_requested();
             });
 
         DownloadEventEngine::DownloadEvent event = {

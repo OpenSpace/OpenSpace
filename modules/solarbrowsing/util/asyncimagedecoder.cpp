@@ -25,6 +25,7 @@
 #include <modules/solarbrowsing/util/asyncimagedecoder.h>
 
 #include <modules/solarbrowsing/util/j2kcodec.h>
+#include <utility>
 
 namespace openspace {
 
@@ -33,18 +34,17 @@ AsyncImageDecoder::AsyncImageDecoder(size_t numThreads, bool verbose)
 {
     _workers.reserve(numThreads);
     for (size_t i = 0; i < numThreads; i++) {
-        _workers.emplace_back(&AsyncImageDecoder::workerThread, this);
+        _workers.emplace_back([this](std::stop_token stopToken) {
+            workerThread(std::move(stopToken));
+        });
     }
 }
 
 AsyncImageDecoder::~AsyncImageDecoder() {
-    _stopRequest = true;
-    _queueCV.notify_all();
-
-    for (std::thread& worker : _workers) {
-        if (worker.joinable()) {
-            worker.join();
-        }
+    // Request all threads to stop first so that they can finish in parallel. Destroying
+    // the `std::jthread` objects afterwards joins them
+    for (std::jthread& worker : _workers) {
+        worker.request_stop();
     }
 }
 
@@ -66,23 +66,18 @@ void AsyncImageDecoder::requestDecode(DecodeRequest request) {
     _queueCV.notify_one();
 }
 
-void AsyncImageDecoder::workerThread() {
-    while (!_stopRequest) {
+void AsyncImageDecoder::workerThread(std::stop_token stopToken) {
+    while (!stopToken.stop_requested()) {
         DecodeRequest request;
         {
             // Acquire lock
             std::unique_lock lock(_queueMutex);
 
             // Wait for work or stop signal
-            _queueCV.wait(
-                lock,
-                [this]() {
-                    return _stopRequest || !_requestQueue.empty();
-                }
-            );
+            _queueCV.wait(lock, stopToken, [this]() { return !_requestQueue.empty(); });
 
             // Exit working if the async decoder is stopped
-            if (_stopRequest) {
+            if (stopToken.stop_requested()) {
                 break;
             }
 

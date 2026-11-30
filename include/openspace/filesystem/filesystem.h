@@ -36,6 +36,7 @@
 #include <vector>
 
 #ifndef WIN32
+#include <stop_token>
 #include <thread>
 #endif // WIN32
 
@@ -263,12 +264,13 @@ private:
 
     /**
      * Function that run by the watcher thread.
+     *
+     * \param stopToken The token that signals that the watcher thread should stop
      */
-    static void inotifyWatcher();
+    static void inotifyWatcher(std::stop_token stopToken);
 
     int _inotifyHandle;
-    bool _keepGoing;
-    std::thread _t;
+    std::jthread _t;
 
     struct FileChangeInfo {
         static int NextIdentifier;

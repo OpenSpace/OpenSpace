@@ -84,8 +84,7 @@ FileSystem::FileSystem() {
     // passed into the thread will be called immediately. This will try to access the
     // FileSys global and lead to an assertion as the global object has not yet finished
     _inotifyHandle = inotify_init();
-    _keepGoing = true;
-    _t = std::thread(inotifyWatcher);
+    _t = std::jthread(inotifyWatcher);
 #endif // WIN32
 }
 
