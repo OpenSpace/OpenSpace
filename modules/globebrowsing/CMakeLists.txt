@@ -160,11 +160,22 @@ target_precompile_headers(${globebrowsing_module} PRIVATE
   <map>
 )
 
-# Gdal
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/gdal_data DESTINATION modules/globebrowsing)
-
 begin_dependency("GDAL")
 find_package(GDAL CONFIG REQUIRED)
+
+# GDAL loads its support files (tile matrix sets, driver configurations, schemas, ...) at
+# runtime from the GDAL_DATA path, which the GdalWrapper points at
+# ${MODULE_GLOBEBROWSING}/gdal_data. The files ship inside the vcpkg package next to
+# GDAL's CMake package files, so copy only the data files into that location. This is a
+# configure-time copy rather than a build step because the source is an immutable
+# installed package
+file(GLOB gdal_data_files LIST_DIRECTORIES false
+  "${_VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/gdal/*"
+)
+list(FILTER gdal_data_files EXCLUDE REGEX "(\\.cmake|/copyright|/usage|/vcpkg[^/]*)$")
+file(COPY ${gdal_data_files} DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/gdal_data")
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/gdal_data DESTINATION modules/globebrowsing)
+
 if (MSVC AND TARGET LERC::LERC)
   # GDAL's vendored FindLERC.cmake module (used to locate its optional Lerc dependency) is
   # a plain find_library call with no debug/release awareness, so it caches a single
