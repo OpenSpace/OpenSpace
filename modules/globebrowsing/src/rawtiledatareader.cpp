@@ -222,10 +222,8 @@ namespace {
      * resolution, of the \p band into a buffer of \p bufferSize pixels. The data is read
      * from the most downsampled overview whose downsampling factor is less than 1.2 times
      * the factor between the \p region and the \p bufferSize, or from the full resolution
-     * if no overview qualifies. This is the rule that GDAL applied itself before version
-     * 3.10, which started to also accept overviews that are slightly more downsampled.
-     * Selecting the overview here makes the resolution of the tiles independent of the
-     * GDAL version.
+     * if no overview qualifies. Selecting the overview here makes the tiles independent
+     * of the GDAL version.
      *
      * \param band The full resolution band whose overviews are considered
      * \param region The region to read, in full resolution pixel coordinates
@@ -269,8 +267,6 @@ namespace {
             return {
                 .overview = -1,
                 .region = region,
-                .exactStart = glm::dvec2(region.start),
-                .exactNumPixels = glm::dvec2(region.numPixels),
                 .fullRegion = { .start = glm::ivec2(0), .numPixels = fullSize }
             };
         }
@@ -278,20 +274,23 @@ namespace {
         GDALRasterBand* ovr = band.GetOverview(overview);
         const glm::ivec2 ovrSize = glm::ivec2(ovr->GetXSize(), ovr->GetYSize());
         const glm::dvec2 scale = glm::dvec2(fullSize) / glm::dvec2(ovrSize);
-        const glm::dvec2 exactStart = glm::dvec2(region.start) / scale;
-        const glm::dvec2 exactNumPixels = glm::dvec2(region.numPixels) / scale;
 
-        // The integer region is rounded and clamped the same way GDAL does it when it
-        // selects an overview itself
-        const glm::ivec2 start = glm::min(glm::ivec2(exactStart + 0.5), ovrSize - 1);
-        glm::ivec2 numPixels = glm::max(glm::ivec2(exactNumPixels + 0.5), glm::ivec2(1));
+        // The region is rounded and clamped the same way GDAL does it when it selects an
+        // overview itself. GDAL only reads with subpixel precision for resampling methods
+        // other than nearest neighbor, so the rounded region is all that is used
+        const glm::ivec2 start = glm::min(
+            glm::ivec2(glm::dvec2(region.start) / scale + 0.5),
+            ovrSize - 1
+        );
+        glm::ivec2 numPixels = glm::max(
+            glm::ivec2(glm::dvec2(region.numPixels) / scale + 0.5),
+            glm::ivec2(1)
+        );
         numPixels = glm::min(numPixels, ovrSize - start);
 
         return {
             .overview = overview,
             .region = { .start = start, .numPixels = numPixels },
-            .exactStart = exactStart,
-            .exactNumPixels = exactNumPixels,
             .fullRegion = { .start = glm::ivec2(0), .numPixels = ovrSize }
         };
     }
@@ -615,15 +614,12 @@ RawTile::ReadError RawTileDataReader::rasterRead(int rasterBand, const IODescrip
         assert_msg(gdalRasterBand, "Overview does not exist for all raster bands");
     }
 
-    // The exact region lets GDAL sample the overview with subpixel precision instead of
-    // using the integer region, which is off by up to half a pixel of the overview
+    // The overview has already been selected, so GDAL must read from the band that is
+    // passed to it. Otherwise it would apply its own selection rule to the full
+    // resolution band and might still pick an overview that we rejected
     GDALRasterIOExtraArg extraArg;
     INIT_RASTERIO_EXTRA_ARG(extraArg);
-    extraArg.bFloatingPointWindowValidity = TRUE;
-    extraArg.dfXOff = io.read.exactStart.x;
-    extraArg.dfYOff = io.read.exactStart.y;
-    extraArg.dfXSize = io.read.exactNumPixels.x;
-    extraArg.dfYSize = io.read.exactNumPixels.y;
+    extraArg.bUseOnlyThisScale = TRUE;
 
     CPLErr readError = CE_Failure;
     readError = gdalRasterBand->RasterIO(
