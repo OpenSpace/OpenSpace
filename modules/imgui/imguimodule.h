@@ -28,6 +28,7 @@
 #include <openspace/util/openspacemodule.h>
 
 #include <modules/imgui/include/guiactioncomponent.h>
+#include <modules/imgui/include/guiastrocastcomponent.h>
 #include <modules/imgui/include/guicomponent.h>
 #include <modules/imgui/include/guifilepathcomponent.h>
 #include <modules/imgui/include/guigibscomponent.h>
@@ -36,20 +37,19 @@
 #include <modules/imgui/include/guijoystickcomponent.h>
 #include <modules/imgui/include/guimemorycomponent.h>
 #include <modules/imgui/include/guimissioncomponent.h>
-#include <modules/imgui/include/guiparallelcomponent.h>
 #include <modules/imgui/include/guipropertycomponent.h>
 #include <modules/imgui/include/guiscenecomponent.h>
 #include <modules/imgui/include/guishadowcomponent.h>
 #include <modules/imgui/include/guispacetimecomponent.h>
+#include <openspace/glm.h>
+#include <openspace/opengl/gl.h>
+#include <openspace/opengl/texture.h>
+#include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/util/keys.h>
 #include <openspace/util/mouse.h>
 #include <openspace/util/touch.h>
-#include <ghoul/glm.h>
-#include <ghoul/opengl/ghoul_gl.h>
-#include <ghoul/opengl/texture.h>
-#include <ghoul/opengl/uniformcache.h>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -64,7 +64,7 @@ public:
 
     ImGUIModule();
 
-    void internalInitialize(const ghoul::Dictionary& configuration) override;
+    void internalInitialize(const Dictionary& configuration) override;
     void internalDeinitialize() override;
     void internalInitializeGL() override;
     void internalDeinitializeGL() override;
@@ -91,7 +91,7 @@ private:
     GuiSpaceTimeComponent _spaceTime;
     GuiJoystickComponent _joystick;
     GuiActionComponent _actions;
-    GuiParallelComponent _parallel;
+    GuiAstrocastComponent _astrocast;
     GuiGlobeBrowsingComponent _globeBrowsing;
     GuiGIBSComponent _gibs;
     GuiMissionComponent _mission;
@@ -112,7 +112,7 @@ private:
         &_spaceTime,
         &_joystick,
         &_actions,
-        &_parallel,
+        &_astrocast,
         &_globeBrowsing,
         &_gibs,
         &_mission,
@@ -127,9 +127,9 @@ private:
     GLuint vbo = 0;
     GLuint vboElements = 0;
     bool _hasContext = false;
-    std::unique_ptr<ghoul::opengl::ProgramObject> _program;
+    std::unique_ptr<opengl::ProgramObject> _program;
     UniformCache(tex, ortho) _uniformCache;
-    std::unique_ptr<ghoul::opengl::Texture> _fontTexture;
+    std::unique_ptr<opengl::Texture> _fontTexture;
 
     std::vector<ImGuiContext*> _contexts;
 

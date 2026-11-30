@@ -28,15 +28,15 @@
 #include <modules/globebrowsing/src/geodeticpatch.h>
 #include <openspace/engine/globals.h>
 #include <openspace/engine/moduleengine.h>
+#include <openspace/filesystem/filesystem.h>
+#include <openspace/format.h>
+#include <openspace/logging/logmanager.h>
+#include <openspace/misc/assert.h>
+#include <openspace/misc/defer.h>
+#include <openspace/misc/exception.h>
+#include <openspace/misc/profiling.h>
+#include <openspace/opengl/texture.h>
 #include <openspace/util/geodetic.h>
-#include <ghoul/filesystem/filesystem.h>
-#include <ghoul/format.h>
-#include <ghoul/logging/logmanager.h>
-#include <ghoul/misc/assert.h>
-#include <ghoul/misc/defer.h>
-#include <ghoul/misc/exception.h>
-#include <ghoul/misc/profiling.h>
-#include <ghoul/opengl/texture.h>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -95,7 +95,26 @@ namespace {
             case GL_DOUBLE:
                 return static_cast<float>(*reinterpret_cast<const GLdouble*>(src));
             default:
-                throw ghoul::MissingCaseException();
+                throw MissingCaseException();
+        }
+    }
+
+    /**
+     * Returns the value by which the GPU divides values of the provided \p glType when
+     * they are sampled from a normalized texture. Floating point types are not
+     * normalized, so their factor is 1.
+     */
+    double normalizationFactor(GLenum glType) {
+        switch (glType) {
+            case GL_UNSIGNED_BYTE:  return std::numeric_limits<GLubyte>::max();
+            case GL_UNSIGNED_SHORT: return std::numeric_limits<GLushort>::max();
+            case GL_SHORT:          return std::numeric_limits<GLshort>::max();
+            case GL_UNSIGNED_INT:   return std::numeric_limits<GLuint>::max();
+            case GL_INT:            return std::numeric_limits<GLint>::max();
+            case GL_HALF_FLOAT:     return 1.0;
+            case GL_FLOAT:          return 1.0;
+            case GL_DOUBLE:         return 1.0;
+            default:                throw MissingCaseException();
         }
     }
 
@@ -115,7 +134,7 @@ namespace {
                         "OpenGL data type unknown to GDAL: {}", static_cast<int>(glType)
                     )
                 );
-                throw ghoul::MissingCaseException();
+                throw MissingCaseException();
         }
     }
 
@@ -162,7 +181,7 @@ namespace {
         const double X = glm::degrees(geo.lon);
 
         const double divisor = t[2] * t[4] - t[1] * t[5];
-        ghoul_assert(divisor != 0.0, "Division by zero");
+        assert_msg(divisor != 0.0, "Division by zero");
 
         const double P = (t[0] * t[5] - t[2] * t[3] + t[2] * Y - t[5] * X) / divisor;
         const double L = (-t[0] * t[4] + t[1] * t[3] - t[1] * Y + t[4] * X) / divisor;
@@ -171,8 +190,8 @@ namespace {
 
         [[maybe_unused]] const double Xp = t[0] + P * t[1] + L * t[2];
         [[maybe_unused]] const double Yp = t[3] + P * t[4] + L * t[5];
-        ghoul_assert(std::abs(X - Xp) < 1e-10, "inverse should yield X as before");
-        ghoul_assert(std::abs(Y - Yp) < 1e-10, "inverse should yield Y as before");
+        assert_msg(std::abs(X - Xp) < 1e-10, "inverse should yield X as before");
+        assert_msg(std::abs(Y - Yp) < 1e-10, "inverse should yield Y as before");
 
         return glm::ivec2(glm::round(P), glm::round(L));
     }
@@ -202,7 +221,7 @@ namespace {
                                              [[maybe_unused]] size_t nRasters,
                                              float noDataValue)
     {
-        ghoul_assert(
+        assert_msg(
             nRasters == rawTile.tileMetaData.nValues,
             "Wrong numbers of max values"
         );
@@ -220,6 +239,63 @@ namespace {
         else {
             return RawTile::ReadError::None;
         }
+    }
+
+    /**
+     * Returns the tile texture description that should be used for the \p dataset if the
+     * tiles were requested with the description \p requested. The returned description
+     * stores the same values as the requested one, but avoids allocating memory for
+     * channels and bits that the dataset can not fill.
+     */
+    TileTextureInitData adaptToDataset(const TileTextureInitData& requested,
+                                       GDALDataset& dataset,
+                                       RawTileDataReader::PerformPreprocessing preprocess)
+    {
+        using Format = opengl::Texture::Format;
+
+        Format format = requested.textureFormat;
+        GLenum type = requested.glType;
+
+        const bool isColor =
+            format == Format::RGB || format == Format::BGR ||
+            format == Format::RGBA || format == Format::BGRA;
+        if (isColor && type == GL_UNSIGNED_BYTE) {
+            // Grayscale and grayscale + alpha datasets are stored in one and two
+            // channels. The swizzle mask of the tile texture expands them to RGBA when
+            // the texture is sampled
+            const int nRasters = dataset.GetRasterCount();
+            if (nRasters == 1) {
+                format = Format::Red;
+            }
+            else if (nRasters == 2) {
+                format = Format::RG;
+            }
+        }
+
+        if (format == Format::Red && type == GL_FLOAT && preprocess) {
+            // 16 bit integer datasets are read as 16 bit values instead of converting
+            // them to floating point values. Tiles that contain missing values are
+            // converted to floating point tiles after reading in `toFloatTile`, as only
+            // those can store the sentinel value for missing values. Finding the missing
+            // values requires the preprocessing step
+            const GDALDataType dataType = dataset.GetRasterBand(1)->GetRasterDataType();
+            if (dataType == GDT_Int16) {
+                type = GL_SHORT;
+            }
+            else if (dataType == GDT_UInt16) {
+                type = GL_UNSIGNED_SHORT;
+            }
+        }
+
+        return TileTextureInitData(
+            requested.dimensions.x,
+            requested.dimensions.y,
+            type,
+            format,
+            TileTextureInitData::ShouldAllocateDataOnCPU(
+                requested.shouldAllocateDataOnCPU
+            )
+        );
     }
 } // namespace
 
@@ -247,7 +323,7 @@ RawTileDataReader::~RawTileDataReader() {
 }
 
 std::optional<std::string> RawTileDataReader::mrfCache() {
-    // We don't support these formats as they will typically lack crucial imformation such
+    // We don't support these formats as they will typically lack crucial information such
     // as GeoTags. It also makes little sense to cache them as they are already local
     // files. If it is crucial to cache a dataset of this type, convert it to GeoTIFF
     constexpr std::array<std::string_view, 11> Unsupported = {
@@ -358,7 +434,7 @@ void RawTileDataReader::initialize() {
     ZoneScoped;
 
     if (_datasetFilePath.empty()) {
-        throw ghoul::RuntimeError("File path must not be empty");
+        throw RuntimeError("File path must not be empty");
     }
     std::string content = _datasetFilePath;
 
@@ -375,7 +451,7 @@ void RawTileDataReader::initialize() {
         ZoneScopedN("GDALOpen");
         _dataset = static_cast<GDALDataset*>(GDALOpen(content.c_str(), GA_ReadOnly));
         if (!_dataset) {
-            throw ghoul::RuntimeError(std::format(
+            throw RuntimeError(std::format(
                 "Failed to load dataset '{}'. GDAL error: {}",
                 _datasetFilePath, CPLGetLastErrorMsg()
             ));
@@ -384,24 +460,12 @@ void RawTileDataReader::initialize() {
 
     // Assume all raster bands have the same data type
     _rasterCount = _dataset->GetRasterCount();
+    _initData = adaptToDataset(_initData, *_dataset, _preprocess);
 
-    const unsigned long long maximumValue = [](GLenum t) {
-        switch (t) {
-            case GL_UNSIGNED_BYTE:  return 1ULL << 8ULL;
-            case GL_UNSIGNED_SHORT: return 1ULL << 16ULL;
-            case GL_SHORT:          return 1ULL << 15ULL;
-            case GL_UNSIGNED_INT:   return 1ULL << 32ULL;
-            case GL_INT:            return 1ULL << 31ULL;
-            case GL_HALF_FLOAT:     return 1ULL;
-            case GL_FLOAT:          return 1ULL;
-            case GL_DOUBLE:         return 1ULL;
-            default:                throw ghoul::MissingCaseException();
-        }
-    }(_initData.glType);
-
-
+    // Integer textures are sampled as normalized values, so the depth transform has to
+    // scale them back by the largest value of the respective type
     _depthTransform.scale = static_cast<float>(
-        _dataset->GetRasterBand(1)->GetScale() * maximumValue
+        _dataset->GetRasterBand(1)->GetScale() * normalizationFactor(_initData.glType)
     );
     _depthTransform.offset = static_cast<float>(
         _dataset->GetRasterBand(1)->GetOffset()
@@ -443,8 +507,8 @@ void RawTileDataReader::reset() {
 RawTile::ReadError RawTileDataReader::rasterRead(int rasterBand, const IODescription& io,
                                                  char* dataDestination) const
 {
-    ghoul_assert(isInside(io.read.region, io.read.fullRegion), "write region of bounds");
-    ghoul_assert(
+    assert_msg(isInside(io.read.region, io.read.fullRegion), "write region of bounds");
+    assert_msg(
         io.write.region.start.x >= 0 && io.write.region.start.y >= 0,
         "Invalid write region"
     );
@@ -452,7 +516,7 @@ RawTile::ReadError RawTileDataReader::rasterRead(int rasterBand, const IODescrip
     const glm::ivec2 end = io.write.region.start + io.write.region.numPixels;
     [[maybe_unused]] const size_t largestIndex =
         (end.y - 1) * io.write.bytesPerLine + (end.x - 1) * _initData.bytesPerPixel;
-    ghoul_assert(largestIndex <= io.write.totalNumBytes, "Invalid write region");
+    assert_msg(largestIndex <= io.write.totalNumBytes, "Invalid write region");
 
     char* dataDest = dataDestination;
 
@@ -514,6 +578,17 @@ RawTile RawTileDataReader::readTileData(TileIndex tileIndex) const {
             rawTile.error,
             postProcessErrorCheck(rawTile, _initData.nRasters, noDataValueAsFloat())
         );
+
+        const TileMetaData& meta = rawTile.tileMetaData;
+        const bool hasMissingData = std::any_of(
+            meta.hasMissingData.begin(),
+            meta.hasMissingData.begin() + meta.nValues,
+            [](bool b) { return b; }
+        );
+        const bool isValid = rawTile.error == RawTile::ReadError::None;
+        if (isValid && _initData.glType != GL_FLOAT && hasMissingData) {
+            toFloatTile(rawTile, noDataValueAsFloat());
+        }
     }
 
     return rawTile;
@@ -525,16 +600,25 @@ void RawTileDataReader::readImageData(IODescription& io, RawTile::ReadError& wor
     // Only read the minimum number of rasters
     const int nReadRasters = std::min(_rasterCount, static_cast<int>(_initData.nRasters));
 
-    switch (_initData.ghoulTextureFormat) {
-        case ghoul::opengl::Texture::Format::Red: {
+    switch (_initData.textureFormat) {
+        case opengl::Texture::Format::Red: {
             char* dest = imageDataDest;
             const RawTile::ReadError err = rasterRead(1, io, dest);
             worstError = std::max(worstError, err);
             break;
         }
-        case ghoul::opengl::Texture::Format::RG:
-        case ghoul::opengl::Texture::Format::RGB:
-        case ghoul::opengl::Texture::Format::RGBA: {
+        case opengl::Texture::Format::RG: {
+            // Grayscale + alpha. The swizzle mask of the texture expands the first
+            // channel into RGB when the texture is sampled
+            for (int i = 0; i < nReadRasters; i++) {
+                char* dest = imageDataDest + (i * _initData.bytesPerDatum);
+                const RawTile::ReadError err = rasterRead(i + 1, io, dest);
+                worstError = std::max(worstError, err);
+            }
+            break;
+        }
+        case opengl::Texture::Format::RGB:
+        case opengl::Texture::Format::RGBA: {
             if (nReadRasters == 1) { // Grayscale
                 for (int i = 0; i < 3; i++) {
                     // The final destination pointer is offsetted by one datum byte size
@@ -569,8 +653,8 @@ void RawTileDataReader::readImageData(IODescription& io, RawTile::ReadError& wor
             }
             break;
         }
-        case ghoul::opengl::Texture::Format::BGR:
-        case ghoul::opengl::Texture::Format::BGRA: {
+        case opengl::Texture::Format::BGR:
+        case opengl::Texture::Format::BGRA: {
             if (nReadRasters == 1) { // Grayscale
                 for (int i = 0; i < 3; i++) {
                     // The final destination pointer is offsetted by one datum byte size
@@ -614,7 +698,7 @@ void RawTileDataReader::readImageData(IODescription& io, RawTile::ReadError& wor
             break;
         }
         default: {
-            ghoul_assert(false, "Texture format not supported for tiles");
+            assert_msg(false, "Texture format not supported for tiles");
             break;
         }
     }
@@ -641,11 +725,11 @@ IODescription RawTileDataReader::ioDescription(const TileIndex& tileIndex) const
         }
     };
 
-    ghoul_assert(
+    assert_msg(
         io.write.region.numPixels.x == io.write.region.numPixels.y,
         "Write region must be square"
     );
-    ghoul_assert(
+    assert_msg(
         io.write.region.numPixels.x == _initData.dimensions.x,
         "Write region must match tile it writes to"
     );
@@ -667,7 +751,7 @@ TileMetaData RawTileDataReader::tileMetaData(RawTile& rawTile,
     const size_t bytesPerLine = _initData.bytesPerPixel * region.numPixels.x;
 
     TileMetaData ppData;
-    ghoul_assert(_initData.nRasters <= 4, "Unexpected number of rasters");
+    assert_msg(_initData.nRasters <= 4, "Unexpected number of rasters");
     ppData.nValues = static_cast<uint8_t>(_initData.nRasters);
 
     std::fill(ppData.maxValues.begin(), ppData.maxValues.end(), -FLT_MAX);
@@ -699,10 +783,14 @@ TileMetaData RawTileDataReader::tileMetaData(RawTile& rawTile,
                 }
                 else {
                     ppData.hasMissingData[raster] = true;
-                    float& floatToRewrite = reinterpret_cast<float&>(
-                        rawTile.imageData[yi + i]
-                    );
-                    floatToRewrite = -std::numeric_limits<float>::max();
+                    // Only floating point tiles can hold the sentinel value. Integer
+                    // tiles with missing values are converted in `toFloatTile` instead
+                    if (_initData.glType == GL_FLOAT) {
+                        float& floatToRewrite = reinterpret_cast<float&>(
+                            rawTile.imageData[yi + i]
+                        );
+                        floatToRewrite = -std::numeric_limits<float>::max();
+                    }
                 }
                 i += _initData.bytesPerDatum;
             }

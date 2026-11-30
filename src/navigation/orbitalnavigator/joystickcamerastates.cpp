@@ -27,8 +27,8 @@
 #include <openspace/engine/globals.h>
 #include <openspace/engine/openspaceengine.h>
 #include <openspace/interaction/interactionhandler.h>
+#include <openspace/logging/logmanager.h>
 #include <openspace/scripting/scriptengine.h>
-#include <ghoul/logging/logmanager.h>
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -425,6 +425,21 @@ JoystickCameraStates::findOrAddJoystickMapping(const std::string& joystickName)
         }
     }
     return joystick;
+}
+
+void JoystickCameraStates::unbindJoystick(const std::string& joystickName) {
+    auto it = std::find_if(
+        _joysticks.begin(),
+        _joysticks.end(),
+        [&joystickName](const JoystickMapping& j) {
+            return j.name == joystickName;
+        }
+    );
+
+    if (it != _joysticks.end()) {
+        LDEBUG(std::format("Unbinding joystick mapping for '{}'", joystickName));
+        _joysticks.erase(it);
+    }
 }
 
 } // namespace openspace

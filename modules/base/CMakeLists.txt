@@ -26,6 +26,7 @@ include(${PROJECT_SOURCE_DIR}/support/cmake/module_definition.cmake)
 
 set(HEADER_FILES
   dashboard/dashboarditemangle.h
+  dashboard/dashboarditemastrocast.h
   dashboard/dashboarditemcameraorientation.h
   dashboard/dashboarditemdate.h
   dashboard/dashboarditemdistance.h
@@ -33,7 +34,6 @@ set(HEADER_FILES
   dashboard/dashboarditemframerate.h
   dashboard/dashboarditeminputstate.h
   dashboard/dashboarditemmission.h
-  dashboard/dashboarditemparallelconnection.h
   dashboard/dashboarditempropertyvalue.h
   dashboard/dashboarditemsimulationincrement.h
   dashboard/dashboarditemspacing.h
@@ -106,6 +106,7 @@ source_group("Header Files" FILES ${HEADER_FILES})
 
 set(SOURCE_FILES
   dashboard/dashboarditemangle.cpp
+  dashboard/dashboarditemastrocast.cpp
   dashboard/dashboarditemcameraorientation.cpp
   dashboard/dashboarditemdate.cpp
   dashboard/dashboarditemdistance.cpp
@@ -113,7 +114,6 @@ set(SOURCE_FILES
   dashboard/dashboarditemframerate.cpp
   dashboard/dashboarditeminputstate.cpp
   dashboard/dashboarditemmission.cpp
-  dashboard/dashboarditemparallelconnection.cpp
   dashboard/dashboarditempropertyvalue.cpp
   dashboard/dashboarditemsimulationincrement.cpp
   dashboard/dashboarditemspacing.cpp
@@ -234,11 +234,11 @@ create_new_module(
 target_precompile_headers(${base_module} PRIVATE
   <openspace/documentation/documentation.h>
   <openspace/documentation/verifier.h>
+  <openspace/opengl/programobject.h>
+  <openspace/opengl/shaderobject.h>
+  <openspace/opengl/uniformcache.h>
   <openspace/properties/numericalproperty.h>
   <openspace/rendering/renderable.h>
-  <ghoul/opengl/programobject.h>
-  <ghoul/opengl/shaderobject.h>
-  <ghoul/opengl/uniformcache.h>
   <future>
   <map>
 )

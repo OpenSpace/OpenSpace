@@ -36,7 +36,7 @@ class SceneGraphNode;
 
 class SceneGraphLightSource : public LightSource {
 public:
-    explicit SceneGraphLightSource(const ghoul::Dictionary& dictionary);
+    explicit SceneGraphLightSource(const Dictionary& dictionary);
 
     static openspace::Documentation Documentation();
 
@@ -46,7 +46,7 @@ public:
 
 private:
     FloatProperty _intensity;
-    StringProperty _sceneGraphNodeReference;
+    StringProperty _nodeIdentifier;
 
     SceneGraphNode* _sceneGraphNode = nullptr;
 };

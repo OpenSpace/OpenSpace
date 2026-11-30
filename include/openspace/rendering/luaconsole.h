@@ -27,7 +27,7 @@
 
 #include <openspace/properties/propertyowner.h>
 
-#include <openspace/network/parallelconnection.h>
+#include <openspace/network/astrocast.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <openspace/properties/vector/vec4property.h>
@@ -36,12 +36,10 @@
 #include <functional>
 #include <memory>
 
-namespace ghoul {
-    namespace fontrendering { class Font; }
-    namespace opengl { class ProgramObject; }
-} // namespace ghoul
-
 namespace openspace {
+
+namespace fontrendering { class Font; }
+namespace opengl { class ProgramObject; }
 
 class LuaConsole : public PropertyOwner {
 public:
@@ -63,7 +61,7 @@ public:
     void setCommandInputButton(Key key);
 
 private:
-    void parallelConnectionChanged(const ParallelConnection::Status& status);
+    void astrocastConnectionChanged(const Astrocast::Status& status);
     void addToCommand(const std::string& c);
     void registerKeyHandlers();
     void registerKeyHandler(Key key, KeyModifier modifier,
@@ -107,7 +105,7 @@ private:
         Context context = Context::None;
         /// Flag indicating if we need to update the suggestion data
         bool isDataDirty = true;
-        /// Part of the command that we're intrested in
+        /// Part of the command that we're interested in
         std::string input;
         /// All suggestions found so far
         std::vector<std::string> suggestions;
@@ -127,8 +125,8 @@ private:
     float _targetHeight = 0.f;
     float _fullHeight = 0.f;
 
-    std::shared_ptr<ghoul::fontrendering::Font> _font;
-    std::shared_ptr<ghoul::fontrendering::Font> _historyFont;
+    std::shared_ptr<fontrendering::Font> _font;
+    std::shared_ptr<fontrendering::Font> _historyFont;
 };
 
 } // namespace openspace

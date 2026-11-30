@@ -1,0 +1,198 @@
+/*****************************************************************************************
+ *                                                                                       *
+ * OpenSpace                                                                             *
+ *                                                                                       *
+ * Copyright (c) 2014-2026                                                               *
+ *                                                                                       *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this  *
+ * software and associated documentation files (the "Software"), to deal in the Software *
+ * without restriction, including without limitation the rights to use, copy, modify,    *
+ * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to    *
+ * permit persons to whom the Software is furnished to do so, subject to the following   *
+ * conditions:                                                                           *
+ *                                                                                       *
+ * The above copyright notice and this permission notice shall be included in all copies *
+ * or substantial portions of the Software.                                              *
+ *                                                                                       *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,   *
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A         *
+ * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT    *
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF  *
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE  *
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
+ ****************************************************************************************/
+
+#include <modules/imgui/include/guiastrocastcomponent.h>
+
+#include <modules/imgui/include/imgui_include.h>
+#include <openspace/engine/globals.h>
+#include <openspace/format.h>
+#include <openspace/navigation/keyframenavigator.h>
+#include <openspace/navigation/navigationhandler.h>
+#include <openspace/network/astrocast.h>
+#include <openspace/util/timemanager.h>
+
+namespace {
+    using namespace openspace;
+
+    void renderHost() {
+        const size_t nConnections = global::astrocast->nConnections();
+
+        std::string connectionInfo;
+        const size_t nClients = nConnections - 1;
+        if (nClients == 1) {
+            connectionInfo = "Hosting session with 1 client";
+        }
+        else {
+            connectionInfo = std::format("Hosting session with {} clients", nClients);
+        }
+
+        ImGui::Text("%s", connectionInfo.c_str());
+
+        const bool resignHostship = ImGui::Button("Resign hostship");
+        if (resignHostship) {
+            global::astrocast->resignHostship();
+        }
+    }
+} // namespace
+
+namespace openspace {
+
+GuiAstrocastComponent::GuiAstrocastComponent()
+    : GuiPropertyComponent("Astrocast", "Astrocast Connection")
+{}
+
+void GuiAstrocastComponent::renderDisconnected() {
+    ImGui::Text("Not connected");
+
+    const bool connect = ImGui::Button("Connect");
+    if (connect) {
+        global::astrocast->connect();
+    }
+}
+
+void GuiAstrocastComponent::renderConnecting() {
+    ImGui::Text("Connecting...");
+
+    const bool cancel = ImGui::Button("Cancel connection");
+    if (cancel) {
+        global::astrocast->disconnect();
+    }
+}
+
+void GuiAstrocastComponent::renderClientWithHost() {
+    Astrocast& astrocast = *global::astrocast;
+
+    std::string connectionInfo = "Session hosted by \"" + astrocast.hostName() + "\"\n";
+    const size_t nConnections = astrocast.nConnections();
+    const size_t nClients = nConnections - 1;
+
+    if (nClients > 2) {
+        connectionInfo += std::format(
+            "You and {} more clients are connected", nClients - 1
+        );
+    }
+    else if (nClients == 2) {
+        connectionInfo += std::format(
+            "You and {} more client are connected", nClients - 1
+        );
+    }
+    else if (nClients == 1) {
+        connectionInfo += "You are the only client";
+    }
+
+    ImGui::Text("%s", connectionInfo.c_str());
+    renderClientCommon();
+
+    const size_t nTimeKeyframes = global::timeManager->nKeyframes();
+    const size_t nCameraKeyframes =
+        global::navigationHandler->keyframeNavigator().nKeyframes();
+
+    const std::string timeKeyframeInfo = std::format(
+        "TimeKeyframes: {}", nTimeKeyframes
+    );
+    const std::string cameraKeyframeInfo = std::format(
+        "CameraKeyframes: {}", nCameraKeyframes
+    );
+    const std::string latencyStandardDeviation = std::format(
+        "Latency standard deviation: {} s", astrocast.latencyStandardDeviation()
+    );
+
+    const bool resetTimeOffset = ImGui::Button("Reset time offset");
+
+    if (resetTimeOffset) {
+        astrocast.resetTimeOffset();
+    }
+
+    ImGui::Text("%s", timeKeyframeInfo.c_str());
+    ImGui::Text("%s", cameraKeyframeInfo.c_str());
+    ImGui::Text("%s", latencyStandardDeviation.c_str());
+}
+
+void GuiAstrocastComponent::renderClientWithoutHost() {
+    std::string connectionInfo = "Connected to astrocast session with no host\n";
+    const size_t nConnections = global::astrocast->nConnections();
+
+    if (nConnections > 2) {
+        connectionInfo += std::format(
+            "You and {} more users are connected", nConnections - 1
+        );
+    }
+    else if (nConnections == 2) {
+        connectionInfo += std::format(
+            "You and {} more users are connected", nConnections - 1
+        );
+    }
+    else if (nConnections == 1) {
+        connectionInfo += "You are the only one here";
+    }
+
+    ImGui::Text("%s", connectionInfo.c_str());
+
+    renderClientCommon();
+}
+
+void GuiAstrocastComponent::renderClientCommon() {
+    const bool requestHostship = ImGui::Button("Request hostship");
+    if (requestHostship) {
+        global::astrocast->requestHostship();
+    }
+
+    const bool disconnect = ImGui::Button("Disconnect");
+    if (disconnect) {
+        global::astrocast->disconnect();
+    }
+}
+
+void GuiAstrocastComponent::render() {
+    ImGui::SetNextWindowCollapsed(_isCollapsed);
+    bool v = _isEnabled;
+    ImGui::Begin("Astrocast Connection", &v);
+    _isEnabled = v;
+    _isCollapsed = ImGui::IsWindowCollapsed();
+
+    const Astrocast::Status status = global::astrocast->status();
+
+    switch (status) {
+        case Astrocast::Status::Disconnected:
+            renderDisconnected();
+            break;
+        case Astrocast::Status::Connecting:
+            renderConnecting();
+            break;
+        case Astrocast::Status::ClientWithHost:
+            renderClientWithHost();
+            break;
+        case Astrocast::Status::ClientWithoutHost:
+            renderClientWithoutHost();
+            break;
+        case Astrocast::Status::Host:
+            renderHost();
+            break;
+    }
+
+    GuiPropertyComponent::renderPropertyOwner(global::astrocast);
+    ImGui::End();
+}
+
+} // namespace openspace

@@ -25,9 +25,9 @@
 #ifndef __OPENSPACE_CORE___JOYSTICKINPUTSTATE___H__
 #define __OPENSPACE_CORE___JOYSTICKINPUTSTATE___H__
 
-#include <ghoul/format.h>
-#include <ghoul/misc/assert.h>
-#include <ghoul/misc/exception.h>
+#include <openspace/format.h>
+#include <openspace/misc/assert.h>
+#include <openspace/misc/exception.h>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -73,7 +73,7 @@ struct JoystickInputState {
     std::vector<JoystickAction> buttons;
 
     /**
-     * Initialize the aces and buttons vectors based on the currently set number of axes
+     * Initialize the axes and buttons vectors based on the currently set number of axes
      * and buttons.
      */
     void initializeAxesAndButtons();
@@ -86,6 +86,13 @@ struct JoystickInputState {
      * \param buttonIndex The index of the button to update the state for
      */
     void updateButtonState(bool isPressed, int buttonIndex);
+
+    /**
+     * Reset the axes and buttons to their default values. This function is called when a
+     * controller is disconnected, to ensure that any ongoing input is not considered valid
+     * anymore.
+     */
+    void resetInputs();
 };
 
 /// The maximum number of joysticks that are supported by this system. This number is
@@ -144,28 +151,26 @@ struct JoystickInputStates : public std::array<JoystickInputState, MaxJoysticks>
     bool button(const std::string& joystickName, int button, JoystickAction action) const;
 };
 
+template <>
+inline std::string to_string(const openspace::JoystickAction& value) {
+    switch (value) {
+        case openspace::JoystickAction::Idle:    return "Idle";
+        case openspace::JoystickAction::Press:   return "Press";
+        case openspace::JoystickAction::Repeat:  return "Repeat";
+        case openspace::JoystickAction::Release: return "Release";
+        default:                                 throw MissingCaseException();
+    }
+}
+
+template <>
+constexpr openspace::JoystickAction from_string(std::string_view string) {
+    if (string == "Idle")         { return openspace::JoystickAction::Idle; }
+    else if (string == "Press")   { return openspace::JoystickAction::Press; }
+    else if (string == "Repeat")  { return openspace::JoystickAction::Repeat; }
+    else if (string == "Release") { return openspace::JoystickAction::Release; }
+    throw RuntimeError(std::format("Unknown action '{}'", string));
+}
+
 } // namespace openspace
-
-namespace ghoul {
-    template <>
-    inline std::string to_string(const openspace::JoystickAction& value) {
-        switch (value) {
-            case openspace::JoystickAction::Idle:    return "Idle";
-            case openspace::JoystickAction::Press:   return "Press";
-            case openspace::JoystickAction::Repeat:  return "Repeat";
-            case openspace::JoystickAction::Release: return "Release";
-            default:                                 throw MissingCaseException();
-        }
-    }
-
-    template <>
-    constexpr openspace::JoystickAction from_string(std::string_view string) {
-        if (string == "Idle")         { return openspace::JoystickAction::Idle; }
-        else if (string == "Press")   { return openspace::JoystickAction::Press; }
-        else if (string == "Repeat")  { return openspace::JoystickAction::Repeat; }
-        else if (string == "Release") { return openspace::JoystickAction::Release; }
-        throw RuntimeError(std::format("Unknown action '{}'", string));
-    }
-} // namespace ghoul
 
 #endif // __OPENSPACE_CORE___JOYSTICKINPUTSTATE___H__

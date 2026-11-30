@@ -25,19 +25,22 @@
 #include <openspace/scene/lightsource.h>
 
 #include <openspace/documentation/documentation.h>
+#include <openspace/misc/dictionary.h>
+#include <openspace/misc/templatefactory.h>
 #include <openspace/util/factorymanager.h>
-#include <ghoul/misc/dictionary.h>
-#include <ghoul/misc/templatefactory.h>
 #include <optional>
 
 namespace {
     using namespace openspace;
 
-    constexpr Property::PropertyInfo EnabledInfo = {
-        "Enabled",
-        "Enabled",
-        "Whether the light source is enabled or not.",
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo EnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Enabled",
+        .description = "Whether the light source is enabled or not.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = true
+        }
     };
 
     // This is the base class of all `LightSource` types, which are components that can be
@@ -57,8 +60,11 @@ namespace {
         // The identifier of the light source.
         std::string identifier [[codegen::identifier()]];
 
-        // [[codegen::verbatim(EnabledInfo.description)]]
-        std::optional<bool> enabled;
+        // An optional name for the light source, to show in the GUI. If not specified,
+        // the identifier is used.
+        std::optional<std::string> name;
+
+        std::optional<bool> enabled [[codegen::Info(EnabledInfo)]];
     };
 } // namespace
 #include "lightsource_codegen.cpp"
@@ -74,26 +80,30 @@ Documentation LightSource::Documentation() {
 }
 
 std::unique_ptr<LightSource> LightSource::createFromDictionary(
-                                                      const ghoul::Dictionary& dictionary)
+                                                             const Dictionary& dictionary)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    ghoul::TemplateFactory<LightSource>* factory =
+    TemplateFactory<LightSource>* factory =
         FactoryManager::ref().factory<LightSource>();
-    LightSource* source = factory->create(p.type, dictionary);
-    source->setIdentifier(p.identifier);
 
-    source->_type = p.type;
+    LightSource* source = factory->create(p.type, dictionary);
+
     return std::unique_ptr<LightSource>(source);
 }
 
-LightSource::LightSource(const ghoul::Dictionary& dictionary)
-    : PropertyOwner({ "LightSource", "Light Source" })
-    , _enabled(EnabledInfo, true)
+LightSource::LightSource(const Dictionary& dictionary)
+    : PropertyOwner({ "LightSource" })
+    , _enabled(EnabledInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
-    addProperty(_enabled);
+
     _enabled = p.enabled.value_or(_enabled);
+    addProperty(_enabled);
+
+    _type = p.type;
+    _identifier = p.identifier;
+    _name = p.name.value_or(_identifier);
 }
 
 bool LightSource::initialize() {

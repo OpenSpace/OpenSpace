@@ -24,18 +24,22 @@
 
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/downloadmanager.h>
+#include <openspace/filesystem/cachemanager.h>
+#include <openspace/io/texture/texturereader.h>
+#include <openspace/io/texture/texturewriter.h>
+#include <openspace/lua/lua_helper.h>
+#include <openspace/misc/base64.h>
+#include <openspace/misc/csvreader.h>
+#include <openspace/misc/dictionary.h>
+#include <openspace/opengl/texture.h>
 #include <openspace/openspace.h>
 #include <openspace/util/json_helper.h>
-#include <ghoul/filesystem/cachemanager.h>
-#include <ghoul/io/texture/texturereader.h>
-#include <ghoul/io/texture/texturewriter.h>
-#include <ghoul/lua/lua_helper.h>
-#include <ghoul/misc/base64.h>
-#include <ghoul/misc/csvreader.h>
-#include <ghoul/misc/dictionary.h>
-#include <ghoul/opengl/texture.h>
 #include <array>
 #include <iterator>
+
+#ifndef WIN32
+#include <unistd.h>
+#endif // WIN32
 
 using namespace openspace;
 
@@ -45,8 +49,8 @@ namespace {
  * Toggles the shutdown mode that will close the application after the countdown timer is
  * reached.
  */
-[[codegen::luawrap]] void toggleShutdown() {
-    global::openSpaceEngine->toggleShutdownMode();
+[[codegen::luawrap]] void toggleShutdown(std::optional<float> timer = std::nullopt) {
+    global::openSpaceEngine->toggleShutdownMode(timer);
 }
 
 /**
@@ -68,7 +72,7 @@ namespace {
     FileSys.registerPathToken(
         "${SCREENSHOTS}",
         folder,
-        ghoul::filesystem::FileSystem::Override::Yes
+        filesystem::FileSystem::Override::Yes
     );
 
     global::windowDelegate->setScreenshotFolder(std::move(folder));
@@ -80,7 +84,7 @@ namespace {
 [[codegen::luawrap]] void addTag(std::string uri, std::string tag) {
     SceneGraphNode* node = global::renderEngine->scene()->sceneGraphNode(uri);
     if (!node) {
-        throw ghoul::lua::LuaError(std::format("Unknown scene graph node '{}'", uri));
+        throw lua::LuaError(std::format("Unknown scene graph node '{}'", uri));
     }
 
     node->addTag(std::move(tag));
@@ -92,18 +96,33 @@ namespace {
 [[codegen::luawrap]] void removeTag(std::string uri, std::string tag) {
     SceneGraphNode* node = global::renderEngine->scene()->sceneGraphNode(uri);
     if (!node) {
-        throw ghoul::lua::LuaError(std::format("Unknown scene graph node '{}'", uri));
+        throw lua::LuaError(std::format("Unknown scene graph node '{}'", uri));
     }
 
     node->removeTag(tag);
 }
 
 /**
- * Downloads a file from Lua interpreter.
+ * Downloads the provided `url` into the location provided by `savePath`.
+ *
+ * \param url The URL to the file that should be downloaded
+ * \param savePath The location on disk where the file should be downloaded to
+ * \param waitForCompletion If `true`, this function will wait until the download is
+ *        finished. If the parameter is `false`, the download will occur in the background
+ *        and this function returns immediately
+ * \param overrideExistingFile If `true`, the file will be downloaded even if a file
+ *        already exists at the `savePath` location. The existing file will be overritten.
+ *        If it is `false` and a file already exists, no file will be downloaded
+ * \param timeout Specifies the number of seconds after which the download will be
+ *        considered unresponsive and be cancelled. If this value is 0, there is no
+ *        timeout
+ * \return `true` if the download completed successfully, `false` otherwise. IMPORTANT:
+ *         If `waitForCompletion` is `true`, this function will always return `true`
  */
-[[codegen::luawrap]] void downloadFile(std::string url, std::string savePath,
+[[codegen::luawrap]] bool downloadFile(std::string url, std::string savePath,
                                        bool waitForCompletion = false,
-                                       bool overrideExistingFile = true)
+                                       bool overrideExistingFile = true,
+                                       int timeout = 0)
 {
     LINFOC("OpenSpaceEngine", std::format("Downloading file from '{}'", url));
     std::shared_ptr<DownloadManager::FileFuture> future =
@@ -112,19 +131,30 @@ namespace {
             savePath,
             DownloadManager::OverrideFile(overrideExistingFile),
             DownloadManager::FailOnError::Yes,
-            5
+            timeout
         );
 
     if (waitForCompletion) {
         if (!future) {
             // The download file already exists and override is disabled
-            return;
+            return true;
         }
         while (!future->isFinished && future->errorMessage.empty()) {
             // Just wait
             LTRACEC("OpenSpaceEngine", std::format("waiting '{}'", future->errorMessage));
         }
+
+        if (!future->errorMessage.empty()) {
+            LERRORC("OpenSpaceEngine", future->errorMessage);
+            std::filesystem::remove(savePath);
+            return false;
+        }
+        else {
+            return true;
+        }
     }
+
+    return true;
 }
 
 /**
@@ -139,12 +169,12 @@ namespace {
     // @TODO (emmbr 2020-12-18) Verify that the input dictionary is a vec3
     // Would like to clean this up with a more direct use of the Verifier in the future
     const std::string& key = "color";
-    ghoul::Dictionary colorDict;
+    Dictionary colorDict;
     colorDict.setValue(key, color);
     TestResult res = Color3Verifier()(colorDict, key);
 
     if (!res.success) {
-        throw ghoul::lua::LuaError(
+        throw lua::LuaError(
             "Invalid color. Expected three double values {r, g, b} in range 0 to 1"
         );
     }
@@ -168,13 +198,13 @@ namespace {
             static_cast<std::byte>(255 * color.b)
         };
 
-        using Texture = ghoul::opengl::Texture;
+        using Texture = opengl::Texture;
 
         Texture texture = Texture(
-            ghoul::opengl::Texture::FormatInit{
+            opengl::Texture::FormatInit{
                 .dimensions = glm::uvec3(Width, Height, 1),
                 .type = GL_TEXTURE_2D,
-                .format = ghoul::opengl::Texture::Format::RGB,
+                .format = opengl::Texture::Format::RGB,
                 .dataType = GL_UNSIGNED_BYTE
             },
             {},
@@ -182,7 +212,7 @@ namespace {
         );
 
         try {
-            ghoul::io::texture::saveTexture(texture, fileName.string());
+            io::texture::saveTexture(texture, fileName.string());
         }
         catch (const std::filesystem::filesystem_error& e) {
             LERRORC("Exception: {}", e.what());
@@ -199,7 +229,7 @@ namespace {
  * \return The size of the image in pixels
  */
 [[codegen::luawrap]] glm::ivec2 imageSize(std::filesystem::path path) {
-    return ghoul::io::texture::imageInfo(path).dimensions;
+    return io::texture::imageInfo(path).dimensions;
 }
 
 /**
@@ -213,7 +243,7 @@ namespace {
 [[codegen::luawrap]] void saveBase64File(std::filesystem::path filePath,
                                          std::string base64Data)
 {
-    std::vector<uint8_t> data = ghoul::decodeBase64(base64Data);
+    std::vector<uint8_t> data = decodeBase64(base64Data);
 
     std::ofstream file = std::ofstream(filePath, std::ofstream::binary);
     file.write(reinterpret_cast<char*>(data.data()), data.size());
@@ -241,10 +271,10 @@ namespace {
  * Branch = <string>
  * \endcode
  */
-[[codegen::luawrap]] ghoul::Dictionary version() {
-    ghoul::Dictionary res;
+[[codegen::luawrap]] Dictionary version() {
+    Dictionary res;
 
-    ghoul::Dictionary version;
+    Dictionary version;
     version.setValue("Major", static_cast<int>(OPENSPACE_VERSION_MAJOR));
     version.setValue("Minor", static_cast<int>(OPENSPACE_VERSION_MINOR));
     version.setValue("Patch", static_cast<int>(OPENSPACE_VERSION_PATCH));
@@ -267,10 +297,10 @@ namespace {
                                                             bool includeFirstLine = false)
 {
     if (!std::filesystem::exists(file) || !std::filesystem::is_regular_file(file)) {
-        throw ghoul::lua::LuaError(std::format("Could not find file '{}'", file));
+        throw lua::LuaError(std::format("Could not find file '{}'", file));
     }
 
-    std::vector<std::vector<std::string>> r = ghoul::loadCSVFile(file, includeFirstLine);
+    std::vector<std::vector<std::string>> r = loadCSVFile(file, includeFirstLine);
     return r;
 }
 
@@ -278,13 +308,13 @@ namespace {
  * Resets the camera position to the same position where the profile originally started.
  */
 [[codegen::luawrap]] void resetCamera() {
-    setCameraFromProfile(*global::profile);
+    setCameraFromProfile(*global::profile, OrbitalNavigator::IsCameraInteraction::Yes);
 }
 
 /**
  * Returns the whole configuration object as a Dictionary.
  */
-[[codegen::luawrap]] ghoul::Dictionary configuration() {
+[[codegen::luawrap]] Dictionary configuration() {
     return global::configuration->createDictionary();
 }
 
@@ -300,9 +330,9 @@ namespace {
  * JSON contains keys that array of an array type, they are converted into a Dictionary
  * with numerical keys and the numerical keys start with 1.
  */
-[[codegen::luawrap]] ghoul::Dictionary loadJson(std::filesystem::path path) {
+[[codegen::luawrap]] Dictionary loadJson(std::filesystem::path path) {
     if (!std::filesystem::exists(path)) {
-        throw ghoul::RuntimeError(std::format("File '{}' did not exist", path));
+        throw RuntimeError(std::format("File '{}' did not exist", path));
     }
 
     std::ifstream f(path);
@@ -323,7 +353,7 @@ namespace {
 #ifdef WIN32
     return FileSys.resolveShellLink(std::move(path));
 #else // ^^^^ WIN32 // !WIN32 vvvv
-    throw ghoul::lua::LuaError(std::format(
+    throw lua::LuaError(std::format(
         "Tried to resolve shortcut file '{}' on unsupported non-Windows platform", path
     ));
 #endif // WIN32
@@ -343,6 +373,24 @@ namespace {
  */
 [[codegen::luawrap]] double ramInUse() {
     return static_cast<double>(global::openSpaceEngine->ramInUse());
+}
+
+/**
+ * Returns the name of the computer.
+ */
+[[codegen::luawrap]] std::string computerName() {
+#ifdef WIN32
+    std::array<char, MAX_COMPUTERNAME_LENGTH + 1> Buffer = {};
+    DWORD size = MAX_COMPUTERNAME_LENGTH;
+    GetComputerNameExA(ComputerNameDnsHostname, Buffer.data(), &size);
+    const std::string_view name = std::string_view(Buffer.data(), size);
+    return std::string(name);
+#else // ^^^^ WIN32 // !WIN32
+    std::array<char, 256> Buffer = {};
+    gethostname(Buffer.data(), Buffer.size());
+    const std::string_view name = Buffer.data();
+    return std::string(name);
+#endif // WIN32
 }
 
 } // namespace

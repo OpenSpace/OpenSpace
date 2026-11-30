@@ -26,28 +26,35 @@
 
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/globals.h>
+#include <openspace/logging/logmanager.h>
+#include <openspace/misc/dictionary.h>
+#include <openspace/misc/profiling.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scene/scene.h>
 #include <openspace/util/updatestructures.h>
-#include <ghoul/misc/dictionary.h>
-#include <ghoul/misc/profiling.h>
 #include <optional>
 
 namespace {
+    constexpr std::string_view _loggerCat = "SceneGraphLightSource";
+
     using namespace openspace;
 
-    constexpr Property::PropertyInfo IntensityInfo = {
-        "Intensity",
-        "Intensity",
-        "The intensity of this light source.",
-        Property::Visibility::NoviceUser
+    constexpr FloatPropertyInfo IntensityInfo = {
+        .identifier = "Intensity",
+        .name = "Intensity",
+        .description = "The intensity of this light source.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 1.f }
+        }
     };
 
-    constexpr Property::PropertyInfo NodeInfo = {
-        "Node",
-        "Node",
-        "The identifier of the scene graph node to follow.",
-        Property::Visibility::AdvancedUser
+    constexpr StringPropertyInfo NodeInfo = {
+        .identifier = "Node",
+        .name = "Node",
+        .description = "The identifier of the scene graph node to follow.",
+        .visibility = Visibility::AdvancedUser
     };
 
     // Represents a light source placed at the position of a scene graph node. That is,
@@ -58,11 +65,9 @@ namespace {
     // distance between the two scene graph nodes. Only the `Intensity` value has an
     // impact on the brightness.
     struct [[codegen::Dictionary(SceneGraphLightSource)]] Parameters {
-        // [[codegen::verbatim(IntensityInfo.description)]]
-        std::optional<float> intensity;
+        std::optional<float> intensity [[codegen::Info(IntensityInfo)]];
 
-        // [[codegen::verbatim(NodeInfo.description)]]
-        std::string node [[codegen::identifier()]];
+        std::string node [[codegen::Info(NodeInfo), codegen::identifier()]];
     };
 } // namespace
 #include "scenegraphlightsource_codegen.cpp"
@@ -76,29 +81,33 @@ Documentation SceneGraphLightSource::Documentation() {
     );
 }
 
-SceneGraphLightSource::SceneGraphLightSource(const ghoul::Dictionary& dictionary)
+SceneGraphLightSource::SceneGraphLightSource(const Dictionary& dictionary)
     : LightSource(dictionary)
-    , _intensity(IntensityInfo, 1.f, 0.f, 1.f)
-    , _sceneGraphNodeReference(NodeInfo, "")
+    , _intensity(IntensityInfo)
+    , _nodeIdentifier(NodeInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
     _intensity = p.intensity.value_or(_intensity);
     addProperty(_intensity);
 
-    _sceneGraphNodeReference.onChange([this]() {
-        _sceneGraphNode =
-            global::renderEngine->scene()->sceneGraphNode(_sceneGraphNodeReference);
+    _nodeIdentifier.onChange([this]() {
+        _sceneGraphNode = global::renderEngine->scene()->sceneGraphNode(_nodeIdentifier);
+
+        if (!_sceneGraphNode) {
+            LERROR(std::format(
+                "Could not find a scene graph node with identifier: '{}'",
+                _nodeIdentifier.value()
+            ));
+        }
     });
-    addProperty(_sceneGraphNodeReference);
-    _sceneGraphNodeReference = p.node;
+    addProperty(_nodeIdentifier);
+    _nodeIdentifier = p.node;
 }
 
 bool SceneGraphLightSource::initialize() {
     ZoneScoped;
-
-    _sceneGraphNode =
-        global::renderEngine->scene()->sceneGraphNode(_sceneGraphNodeReference);
+    _sceneGraphNode = global::renderEngine->scene()->sceneGraphNode(_nodeIdentifier);
     return _sceneGraphNode != nullptr;
 }
 
@@ -116,10 +125,11 @@ glm::vec3 SceneGraphLightSource::directionViewSpace(const RenderData& renderData
 
     const glm::dvec3 renderNodePosition = renderData.modelTransform.translation;
 
-    const glm::dvec3 viewSpace = glm::dvec3(renderData.camera.combinedViewMatrix() *
-        glm::dvec4((lightPosition - renderNodePosition), 1.0));
+    const glm::dvec3 direction = lightPosition - renderNodePosition;
+    const glm::dvec3 viewSpaceDirection =
+        glm::dmat3(renderData.camera.combinedViewMatrix()) * direction;
 
-    return glm::normalize(viewSpace);
+    return glm::normalize(viewSpaceDirection);
 }
 
 } // namespace openspace

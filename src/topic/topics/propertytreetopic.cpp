@@ -25,18 +25,6 @@
 #include <openspace/topic/topics/propertytreetopic.h>
 
 #include <openspace/documentation/schema.h>
-#include <openspace/engine/globals.h>
-#include <openspace/properties/property.h>
-#include <openspace/query/query.h>
-#include <openspace/topic/connection.h>
-#include <openspace/topic/jsonconverters.h>
-#include <openspace/util/timemanager.h>
-#include <ghoul/format.h>
-#include <ghoul/logging/logmanager.h>
-
-namespace {
-    constexpr std::string_view _loggerCat = "PropertyTreeTopic";
-} // namespace
 
 using nlohmann::json;
 
@@ -119,6 +107,10 @@ Schema PropertyTreeTopic::Schema() {
                     "uri": {
                       "type": "string",
                       "description": "The URI of the property this value corresponds to"
+                    },
+                    "isEnabled": {
+                      "type": "boolean",
+                      "description": "Whether the property is enabled. Only sent for enablable properties"
                     },
                     "type": { "const": "value" }
                   },

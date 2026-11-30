@@ -26,6 +26,14 @@
 
 #include <openspace/camera/camera.h>
 #include <openspace/engine/globals.h>
+#include <openspace/filesystem/filesystem.h>
+#include <openspace/logging/logmanager.h>
+#include <openspace/misc/assert.h>
+#include <openspace/misc/profiling.h>
+#include <openspace/opengl/openglstatecache.h>
+#include <openspace/opengl/programobject.h>
+#include <openspace/opengl/texture.h>
+#include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/deferredcaster.h>
 #include <openspace/rendering/deferredcastermanager.h>
 #include <openspace/rendering/raycastermanager.h>
@@ -34,17 +42,9 @@
 #include <openspace/rendering/shadowmapping.h>
 #include <openspace/rendering/volumeraycaster.h>
 #include <openspace/scene/scene.h>
+#include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
-#include <ghoul/filesystem/filesystem.h>
-#include <ghoul/logging/logmanager.h>
-#include <ghoul/misc/assert.h>
-#include <ghoul/misc/profiling.h>
-#include <ghoul/opengl/openglstatecache.h>
-#include <ghoul/opengl/programobject.h>
-#include <ghoul/opengl/texture.h>
-#include <ghoul/opengl/textureunit.h>
-#include <ghoul/systemcapabilities/openglcapabilitiescomponent.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -75,6 +75,32 @@ namespace {
        GL_COLOR_ATTACHMENT2,
        GL_COLOR_ATTACHMENT3
     };
+
+    // Deletes the provided `texture` (if it exists) and replaces it with a new texture
+    // that has immutable storage with the provided format and size. Immutable storage
+    // cannot be resized, so this is needed whenever the resolution changes
+    void recreateTexture(GLuint& texture, GLenum internalFormat, const glm::ivec2& size,
+                         std::string_view label)
+    {
+        const int width = std::max(size.x, 1);
+        const int height = std::max(size.y, 1);
+
+        glDeleteTextures(1, &texture);
+        glCreateTextures(GL_TEXTURE_2D, 1, &texture);
+        glTextureStorage2D(texture, 1, internalFormat, width, height);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glObjectLabel(GL_TEXTURE, texture, label);
+    }
+
+    void checkFramebufferStatus(GLuint framebuffer, std::string_view name) {
+        const GLenum status = glCheckNamedFramebufferStatus(framebuffer, GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            LERROR(std::format("{} framebuffer is not complete", name));
+        }
+    }
 } // namespace
 
 namespace openspace {
@@ -143,41 +169,23 @@ void FramebufferRenderer::initialize() {
 
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_defaultFBO);
 
-    // GBuffers
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.colorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.depthTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.positionTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.normalTexture);
+    // Framebuffers. Their textures are created and attached in `updateResolution`
     glCreateFramebuffers(1, &_gBuffers.framebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _gBuffers.framebuffer, -1, "G-Buffer Main");
+    glObjectLabel(GL_FRAMEBUFFER, _gBuffers.framebuffer, "G-Buffer Main");
 
-
-    // PingPong Buffers
-    // The first pingpong buffer shares the color texture with the renderbuffer:
-    _pingPongBuffers.colorTexture[0] = _gBuffers.colorTexture;
-    glCreateTextures(GL_TEXTURE_2D, 1, &_pingPongBuffers.colorTexture[1]);
     glCreateFramebuffers(1, &_pingPongBuffers.framebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _pingPongBuffers.framebuffer, -1, "G-Buffer Ping-Pong");
+    glObjectLabel(GL_FRAMEBUFFER, _pingPongBuffers.framebuffer, "G-Buffer Ping-Pong");
 
-    // Exit framebuffer
-    glCreateTextures(GL_TEXTURE_2D, 1, &_exitColorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_exitDepthTexture);
     glCreateFramebuffers(1, &_exitFramebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _exitFramebuffer, -1, "Exit");
+    glObjectLabel(GL_FRAMEBUFFER, _exitFramebuffer, "Exit");
 
-    // FXAA Buffers
     glCreateFramebuffers(1, &_fxaaBuffers.fxaaFramebuffer);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_fxaaBuffers.fxaaTexture);
-    glObjectLabel(GL_FRAMEBUFFER, _fxaaBuffers.fxaaFramebuffer, -1, "FXAA");
+    glObjectLabel(GL_FRAMEBUFFER, _fxaaBuffers.fxaaFramebuffer, "FXAA");
 
-    // DownscaleVolumeRendering
     glCreateFramebuffers(1, &_downscaleVolumeRendering.framebuffer);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_downscaleVolumeRendering.colorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_downscaleVolumeRendering.depthbuffer);
     glObjectLabel(
         GL_FRAMEBUFFER,
         _downscaleVolumeRendering.framebuffer,
-        -1,
         "Downscaled Volume"
     );
 
@@ -186,114 +194,6 @@ void FramebufferRenderer::initialize() {
 
     updateRendererData();
     updateRaycastData();
-
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _gBuffers.colorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT1,
-        _gBuffers.positionTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT2,
-        _gBuffers.normalTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _gBuffers.depthTexture,
-        0
-    );
-
-    GLenum status = glCheckNamedFramebufferStatus(_gBuffers.framebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Main framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _pingPongBuffers.colorTexture[0],
-        0
-    );
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT1,
-        _pingPongBuffers.colorTexture[1],
-        0
-    );
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _gBuffers.depthTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_pingPongBuffers.framebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Ping pong buffer is not complete");
-    }
-
-    // Builds Exit Framebuffer
-    glNamedFramebufferTexture(
-        _exitFramebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _exitColorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _exitFramebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _exitDepthTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_exitFramebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Exit framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _fxaaBuffers.fxaaFramebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _fxaaBuffers.fxaaTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_fxaaBuffers.fxaaFramebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("FXAA framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _downscaleVolumeRendering.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _downscaleVolumeRendering.colorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _downscaleVolumeRendering.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _downscaleVolumeRendering.depthbuffer,
-        0
-    );
-
-
-    status = glCheckNamedFramebufferStatus(
-        _downscaleVolumeRendering.framebuffer,
-        GL_FRAMEBUFFER
-    );
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Downscale Volume Rendering framebuffer is not complete");
-    }
-
 
     // JCC: Moved to here to avoid NVidia: "Program/shader state performance warning"
     // Building programs
@@ -305,9 +205,9 @@ void FramebufferRenderer::initialize() {
     // Sets back to default FBO
     glBindFramebuffer(GL_FRAMEBUFFER, _defaultFBO);
 
-    ghoul::opengl::updateUniformLocations(*_hdrFilteringProgram, _hdrUniformCache);
-    ghoul::opengl::updateUniformLocations(*_fxaaProgram, _fxaaUniformCache);
-    ghoul::opengl::updateUniformLocations(
+    opengl::updateUniformLocations(*_hdrFilteringProgram, _hdrUniformCache);
+    opengl::updateUniformLocations(*_fxaaProgram, _fxaaUniformCache);
+    opengl::updateUniformLocations(
         *_downscaledVolumeProgram,
         _writeDownscaledVolumeUniformCache
     );
@@ -442,7 +342,7 @@ void FramebufferRenderer::registerShadowCaster(const std::string& shadowGroup,
     shadowMap.targets.push_back(target);
 
     if (shadowMap.lightSource != lightSource) {
-        throw ghoul::RuntimeError(std::format(
+        throw RuntimeError(std::format(
             "Registering shadow group with different light source. Originally registered "
             "with light source '{}', now with '{}'. The light source for each shadow "
             "group has to be unique",
@@ -455,15 +355,13 @@ void FramebufferRenderer::removeShadowCaster(const std::string& shadowGroup,
                                              const SceneGraphNode* target)
 {
     if (!_shadowMaps.contains(shadowGroup)) {
-        throw ghoul::RuntimeError(std::format(
-            "Could not find shadow group '{}'", shadowGroup
-        ));
+        throw RuntimeError(std::format("Could not find shadow group '{}'", shadowGroup));
     }
     ShadowInfo& shadowMap = _shadowMaps[shadowGroup];
 
     auto it = std::find(shadowMap.targets.begin(), shadowMap.targets.end(), target);
     if (it == shadowMap.targets.end()) {
-        throw ghoul::RuntimeError(std::format(
+        throw RuntimeError(std::format(
             "Could not find shadowing target '{}'", target->identifier()
         ));
     }
@@ -479,7 +377,7 @@ void FramebufferRenderer::removeShadowCaster(const std::string& shadowGroup,
 }
 
 ShadowInfo FramebufferRenderer::shadowInformation(const std::string& shadowGroup) const {
-    ghoul_assert(_shadowMaps.contains(shadowGroup), "Shadow group not registered");
+    assert_msg(_shadowMaps.contains(shadowGroup), "Shadow group not registered");
     return _shadowMaps.at(shadowGroup);
 }
 
@@ -494,7 +392,7 @@ std::vector<std::string> FramebufferRenderer::shadowGroups() const {
 
 void FramebufferRenderer::applyTMO(float blackoutFactor, const glm::vec4& blackoutColor,
                                    float blackoutTextureFactor,
-                                   ghoul::opengl::Texture* blackoutTexture,
+                                   opengl::Texture* blackoutTexture,
                                    const glm::ivec4& viewport)
 {
     ZoneScoped;
@@ -502,13 +400,13 @@ void FramebufferRenderer::applyTMO(float blackoutFactor, const glm::vec4& blacko
 
     _hdrFilteringProgram->activate();
 
-    ghoul::opengl::TextureUnit hdrFeedingUnit;
+    opengl::TextureUnit hdrFeedingUnit;
     hdrFeedingUnit.bind(_pingPongBuffers.colorTexture[_pingPongIndex]);
     _hdrFilteringProgram->setUniform(_hdrUniformCache.hdrFeedingTexture, hdrFeedingUnit);
 
     _hdrFilteringProgram->setUniform(_hdrUniformCache.blackoutFactor, blackoutFactor);
     _hdrFilteringProgram->setUniform(_hdrUniformCache.blackoutColor, blackoutColor);
-    ghoul::opengl::TextureUnit blackoutTextureUnit;
+    opengl::TextureUnit blackoutTextureUnit;
     if (blackoutTexture) {
         blackoutTextureUnit.bind(*blackoutTexture);
     }
@@ -548,7 +446,7 @@ void FramebufferRenderer::applyTMO(float blackoutFactor, const glm::vec4& blacko
 void FramebufferRenderer::applyFXAA(const glm::ivec4& viewport) {
     _fxaaProgram->activate();
 
-    ghoul::opengl::TextureUnit renderedTextureUnit;
+    opengl::TextureUnit renderedTextureUnit;
     renderedTextureUnit.bind(_fxaaBuffers.fxaaTexture);
     _fxaaProgram->setUniform(_fxaaUniformCache.renderedTexture, renderedTextureUnit);
 
@@ -570,73 +468,52 @@ void FramebufferRenderer::applyFXAA(const glm::ivec4& viewport) {
     _fxaaProgram->deactivate();
 }
 
-void FramebufferRenderer::updateDownscaleTextures() const {
-    const float cdf = _downscaleVolumeRendering.currentDownscaleFactor;
+void FramebufferRenderer::updateDownscaleTextures() {
+    const glm::ivec2 size = glm::ivec2(
+        glm::vec2(_resolution) * _downscaleVolumeRendering.currentDownscaleFactor
+    );
 
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // The color stays at 32 bit as the raycaster divides by the accumulated alpha, which
+    // can produce values outside of the half-float range
+    recreateTexture(
+        _downscaleVolumeRendering.colorTexture,
         GL_RGBA32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
+        size,
+        "Downscaled Volume Color"
     );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    constexpr glm::vec4 VolumeBorderColor = glm::vec4(0.f, 0.f, 0.f, 1.f);
-    glTextureParameterfv(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_BORDER_COLOR,
-        glm::value_ptr(VolumeBorderColor)
+    recreateTexture(
+        _downscaleVolumeRendering.depthbuffer,
+        GL_DEPTH_COMPONENT32F,
+        size,
+        "Downscaled Volume Depth"
     );
 
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.depthbuffer);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        static_cast<GLsizei>(std::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(std::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
+    glNamedFramebufferTexture(
+        _downscaleVolumeRendering.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _downscaleVolumeRendering.colorTexture,
+        0
     );
-    glTextureParameteri(
+    glNamedFramebufferTexture(
+        _downscaleVolumeRendering.framebuffer,
+        GL_DEPTH_ATTACHMENT,
         _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
+        0
     );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
+    checkFramebufferStatus(_downscaleVolumeRendering.framebuffer, "Downscaled volume");
 }
 
 void FramebufferRenderer::writeDownscaledVolume(const glm::ivec4& viewport) {
     _downscaledVolumeProgram->activate();
 
-    ghoul::opengl::TextureUnit downscaledTextureUnit;
+    opengl::TextureUnit downscaledTextureUnit;
     downscaledTextureUnit.bind(_downscaleVolumeRendering.colorTexture);
     _downscaledVolumeProgram->setUniform(
         _writeDownscaledVolumeUniformCache.downscaledRenderedVolume,
         downscaledTextureUnit
     );
 
-    ghoul::opengl::TextureUnit downscaledDepthUnit;
+    opengl::TextureUnit downscaledDepthUnit;
     downscaledDepthUnit.bind(_downscaleVolumeRendering.depthbuffer);
     _downscaledVolumeProgram->setUniform(
         _writeDownscaledVolumeUniformCache.downscaledRenderedVolumeDepth,
@@ -694,32 +571,32 @@ void FramebufferRenderer::update() {
     if (_hdrFilteringProgram->isDirty()) {
         _hdrFilteringProgram->rebuildFromFile();
 
-        ghoul::opengl::updateUniformLocations(*_hdrFilteringProgram, _hdrUniformCache);
+        opengl::updateUniformLocations(*_hdrFilteringProgram, _hdrUniformCache);
     }
 
     if (_fxaaProgram->isDirty()) {
         _fxaaProgram->rebuildFromFile();
 
-        ghoul::opengl::updateUniformLocations(*_fxaaProgram, _fxaaUniformCache);
+        opengl::updateUniformLocations(*_fxaaProgram, _fxaaUniformCache);
     }
 
     if (_downscaledVolumeProgram->isDirty()) {
         _downscaledVolumeProgram->rebuildFromFile();
 
-        ghoul::opengl::updateUniformLocations(
+        opengl::updateUniformLocations(
             *_downscaledVolumeProgram,
             _writeDownscaledVolumeUniformCache
         );
     }
 
     using K = VolumeRaycaster*;
-    using V = std::unique_ptr<ghoul::opengl::ProgramObject>;
+    using V = std::unique_ptr<opengl::ProgramObject>;
     for (const std::pair<const K, V>& program : _exitPrograms) {
         if (program.second->isDirty()) {
             try {
                 program.second->rebuildFromFile();
             }
-            catch (const ghoul::RuntimeError& e) {
+            catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
             }
         }
@@ -730,7 +607,7 @@ void FramebufferRenderer::update() {
             try {
                 program.second->rebuildFromFile();
             }
-            catch (const ghoul::RuntimeError& e) {
+            catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
             }
         }
@@ -741,7 +618,7 @@ void FramebufferRenderer::update() {
             try {
                 program.second->rebuildFromFile();
             }
-            catch (const ghoul::RuntimeError& e) {
+            catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
             }
         }
@@ -749,14 +626,14 @@ void FramebufferRenderer::update() {
 
     for (const std::pair<
             Deferredcaster* const,
-            std::unique_ptr<ghoul::opengl::ProgramObject>
+            std::unique_ptr<opengl::ProgramObject>
         >& program : _deferredcastPrograms)
     {
         if (program.second && program.second->isDirty()) {
             try {
                 program.second->rebuildFromFile();
             }
-            catch (const ghoul::RuntimeError& e) {
+            catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
             }
         }
@@ -769,260 +646,113 @@ void FramebufferRenderer::updateResolution() {
     ZoneScoped;
     TracyGpuZone("Renderer updateResolution");
 
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // G-Buffer
+    recreateTexture(_gBuffers.colorTexture, GL_RGBA32F, _resolution, "G-Buffer Color");
+    recreateTexture(
+        _gBuffers.positionTexture,
         GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
+        _resolution,
+        "G-Buffer Position"
     );
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.colorTexture, -1, "G-Buffer Color");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.positionTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.positionTexture, -1, "G-Buffer Position");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.normalTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.normalTexture, -1, "G-Buffer Normal");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.depthTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // The normal buffer only contains a unit vector and the water reflectance in [0, 1],
+    // for which half-float precision is sufficient
+    recreateTexture(_gBuffers.normalTexture, GL_RGBA16F, _resolution, "G-Buffer Normal");
+    recreateTexture(
+        _gBuffers.depthTexture,
         GL_DEPTH_COMPONENT32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
+        _resolution,
+        "G-Buffer Depth"
     );
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.depthTexture, -1, "G-Buffer Depth");
 
-    glBindTexture(GL_TEXTURE_2D, _pingPongBuffers.colorTexture[1]);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _gBuffers.colorTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT1,
+        _gBuffers.positionTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT2,
+        _gBuffers.normalTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _gBuffers.depthTexture,
+        0
+    );
+    checkFramebufferStatus(_gBuffers.framebuffer, "Main");
+
+    // Ping-Pong buffers. The first one shares the color texture with the G-Buffer
+    _pingPongBuffers.colorTexture[0] = _gBuffers.colorTexture;
+    recreateTexture(
+        _pingPongBuffers.colorTexture[1],
         GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _pingPongBuffers.colorTexture[1],
-        -1,
+        _resolution,
         "G-Buffer Color Ping-Pong"
     );
 
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _pingPongBuffers.colorTexture[0],
+        0
+    );
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT1,
+        _pingPongBuffers.colorTexture[1],
+        0
+    );
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _gBuffers.depthTexture,
+        0
+    );
+    checkFramebufferStatus(_pingPongBuffers.framebuffer, "Ping-pong");
+
+    // Volume rendering exit points
+    recreateTexture(_exitColorTexture, GL_RGBA16F, _resolution, "Exit color");
+    recreateTexture(_exitDepthTexture, GL_DEPTH_COMPONENT32F, _resolution, "Exit depth");
+
+    glNamedFramebufferTexture(
+        _exitFramebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _exitColorTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _exitFramebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _exitDepthTexture,
+        0
+    );
+    checkFramebufferStatus(_exitFramebuffer, "Exit");
+
     // FXAA
-    glBindTexture(GL_TEXTURE_2D, _fxaaBuffers.fxaaTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_BYTE,
-        nullptr
-    );
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _fxaaBuffers.fxaaTexture, -1, "FXAA");
+    recreateTexture(_fxaaBuffers.fxaaTexture, GL_RGBA8, _resolution, "FXAA");
 
-    const float cdf = _downscaleVolumeRendering.currentDownscaleFactor;
+    glNamedFramebufferTexture(
+        _fxaaBuffers.fxaaFramebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _fxaaBuffers.fxaaTexture,
+        0
+    );
+    checkFramebufferStatus(_fxaaBuffers.fxaaFramebuffer, "FXAA");
 
-    // Downscale Volume Rendering
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-
-    constexpr glm::vec4 VolumeBorderColor = glm::vec4(0.f, 0.f, 0.f, 1.f);
-    glTextureParameterfv(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_BORDER_COLOR,
-        glm::value_ptr(VolumeBorderColor)
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _downscaleVolumeRendering.colorTexture,
-        -1,
-        "Downscaled Volume Color"
-    );
-
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.depthbuffer);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _downscaleVolumeRendering.depthbuffer,
-        -1,
-        "Downscaled Volume Depth"
-    );
-
-    // Volume Rendering Textures
-    glBindTexture(GL_TEXTURE_2D, _exitColorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA16F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_SHORT,
-        nullptr
-    );
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _exitColorTexture, -1, "Exit color");
-
-    glBindTexture(GL_TEXTURE_2D, _exitDepthTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _exitDepthTexture, -1, "Exit depth");
+    // The downscaled volume textures are only needed while a raycaster is rendering at
+    // a reduced resolution. They are created on demand in `performRaycasterTasks`
+    if (_downscaleVolumeRendering.currentDownscaleFactor < 1.f) {
+        updateDownscaleTextures();
+    }
 
     _dirtyResolution = false;
 }
@@ -1047,13 +777,13 @@ void FramebufferRenderer::updateRaycastData() {
         const std::filesystem::path& vsPath = raycaster->boundsVertexShaderPath();
         std::filesystem::path fsPath = raycaster->boundsFragmentShaderPath();
 
-        ghoul::Dictionary dict;
+        Dictionary dict;
         dict.setValue("rendererData", _rendererData);
         dict.setValue("fragmentPath", fsPath);
         dict.setValue("id", data.id);
 
         std::filesystem::path helperPath = raycaster->helperPath();
-        ghoul::Dictionary helpersDict;
+        Dictionary helpersDict;
         if (!helperPath.empty()) {
             helpersDict.setValue("0", helperPath);
         }
@@ -1063,42 +793,42 @@ void FramebufferRenderer::updateRaycastData() {
         _raycastData[raycaster] = data;
 
         try {
-            _exitPrograms[raycaster] = ghoul::opengl::ProgramObject::Build(
+            _exitPrograms[raycaster] = opengl::ProgramObject::Build(
                 std::format("Volume {} exit", data.id),
                 absPath(vsPath),
                 absPath(ExitFragmentShaderPath),
                 dict
             );
         }
-        catch (const ghoul::RuntimeError& e) {
+        catch (const RuntimeError& e) {
             LERROR(e.message);
         }
 
         try {
-            ghoul::Dictionary outsideDict = dict;
+            Dictionary outsideDict = dict;
             outsideDict.setValue("getEntryPath", std::string(GetEntryOutsidePath));
-            _raycastPrograms[raycaster] = ghoul::opengl::ProgramObject::Build(
+            _raycastPrograms[raycaster] = opengl::ProgramObject::Build(
                 std::format("Volume {} raycast", data.id),
                 absPath(vsPath),
                 absPath(RaycastFragmentShaderPath),
                 outsideDict
             );
         }
-        catch (const ghoul::RuntimeError& e) {
+        catch (const RuntimeError& e) {
             LERROR(e.message);
         }
 
         try {
-            ghoul::Dictionary insideDict = dict;
+            Dictionary insideDict = dict;
             insideDict.setValue("getEntryPath", std::string(GetEntryInsidePath));
-            _insideRaycastPrograms[raycaster] = ghoul::opengl::ProgramObject::Build(
+            _insideRaycastPrograms[raycaster] = opengl::ProgramObject::Build(
                 std::format("Volume {} inside raycast", data.id),
                 absPath("${SHADERS}/framebuffer/resolveframebuffer_vs.glsl"),
                 absPath(RaycastFragmentShaderPath),
                 insideDict
             );
         }
-        catch (const ghoul::RuntimeError& e) {
+        catch (const RuntimeError& e) {
             LERRORC(e.component, e.message);
         }
     }
@@ -1118,12 +848,12 @@ void FramebufferRenderer::updateDeferredcastData() {
         const std::filesystem::path vsPath = caster->deferredcastVSPath();
         const std::filesystem::path fsPath = caster->deferredcastFSPath();
 
-        ghoul::Dictionary dict;
+        Dictionary dict;
         dict.setValue("rendererData", _rendererData);
         //dict.setValue("fragmentPath", fsPath);
         dict.setValue("id", data.id);
         const std::filesystem::path helperPath = caster->helperPath();
-        ghoul::Dictionary helpersDict;
+        Dictionary helpersDict;
         if (!helperPath.empty()) {
             helpersDict.setValue("0", helperPath);
         }
@@ -1132,7 +862,7 @@ void FramebufferRenderer::updateDeferredcastData() {
         _deferredcastData[caster] = data;
 
         try {
-            _deferredcastPrograms[caster] = ghoul::opengl::ProgramObject::Build(
+            _deferredcastPrograms[caster] = opengl::ProgramObject::Build(
                 std::format("Deferred {} raycast", data.id),
                 vsPath,
                 fsPath,
@@ -1141,7 +871,7 @@ void FramebufferRenderer::updateDeferredcastData() {
 
             caster->initializeCachedVariables(*_deferredcastPrograms[caster]);
         }
-        catch (const ghoul::RuntimeError& e) {
+        catch (const RuntimeError& e) {
             LERRORC(e.component, e.message);
         }
     }
@@ -1151,7 +881,7 @@ void FramebufferRenderer::updateDeferredcastData() {
 void FramebufferRenderer::updateHDRAndFiltering() {
     ZoneScoped;
 
-    _hdrFilteringProgram = ghoul::opengl::ProgramObject::Build(
+    _hdrFilteringProgram = opengl::ProgramObject::Build(
         "HDR and Filtering Program",
         absPath("${SHADERS}/framebuffer/hdr_and_filtering_vs.glsl"),
         absPath("${SHADERS}/framebuffer/hdr_and_filtering_fs.glsl")
@@ -1161,7 +891,7 @@ void FramebufferRenderer::updateHDRAndFiltering() {
 void FramebufferRenderer::updateFXAA() {
     ZoneScoped;
 
-    _fxaaProgram = ghoul::opengl::ProgramObject::Build(
+    _fxaaProgram = opengl::ProgramObject::Build(
         "FXAA Program",
         absPath("${SHADERS}/framebuffer/fxaa_vs.glsl"),
         absPath("${SHADERS}/framebuffer/fxaa_fs.glsl")
@@ -1171,7 +901,7 @@ void FramebufferRenderer::updateFXAA() {
 void FramebufferRenderer::updateDownscaledVolume() {
     ZoneScoped;
 
-    _downscaledVolumeProgram = ghoul::opengl::ProgramObject::Build(
+    _downscaledVolumeProgram = opengl::ProgramObject::Build(
         "Write Downscaled Volume Program",
         absPath("${SHADERS}/framebuffer/mergedownscaledvolume_vs.glsl"),
         absPath("${SHADERS}/framebuffer/mergedownscaledvolume_fs.glsl")
@@ -1181,7 +911,7 @@ void FramebufferRenderer::updateDownscaledVolume() {
 void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFactor,
                                  const glm::vec4& blackoutColor,
                                  float blackoutTextureFactor,
-                                 ghoul::opengl::Texture* blackoutTexture)
+                                 opengl::Texture* blackoutTexture)
 {
     ZoneScoped;
     TracyGpuZone("FramebufferRenderer");
@@ -1225,21 +955,21 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
     {
         TracyGpuZone("Background")
-        const ghoul::GLDebugGroup group("Background");
+        const GLDebugGroup group("Background");
         data.renderBinMask = static_cast<int>(Renderable::RenderBin::Background);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("Opaque")
-        const ghoul::GLDebugGroup group("Opaque");
+        const GLDebugGroup group("Opaque");
         data.renderBinMask = static_cast<int>(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("PreDeferredTransparent")
-        const ghoul::GLDebugGroup group("PreDeferredTransparent");
+        const GLDebugGroup group("PreDeferredTransparent");
         data.renderBinMask = static_cast<int>(
             Renderable::RenderBin::PreDeferredTransparent
         );
@@ -1248,14 +978,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
     {
         TracyGpuZone("Raycaster Tasks")
-        const ghoul::GLDebugGroup group("Raycaster Tasks");
+        const GLDebugGroup group("Raycaster Tasks");
         // Run Volume Tasks
         performRaycasterTasks(tasks.raycasterTasks, viewport);
     }
 
     if (!tasks.deferredcasterTasks.empty()) {
         TracyGpuZone("Deferred Caster Tasks")
-        const ghoul::GLDebugGroup group("Deferred Caster Tasks");
+        const GLDebugGroup group("Deferred Caster Tasks");
 
         // We use ping pong rendering in order to be able to render multiple deferred
         // tasks at same time (e.g. more than 1 ATM being seen at once) to the same final
@@ -1275,14 +1005,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
     {
         TracyGpuZone("Overlay")
-        const ghoul::GLDebugGroup group("Overlay");
+        const GLDebugGroup group("Overlay");
         data.renderBinMask = static_cast<int>(Renderable::RenderBin::Overlay);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("PostDeferredTransparent")
-        const ghoul::GLDebugGroup group("PostDeferredTransparent");
+        const GLDebugGroup group("PostDeferredTransparent");
         data.renderBinMask = static_cast<int>(
             Renderable::RenderBin::PostDeferredTransparent
         );
@@ -1291,11 +1021,26 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
     {
         TracyGpuZone("Sticker")
-        const ghoul::GLDebugGroup group("Sticker");
+        const GLDebugGroup group("Sticker");
         data.renderBinMask = static_cast<int>(
             Renderable::RenderBin::Sticker
         );
         scene->render(data, tasks);
+    }
+
+    {
+        ZoneScopedN("Get Error Hack");
+
+        // @TODO(abock 2019-08-19) This glGetError call is a hack to prevent the GPU
+        // thread and the CPU thread from diverging too much, particularly the uploading
+        // of a lot of textures for the globebrowsing planets can cause a hard stuttering
+        // effect. Asking for a glGetError after the scene has been rendered will force
+        // the threads to implicitly synchronize and thus prevent the stuttering. This
+        // used to be done after every render bin, but once per draw is sufficient. The
+        // better solution would be to reduce the number of uploads per frame, use a
+        // staggered buffer, or something else like that preventing a large spike in
+        // uploads
+        glGetError();
     }
 
     glDrawBuffer(GL_COLOR_ATTACHMENT0);
@@ -1318,7 +1063,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         // Apply the selected TMO on the results and resolve the result to the default FBO
         TracyGpuZone("Apply TMO");
-        const ghoul::GLDebugGroup group("Apply TMO");
+        const GLDebugGroup group("Apply TMO");
 
         applyTMO(
             blackoutFactor,
@@ -1331,7 +1076,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
     if (_enableFXAA) {
         TracyGpuZone("Apply FXAA")
-        const ghoul::GLDebugGroup group("Apply FXAA");
+        const GLDebugGroup group("Apply FXAA");
         glBindFramebuffer(GL_FRAMEBUFFER, _defaultFBO);
         applyFXAA(viewport);
     }
@@ -1339,7 +1084,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
 
 void FramebufferRenderer::renderDepthMaps() {
     TracyGpuZone("Shadow Maps");
-    const ghoul::GLDebugGroup group("Shadow Maps");
+    const GLDebugGroup group("Shadow Maps");
 
     // Save previous FBO and viewport
     GLint prevFbo;
@@ -1354,8 +1099,8 @@ void FramebufferRenderer::renderDepthMaps() {
         std::vector<const Shadower*> toRender;
         toRender.reserve(shadowMap.second.targets.size());
         for (const SceneGraphNode* node : shadowMap.second.targets) {
-            ghoul_assert(node, "No SceneGraphNode");
-            ghoul_assert(node->renderable(), "No Renderable");
+            assert_msg(node, "No SceneGraphNode");
+            assert_msg(node->renderable(), "No Renderable");
 
             const Shadower* shadower = dynamic_cast<const Shadower*>(node->renderable());
             if (shadower && node->renderable()->isEnabled() &&
@@ -1421,7 +1166,7 @@ void FramebufferRenderer::performRaycasterTasks(const std::vector<RaycasterTask>
         glBindFramebuffer(GL_FRAMEBUFFER, _exitFramebuffer);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        ghoul::opengl::ProgramObject* exitProgram = _exitPrograms[raycaster].get();
+        opengl::ProgramObject* exitProgram = _exitPrograms[raycaster].get();
         if (exitProgram) {
             exitProgram->activate();
             raycaster->renderExitPoints(raycasterTask.renderData, *exitProgram);
@@ -1454,7 +1199,7 @@ void FramebufferRenderer::performRaycasterTasks(const std::vector<RaycasterTask>
             raycasterTask.renderData,
             cameraPosition
         );
-        ghoul::opengl::ProgramObject* raycastProgram = nullptr;
+        opengl::ProgramObject* raycastProgram = nullptr;
 
         if (isCameraInside) {
             raycastProgram = _insideRaycastPrograms[raycaster].get();
@@ -1484,15 +1229,15 @@ void FramebufferRenderer::performRaycasterTasks(const std::vector<RaycasterTask>
 
             raycaster->preRaycast(_raycastData[raycaster], *raycastProgram);
 
-            ghoul::opengl::TextureUnit exitColorTextureUnit;
+            opengl::TextureUnit exitColorTextureUnit;
             exitColorTextureUnit.bind(_exitColorTexture);
             raycastProgram->setUniform("exitColorTexture", exitColorTextureUnit);
 
-            ghoul::opengl::TextureUnit exitDepthTextureUnit;
+            opengl::TextureUnit exitDepthTextureUnit;
             exitDepthTextureUnit.bind(_exitDepthTexture);
             raycastProgram->setUniform("exitDepthTexture", exitDepthTextureUnit);
 
-            ghoul::opengl::TextureUnit mainDepthTextureUnit;
+            opengl::TextureUnit mainDepthTextureUnit;
             mainDepthTextureUnit.bind(_gBuffers.depthTexture);
             raycastProgram->setUniform("mainDepthTexture", mainDepthTextureUnit);
 
@@ -1551,7 +1296,7 @@ void FramebufferRenderer::performDeferredTasks(
 
         Deferredcaster* deferredcaster = deferredcasterTask.deferredcaster;
 
-        ghoul::opengl::ProgramObject* deferredcastProgram =
+        opengl::ProgramObject* deferredcastProgram =
             _deferredcastPrograms[deferredcaster].get();
 
         if (!deferredcastProgram) {
@@ -1570,7 +1315,7 @@ void FramebufferRenderer::performDeferredTasks(
         deferredcastProgram->activate();
 
         // Adding G-Buffer
-        ghoul::opengl::TextureUnit mainDColorTextureUnit;
+        opengl::TextureUnit mainDColorTextureUnit;
         mainDColorTextureUnit.bind(_pingPongBuffers.colorTexture[fromIndex]);
         deferredcastProgram->setUniform("mainColorTexture", mainDColorTextureUnit);
 
@@ -1583,11 +1328,11 @@ void FramebufferRenderer::performDeferredTasks(
         );
         deferredcastProgram->setUniform("resolution", glm::vec2(_resolution));
 
-        ghoul::opengl::TextureUnit mainPositionTextureUnit;
+        opengl::TextureUnit mainPositionTextureUnit;
         mainPositionTextureUnit.bind(_gBuffers.positionTexture);
         deferredcastProgram->setUniform("mainPositionTexture", mainPositionTextureUnit);
 
-        ghoul::opengl::TextureUnit mainNormalTextureUnit;
+        opengl::TextureUnit mainNormalTextureUnit;
         mainNormalTextureUnit.bind(_gBuffers.normalTexture);
         deferredcastProgram->setUniform("mainNormalTexture", mainNormalTextureUnit);
 
@@ -1627,13 +1372,13 @@ void FramebufferRenderer::setDisableHDR(bool disable) {
 }
 
 void FramebufferRenderer::setHDRExposure(float hdrExposure) {
-    ghoul_assert(hdrExposure > 0.f, "HDR exposure must be greater than zero");
+    assert_msg(hdrExposure > 0.f, "HDR exposure must be greater than zero");
     _hdrExposure = hdrExposure;
     updateRendererData();
 }
 
 void FramebufferRenderer::setGamma(float gamma) {
-    ghoul_assert(gamma > 0.f, "Gamma value must be greater than zero");
+    assert_msg(gamma > 0.f, "Gamma value must be greater than zero");
     _gamma = gamma;
 }
 
@@ -1651,7 +1396,7 @@ void FramebufferRenderer::enableFXAA(bool enable) {
 void FramebufferRenderer::updateRendererData() {
     ZoneScoped;
 
-    ghoul::Dictionary dict;
+    Dictionary dict;
     dict.setValue("fragmentRendererPath", std::string(RenderFragmentShaderPath));
     dict.setValue("hdrExposure", std::to_string(_hdrExposure));
     dict.setValue("disableHDR", std::to_string(_disableHDR));

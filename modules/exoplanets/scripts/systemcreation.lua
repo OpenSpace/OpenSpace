@@ -148,7 +148,7 @@ function addExoplanetSystem(data)
       )
     elseif hasValue(data.StarTeff) then
       return string.format(
-        "Its size is uknown, but it has an effective temperature of %.0f Kelvin",
+        "Its size is unknown, but it has an effective temperature of %.0f Kelvin",
         data.StarTeff
       )
     elseif hasValue(data.StarRadius) then
@@ -161,9 +161,21 @@ function addExoplanetSystem(data)
     end
   end
 
+  -- Use SolarSystemBarycenter as parent if available; otherwise fall back to Root (these
+  -- are technically the same, but SolarSystemBarycenter signals that the coordinate
+  -- system is the galactic coordinate system, which is more appropriate for exoplanets)
+  local parentNodeIdentifier = "SolarSystemBarycenter"
+  if not openspace.hasSceneGraphNode(parentNodeIdentifier) then
+    openspace.printWarning(
+      "Scene graph node with identifier'" .. parentNodeIdentifier .. "' was not " ..
+      "found. Using 'Root' as parent for the exoplanet system instead"
+    )
+    parentNodeIdentifier = "Root"
+  end
+
   local Star = {
     Identifier = starIdentifier,
-    Parent = "SolarSystemBarycenter",
+    Parent = parentNodeIdentifier,
     Transform = {
       Rotation = {
         Type = "StaticRotation",

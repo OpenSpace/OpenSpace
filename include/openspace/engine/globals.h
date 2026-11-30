@@ -28,11 +28,11 @@
 #include <memory>
 #include <vector>
 
-namespace ghoul::fontrendering { class FontManager; }
-
 namespace openspace {
 
+namespace fontrendering { class FontManager; }
 class ActionManager;
+class Astrocast;
 struct Configuration;
 class Dashboard;
 class DeferredcasterManager;
@@ -49,7 +49,6 @@ class MissionManager;
 class ModuleEngine;
 class NavigationHandler;
 class OpenSpaceEngine;
-class ParallelPeer;
 class Profile;
 class PropertyOwner;
 class RaycasterManager;
@@ -66,7 +65,7 @@ struct WindowDelegate;
 
 namespace global {
 
-inline ghoul::fontrendering::FontManager* fontManager;
+inline fontrendering::FontManager* fontManager;
 inline Dashboard* dashboard;
 inline DeferredcasterManager* deferredcasterManager;
 inline DownloadEventEngine* downloadEventEngine;
@@ -77,7 +76,7 @@ inline MemoryManager* memoryManager;
 inline MissionManager* missionManager;
 inline ModuleEngine* moduleEngine;
 inline OpenSpaceEngine* openSpaceEngine;
-inline ParallelPeer* parallelPeer;
+inline Astrocast* astrocast;
 inline RaycasterManager* raycasterManager;
 inline RenderEngine* renderEngine;
 inline std::vector<std::unique_ptr<ScreenSpaceRenderable>>* screenSpaceRenderables;

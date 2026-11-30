@@ -25,9 +25,9 @@
 #ifndef __OPENSPACE_CORE___EVENT___H__
 #define __OPENSPACE_CORE___EVENT___H__
 
+#include <openspace/misc/assert.h>
+#include <openspace/misc/dictionary.h>
 #include <openspace/util/tstring.h>
-#include <ghoul/misc/assert.h>
-#include <ghoul/misc/dictionary.h>
 #include <cstdint>
 #include <filesystem>
 #include <string_view>
@@ -62,6 +62,7 @@ struct Event {
         ActionRemoved,
         ApplicationShutdown,
         AssetLoading,
+        AstrocastConnection,
         CameraFocusTransition,
         CameraMovedPosition,
         CameraPathFinished,
@@ -73,7 +74,6 @@ struct Event {
         MissionAdded,
         MissionEventReached,
         MissionRemoved,
-        ParallelConnection,
         PlanetEclipsed,
         PointSpacecraft,
         ProfileLoadingFinished,
@@ -94,7 +94,7 @@ struct Event {
 
 template <typename T>
 T* asType(Event* e) {
-    ghoul_assert(e->type == T::Type, "Wrong type requested, check 'isType'");
+    assert_msg(e->type == T::Type, "Wrong type requested, check 'isType'");
     return static_cast<T*>(e);
 }
 
@@ -106,7 +106,7 @@ bool isType(Event* e) {
 std::string_view toString(Event::Type type);
 Event::Type fromString(std::string_view str);
 
-ghoul::Dictionary toParameter(const Event& e);
+Dictionary toParameter(const Event& e);
 
 void logAllEvents(const Event* e);
 
@@ -152,7 +152,7 @@ struct EventActionRemoved : public Event {
 
 /**
  * This event is created whenever some information about the application shutdown sequence
- * changes. This can either be that the seqeuence started, was aborted, or is finished,
+ * changes. This can either be that the sequence started, was aborted, or is finished,
  * which means that OpenSpace is just about the shutdown.
  */
 struct EventApplicationShutdown : public Event {
@@ -200,6 +200,30 @@ struct EventAssetLoading : public Event {
     EventAssetLoading(const std::filesystem::path& assetPath_, State newState);
 
     std::filesystem::path assetPath;
+    State state;
+};
+
+/**
+ * This event is created whenever something in the astrocast connection subsystem changes.
+ * The new state is sent as an argument with this event.
+ */
+struct EventAstrocastConnection : public Event {
+    static constexpr Type Type = Event::Type::AstrocastConnection;
+
+    enum class State : uint8_t {
+        Established,
+        Lost,
+        HostshipGained,
+        HostshipLost
+    };
+
+    /**
+     * Creates an instance of an EventAstrocastConnection event.
+     *
+     * \param state_ The new state of the astrocast connection system; is one of
+     *        `Established`, `Lost`, `HostshipGained`, or `HostshipLost`
+     */
+    explicit EventAstrocastConnection(State state_);
     State state;
 };
 
@@ -418,30 +442,6 @@ struct EventMissionRemoved : public Event {
     explicit EventMissionRemoved(std::string_view identifier);
 
     const tstring identifier;
-};
-
-/**
- * This event is created whenever something in the parallel connection subsystem changes.
- * The new state is sent as an argument with this event.
- */
-struct EventParallelConnection : public Event {
-    static constexpr Type Type = Event::Type::ParallelConnection;
-
-    enum class State : uint8_t {
-        Established,
-        Lost,
-        HostshipGained,
-        HostshipLost
-    };
-
-    /**
-     * Creates an instance of an EventParallelConnection event.
-     *
-     * \param state_ The new state of the parallel connection system; is one of
-     *        `Established`, `Lost`, `HostshipGained`, or `HostshipLost`
-     */
-    explicit EventParallelConnection(State state_);
-    State state;
 };
 
 /**
