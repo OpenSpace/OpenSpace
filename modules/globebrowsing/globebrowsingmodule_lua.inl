@@ -529,7 +529,7 @@ namespace {
             const RenderableGlobe* rg = dynamic_cast<const RenderableGlobe*>(r);
             return rg == nullptr;
         }
-    );;
+    );
 
     // Sort the globes with respect to WMS server info followed by alphabetical order
     std::ranges::sort(

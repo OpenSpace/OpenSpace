@@ -42,7 +42,7 @@
 namespace {
     using namespace openspace;
 
-    enum BlendMode {
+    enum class BlendMode {
         Normal = 0,
         Additive
     };

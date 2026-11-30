@@ -240,7 +240,7 @@ void BufferLog::setBuffer(void* buffer, size_t bufferSize) {
     }
 }
 
-void BufferLog::writeToDisk(std::string_view filename) {
+void BufferLog::writeToDisk(const std::filesystem::path& filename) {
     std::ofstream file;
     file.exceptions(std::ofstream::failbit | std::ofstream::badbit);
     file.open(filename);

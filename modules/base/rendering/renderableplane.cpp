@@ -61,7 +61,7 @@ namespace {
         FixedRotation
     };
 
-    enum BlendMode {
+    enum class BlendMode {
         Normal = 0,
         Additive
     };
@@ -329,7 +329,7 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     });
 
     if (p.blendMode.has_value()) {
-        _blendMode = codegen::map<BlendMode>(*p.blendMode);
+        _blendMode = std::to_underlying(codegen::map<BlendMode>(*p.blendMode));
     }
     addProperty(_blendMode);
 

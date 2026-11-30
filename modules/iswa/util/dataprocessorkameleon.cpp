@@ -53,7 +53,7 @@ std::vector<std::string> DataProcessorKameleon::readMetadata(const std::string& 
             return (opt.size() > 3 ||
                 _coordinateVariables.find(opt) != _coordinateVariables.end());
         }
-    );;
+    );
     return opts;
 }
 
