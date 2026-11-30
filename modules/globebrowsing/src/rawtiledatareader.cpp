@@ -217,6 +217,85 @@ namespace {
         return region;
     }
 
+    /**
+     * Returns the read description for reading the \p region, which is given at full
+     * resolution, of the \p band into a buffer of \p bufferSize pixels. The data is read
+     * from the most downsampled overview whose downsampling factor is less than 1.2 times
+     * the factor between the \p region and the \p bufferSize, or from the full resolution
+     * if no overview qualifies. This is the rule that GDAL applied itself before version
+     * 3.10, which started to also accept overviews that are slightly more downsampled.
+     * Selecting the overview here makes the resolution of the tiles independent of the
+     * GDAL version.
+     *
+     * \param band The full resolution band whose overviews are considered
+     * \param region The region to read, in full resolution pixel coordinates
+     * \param bufferSize The number of pixels into which the \p region is read
+     * \return The description of the region to read from the selected overview
+     */
+    IODescription::ReadData overviewReadData(GDALRasterBand& band,
+                                             const PixelRegion& region,
+                                             const glm::ivec2& bufferSize)
+    {
+        const glm::ivec2 fullSize = glm::ivec2(band.GetXSize(), band.GetYSize());
+
+        // Like GDAL, the requested factor is based on the least reduced axis
+        const glm::dvec2 requested =
+            glm::dvec2(region.numPixels) / glm::dvec2(bufferSize);
+        const double requestedFactor = std::min(requested.x, requested.y);
+
+        // The full resolution has a factor of 1, so an overview is only selected if it is
+        // more downsampled than that
+        int overview = -1;
+        double factor = 1.0;
+        for (int i = 0; i < band.GetOverviewCount(); i++) {
+            GDALRasterBand* ovr = band.GetOverview(i);
+            if (!ovr) {
+                continue;
+            }
+
+            // The size of an overview is rounded, so its factor is computed from the
+            // actual size instead of assuming a power of two
+            const double f = std::min(
+                fullSize.x / static_cast<double>(ovr->GetXSize()),
+                fullSize.y / static_cast<double>(ovr->GetYSize())
+            );
+            if (f < requestedFactor * 1.2 && f > factor) {
+                overview = i;
+                factor = f;
+            }
+        }
+
+        if (overview == -1) {
+            return {
+                .overview = -1,
+                .region = region,
+                .exactStart = glm::dvec2(region.start),
+                .exactNumPixels = glm::dvec2(region.numPixels),
+                .fullRegion = { .start = glm::ivec2(0), .numPixels = fullSize }
+            };
+        }
+
+        GDALRasterBand* ovr = band.GetOverview(overview);
+        const glm::ivec2 ovrSize = glm::ivec2(ovr->GetXSize(), ovr->GetYSize());
+        const glm::dvec2 scale = glm::dvec2(fullSize) / glm::dvec2(ovrSize);
+        const glm::dvec2 exactStart = glm::dvec2(region.start) / scale;
+        const glm::dvec2 exactNumPixels = glm::dvec2(region.numPixels) / scale;
+
+        // The integer region is rounded and clamped the same way GDAL does it when it
+        // selects an overview itself
+        const glm::ivec2 start = glm::min(glm::ivec2(exactStart + 0.5), ovrSize - 1);
+        glm::ivec2 numPixels = glm::max(glm::ivec2(exactNumPixels + 0.5), glm::ivec2(1));
+        numPixels = glm::min(numPixels, ovrSize - start);
+
+        return {
+            .overview = overview,
+            .region = { .start = start, .numPixels = numPixels },
+            .exactStart = exactStart,
+            .exactNumPixels = exactNumPixels,
+            .fullRegion = { .start = glm::ivec2(0), .numPixels = ovrSize }
+        };
+    }
+
     RawTile::ReadError postProcessErrorCheck(const RawTile& rawTile,
                                              [[maybe_unused]] size_t nRasters,
                                              float noDataValue)
@@ -531,6 +610,21 @@ RawTile::ReadError RawTileDataReader::rasterRead(int rasterBand, const IODescrip
     dataDest += io.write.region.start.x * _initData.bytesPerPixel;
 
     GDALRasterBand* gdalRasterBand = _dataset->GetRasterBand(rasterBand);
+    if (io.read.overview != -1) {
+        gdalRasterBand = gdalRasterBand->GetOverview(io.read.overview);
+        assert_msg(gdalRasterBand, "Overview does not exist for all raster bands");
+    }
+
+    // The exact region lets GDAL sample the overview with subpixel precision instead of
+    // using the integer region, which is off by up to half a pixel of the overview
+    GDALRasterIOExtraArg extraArg;
+    INIT_RASTERIO_EXTRA_ARG(extraArg);
+    extraArg.bFloatingPointWindowValidity = TRUE;
+    extraArg.dfXOff = io.read.exactStart.x;
+    extraArg.dfYOff = io.read.exactStart.y;
+    extraArg.dfXSize = io.read.exactNumPixels.x;
+    extraArg.dfYSize = io.read.exactNumPixels.y;
+
     CPLErr readError = CE_Failure;
     readError = gdalRasterBand->RasterIO(
         GF_Read,
@@ -543,7 +637,8 @@ RawTile::ReadError RawTileDataReader::rasterRead(int rasterBand, const IODescrip
         io.write.region.numPixels.y,    // Width to write y in destination
         _dataType,                      // Type
         static_cast<int>(_initData.bytesPerPixel), // Pixel spacing
-        -static_cast<int>(io.write.bytesPerLine)     // Line spacing
+        -static_cast<int>(io.write.bytesPerLine),    // Line spacing
+        &extraArg
     );
 
     // Convert error to RawTile::ReadError
@@ -706,14 +801,11 @@ void RawTileDataReader::readImageData(IODescription& io, RawTile::ReadError& wor
 
 IODescription RawTileDataReader::ioDescription(const TileIndex& tileIndex) const {
     IODescription io = {
-        .read = {
-            .overview = 0,
-            .region = highestResPixelRegion(GeodeticPatch(tileIndex), _padfTransform),
-            .fullRegion = {
-                .start = glm::ivec2(0, 0),
-                .numPixels = glm::ivec2(_rasterXSize, _rasterYSize)
-            }
-        },
+        .read = overviewReadData(
+            *_dataset->GetRasterBand(1),
+            highestResPixelRegion(GeodeticPatch(tileIndex), _padfTransform),
+            glm::ivec2(_initData.dimensions)
+        ),
         .write = {
             // Write region starts in origin
             .region = {

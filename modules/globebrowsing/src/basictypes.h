@@ -51,8 +51,16 @@ struct PixelRegion {
 
 struct IODescription {
     struct ReadData {
-        int overview = 0;
+        /// The index of the overview from which the data is read, or -1 if the data is
+        /// read from the full resolution
+        int overview = -1;
+        /// The region that is read, in the pixel space of the selected overview
         PixelRegion region;
+        /// The same region as `region`, but with the subpixel precision that is lost when
+        /// a full resolution region is converted into the pixel space of an overview
+        glm::dvec2 exactStart = glm::dvec2(0.0);
+        glm::dvec2 exactNumPixels = glm::dvec2(0.0);
+        /// The full extent of the selected overview or of the full resolution
         PixelRegion fullRegion;
     } read;
 
