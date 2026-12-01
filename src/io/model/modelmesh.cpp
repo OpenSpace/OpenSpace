@@ -284,6 +284,10 @@ std::vector<ModelMesh::Bone>& ModelMesh::bones() {
     return _bones;
 }
 
+const std::vector<ModelMesh::Bone>& ModelMesh::bones() const {
+    return _bones;
+}
+
 void ModelMesh::initialize() {
     ZoneScoped;
 

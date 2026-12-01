@@ -44,7 +44,7 @@ namespace {
     using namespace openspace;
 
     constexpr std::string_view _loggerCat = "ModelGeometry";
-    constexpr int8_t CurrentCacheVersion = 13;
+    constexpr int8_t CurrentCacheVersion = 14;
     constexpr int FormatStringSize = 4;
     constexpr int8_t ShouldSkipMarker = -1;
     constexpr int8_t NoSkipMarker = 1;
@@ -335,6 +335,40 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
                 nIndices * sizeof(uint32_t)
             );
 
+            // Bones
+            int32_t nBones = 0;
+            fileStream.read(reinterpret_cast<char*>(&nBones), sizeof(int32_t));
+            std::vector<io::ModelMesh::Bone> bonesArray;
+            bonesArray.reserve(nBones);
+            for (int b = 0; b < nBones; b++) {
+                io::ModelMesh::Bone bone;
+
+                // Name
+                int32_t nameSize = 0;
+                fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+                if (nameSize <= 0) {
+                    throw ModelCacheException(
+                        cachedFile,
+                        "No bone name was found while loading cache"
+                    );
+                }
+                bone.name.resize(nameSize);
+                fileStream.read(bone.name.data(), nameSize * sizeof(char));
+
+                // Id
+                int32_t id = 0;
+                fileStream.read(reinterpret_cast<char*>(&id), sizeof(int32_t));
+                bone.id = id;
+
+                // Transform
+                fileStream.read(
+                    reinterpret_cast<char*>(&bone.boneTransform),
+                    16 * sizeof(GLfloat)
+                );
+
+                bonesArray.push_back(std::move(bone));
+            }
+
             // IsInvisible
             uint8_t inv = 0;
             fileStream.read(reinterpret_cast<char*>(&inv), sizeof(uint8_t));
@@ -415,24 +449,21 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
             }
 
             // Make mesh
-            meshArray.emplace_back(
+            io::ModelMesh mesh = io::ModelMesh(
                 std::move(vertexArray),
                 std::move(indexArray),
                 std::move(textureArray),
                 isInvisible,
                 hasVertexColors
             );
+            mesh.setBones(std::move(bonesArray));
+            meshArray.emplace_back(std::move(mesh));
         }
 
         // Transform
         float rawTransform[16];
         fileStream.read(reinterpret_cast<char*>(rawTransform), 16 * sizeof(float));
         glm::mat4 transform = glm::make_mat4(rawTransform);
-
-        // AnimationTransform
-        float rawAnimTransform[16];
-        fileStream.read(reinterpret_cast<char*>(&rawAnimTransform), 16 * sizeof(float));
-        const glm::mat4 animationTransform = glm::make_mat4(rawAnimTransform);
 
         // Parent
         int32_t parent = 0;
@@ -457,11 +488,6 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
             nChildren * sizeof(int32_t)
         );
 
-        // HasAnimation
-        uint8_t a = 0;
-        fileStream.read(reinterpret_cast<char*>(&a), sizeof(uint8_t));
-        const bool hasAnimation = (a == 1);
-
         // Name
         int32_t nChars = 0;
         fileStream.read(reinterpret_cast<char*>(&nChars), sizeof(int32_t));
@@ -476,19 +502,34 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
         name.resize(nChars);
         fileStream.read(reinterpret_cast<char*>(name.data()), nChars * sizeof(char));
 
+        // Original Name
+        nChars = 0;
+        fileStream.read(reinterpret_cast<char*>(&nChars), sizeof(int32_t));
+        if (nChars < 0) {
+            std::string message = std::format(
+                "Model node original name cannot have negative number of characters while loading "
+                "cache: {}", nChars
+            );
+            throw ModelCacheException(cachedFile, message);
+        }
+        std::string originalName;
+        originalName.resize(nChars);
+        fileStream.read(reinterpret_cast<char*>(originalName.data()), nChars * sizeof(char));
+
+        // Index
+        int32_t index = 0;
+        fileStream.read(reinterpret_cast<char*>(&index), sizeof(int32_t));
+
         // Create Node
         io::ModelNode node = io::ModelNode(
-            0, // TODO
+            index,
             name,
             std::move(transform),
             std::move(meshArray),
-            "" // TODO
+            originalName
         );
         node.setChildren(std::move(childrenArray));
         node.setParent(parent);
-        if (hasAnimation) {
-            //node.setAnimation(animationTransform); // TODO
-        }
 
         nodeArray.push_back(std::move(node));
     }
@@ -499,6 +540,12 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
     const bool hasAnimation = (anim == 1);
 
     if (hasAnimation) {
+        // Mode
+        uint8_t mode = 0;
+        fileStream.read(reinterpret_cast<char*>(&mode), sizeof(uint8_t));
+        const io::ModelAnimation::AnimationMode animationMode =
+            static_cast<io::ModelAnimation::AnimationMode>(mode);
+
         // Name
         uint8_t nameSize = 0;
         fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(uint8_t));
@@ -513,10 +560,10 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
         // Read how many NodeAnimations to read
         int32_t nNodeAnimations = 0;
         fileStream.read(reinterpret_cast<char*>(&nNodeAnimations), sizeof(int32_t));
-        if (nNodeAnimations <= 0) {
+        if (nNodeAnimations < 0) {
             throw ModelCacheException(
                 cachedFile,
-                "No node animations were found while loading cache"
+                "A negative number of node animations were found while loading cache"
             );
         }
 
@@ -595,6 +642,164 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
 
             animation->nodeAnimations().push_back(nodeAnimation);
         }
+
+        // Read how many BoneAnimations to read
+        int32_t nBoneAnimations = 0;
+        fileStream.read(reinterpret_cast<char*>(&nBoneAnimations), sizeof(int32_t));
+        if (nBoneAnimations < 0) {
+            throw ModelCacheException(
+                cachedFile,
+                "A negative number of bone animations were found while loading cache"
+            );
+        }
+
+        // Check if the animation has any node or bone animations, if not then the
+        // animation is empty and likely there has been an error
+        if (nNodeAnimations == 0 && nBoneAnimations == 0) {
+            throw ModelCacheException(
+                cachedFile,
+                "No node or bone animations were found while reading cache"
+            );
+        }
+
+        // BoneAnimations
+        animation->boneAnimations().reserve(nBoneAnimations);
+        for (int32_t na = 0; na < nBoneAnimations; na++) {
+            io::ModelAnimation::BoneAnimation boneAnimation;
+
+            // Bone name
+            int32_t nameSize = 0;
+            fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+            if (nameSize <= 0) {
+                throw ModelCacheException(
+                    cachedFile,
+                    "No bone name was found while loading cache"
+                );
+            }
+            boneAnimation.boneName.resize(nameSize);
+            fileStream.read(boneAnimation.boneName.data(), nameSize * sizeof(char));
+
+            // Bone index
+            int32_t boneIndex = 0;
+            fileStream.read(reinterpret_cast<char*>(&boneIndex), sizeof(int32_t));
+            boneAnimation.boneIndex = boneIndex;
+
+            // Positions
+            uint32_t nPos = 0;
+            fileStream.read(reinterpret_cast<char*>(&nPos), sizeof(uint32_t));
+            boneAnimation.positions.reserve(nPos);
+            for (uint32_t p = 0; p < nPos; p++) {
+                io::ModelAnimation::PositionKeyframe posKeyframe;
+
+                // Position
+                fileStream.read(
+                    reinterpret_cast<char*>(glm::value_ptr(posKeyframe.position)),
+                    3 * sizeof(float)
+                );
+
+                // Time
+                double time = 0.0;
+                fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                posKeyframe.time = time;
+
+                boneAnimation.positions.push_back(std::move(posKeyframe));
+            }
+
+            // Rotations
+            uint32_t nRot = 0;
+            fileStream.read(reinterpret_cast<char*>(&nRot), sizeof(uint32_t));
+            boneAnimation.rotations.reserve(nRot);
+            for (uint32_t r = 0; r < nRot; r++) {
+                io::ModelAnimation::RotationKeyframe rotKeyframe;
+
+                // Rotation
+                float rot[4];
+                fileStream.read(reinterpret_cast<char*>(rot), 4 * sizeof(float));
+                rotKeyframe.rotation = glm::quat(rot[0], rot[1], rot[2], rot[3]);
+
+                // Time
+                double time = 0.0;
+                fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                rotKeyframe.time = time;
+
+                boneAnimation.rotations.push_back(std::move(rotKeyframe));
+            }
+
+            // Scales
+            uint32_t nScale = 0;
+            fileStream.read(reinterpret_cast<char*>(&nScale), sizeof(uint32_t));
+            boneAnimation.scales.reserve(nScale);
+            for (uint32_t s = 0; s < nScale; s++) {
+                io::ModelAnimation::ScaleKeyframe scaleKeyframe;
+
+                // Scale
+                fileStream.read(
+                    reinterpret_cast<char*>(glm::value_ptr(scaleKeyframe.scale)),
+                    3 * sizeof(float)
+                );
+
+                // Time
+                double time = 0.0;
+                fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                scaleKeyframe.time = time;
+
+                boneAnimation.scales.push_back(std::move(scaleKeyframe));
+            }
+
+            animation->boneAnimations().push_back(boneAnimation);
+        }
+
+        // Bone map
+        uint32_t nBoneMapEntries = 0;
+        fileStream.read(reinterpret_cast<char*>(&nBoneMapEntries), sizeof(uint32_t));
+        std::map<std::string, io::ModelMesh::Bone*> boneMap;
+        for (int bme = 0; bme < nBoneMapEntries; bme++) {
+            // Bone name
+            int32_t nameSize = 0;
+            fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+            if (nameSize <= 0) {
+                throw ModelCacheException(
+                    cachedFile,
+                    "No bone name was found while loading cache"
+                );
+            }
+            std::string boneName;
+            boneName.resize(nameSize);
+            fileStream.read(boneName.data(), nameSize * sizeof(char));
+
+            // Find the bone in the meshes that this name corresponds to and create a
+            // pointer to it
+            io::ModelMesh::Bone* bonePtr = nullptr;
+            for (io::ModelNode& node : nodeArray) {
+                for (io::ModelMesh& mesh : node.meshes()) {
+                    for (io::ModelMesh::Bone& bone : mesh.bones()) {
+                        if (bone.name == boneName) {
+                            bonePtr = &bone;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!bonePtr) {
+                throw ModelCacheException(
+                    cachedFile,
+                    std::format(
+                        "Could not find bone '{}' in meshes while loading cache",
+                        boneName
+                    )
+                );
+            }
+            else {
+                // Add the bone entry to the bone map
+                boneMap[boneName] = bonePtr;
+            }
+        }
+
+        // Initialize the animation and bone transforms
+        animation->setMode(animationMode);
+        animation->setBoneMap(std::move(boneMap));
+        animation->setNumberOfBoneTransforms(nBoneMapEntries);
 
         // IsTransparent
         uint8_t isT = 0;
@@ -753,6 +958,29 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
                 fileStream.write(reinterpret_cast<const char*>(&index), sizeof(uint32_t));
             }
 
+            // Bones
+            int32_t nBones = static_cast<int32_t>(mesh.bones().size());
+            fileStream.write(reinterpret_cast<const char*>(&nBones), sizeof(int32_t));
+
+            for (io::ModelMesh::Bone bone : mesh.bones()) {
+                // Name
+                std::string name = bone.name;
+                int32_t nChars = static_cast<int32_t>(name.size());
+                fileStream.write(reinterpret_cast<const char*>(&nChars), sizeof(int32_t));
+                fileStream.write(
+                    reinterpret_cast<const char*>(name.data()),
+                    nChars * sizeof(char)
+                );
+
+                // Id
+                int32_t index = static_cast<int32_t>(bone.id);
+                fileStream.write(reinterpret_cast<const char*>(&index), sizeof(int32_t));
+
+                // Transform
+                glm::mat4 transform = bone.boneTransform;
+                fileStream.write(reinterpret_cast<const char*>(&transform), 16 * sizeof(GLfloat));
+            }
+
             // IsInvisible
             uint8_t inv = mesh.isInvisible() ? 1 : 0;
             fileStream.write(reinterpret_cast<const char*>(&inv), sizeof(uint8_t));
@@ -835,30 +1063,18 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
         glm::mat4 transform = node.transform();
         fileStream.write(reinterpret_cast<const char*>(&transform), 16 * sizeof(GLfloat));
 
-        // AnimationTransform
-        /*glm::mat4 animationTransform = node.animationTransform();
-        fileStream.write(
-            reinterpret_cast<const char*>(&animationTransform),
-            16 * sizeof(GLfloat)
-        );*/ // TODO
-
         // Parent
         int32_t parent = node.parent();
         fileStream.write(reinterpret_cast<const char*>(&parent), sizeof(int32_t));
 
         // Write how many children are to be written
         int32_t nChildren = static_cast<int32_t>(node.children().size());
-
         fileStream.write(reinterpret_cast<const char*>(&nChildren), sizeof(int32_t));
 
         // Children
         for (int32_t child : node.children()) {
             fileStream.write(reinterpret_cast<const char*>(&child), sizeof(int32_t));
         }
-
-        // HasAnimation
-        /*uint8_t a = node.hasAnimation() ? 1 : 0;
-        fileStream.write(reinterpret_cast<const char*>(&a), sizeof(uint8_t));*/ // TODO
 
         // Name
         std::string name = node.name();
@@ -868,6 +1084,19 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
             reinterpret_cast<const char*>(name.data()),
             nChars * sizeof(char)
         );
+
+        // Original Name
+        std::string originalName = node.originalName();
+        nChars = static_cast<int32_t>(originalName.size());
+        fileStream.write(reinterpret_cast<const char*>(&nChars), sizeof(int32_t));
+        fileStream.write(
+            reinterpret_cast<const char*>(originalName.data()),
+            nChars * sizeof(char)
+        );
+
+        // Index
+        int32_t index = static_cast<int32_t>(node.index());
+        fileStream.write(reinterpret_cast<const char*>(&index), sizeof(int32_t));
     }
 
     // Animation
@@ -875,6 +1104,10 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
     fileStream.write(reinterpret_cast<const char*>(&a), sizeof(uint8_t));
 
     if (_animation) {
+        // Mode
+        uint8_t mode = static_cast<uint8_t>(_animation->mode());
+        fileStream.write(reinterpret_cast<const char*>(&mode), sizeof(uint8_t));
+
         // Name
         if (_animation->name().size() >= std::numeric_limits<uint8_t>::max()) {
             LWARNING(std::format(
@@ -896,14 +1129,17 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
         double duration = _animation->duration();
         fileStream.write(reinterpret_cast<const char*>(&duration), sizeof(double));
 
-        // Write how many NodeAnimations are to be written
-        int32_t nAnimations = static_cast<int32_t>(_animation->nodeAnimations().size());
-        if (nAnimations == 0) {
+        // Check if the animation has any node or bone animations, if not then the
+        // animation is empty and likely there has been an error
+        if (_animation->nodeAnimations().empty() && _animation->boneAnimations().empty()) {
             throw ModelCacheException(
                 cachedFile,
-                "No node animations were found while saving cache"
+                "No node or bone animations were found while saving cache"
             );
         }
+
+        // Write how many NodeAnimations are to be written
+        int32_t nAnimations = static_cast<int32_t>(_animation->nodeAnimations().size());
         fileStream.write(reinterpret_cast<const char*>(&nAnimations), sizeof(int32_t));
 
         // NodeAnimations
@@ -917,7 +1153,7 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
             // Positions
             if (nodeAnimation.positions.size() >= std::numeric_limits<uint32_t>::max()) {
                 LWARNING(std::format(
-                    "A maximum number of '{}' position keyframes are supported",
+                    "A maximum number of '{}' position keyframes are supported (Node)",
                     std::numeric_limits<uint32_t>::max())
                 );
             }
@@ -943,7 +1179,7 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
             uint32_t nRot = static_cast<uint32_t>(nodeAnimation.rotations.size());
             if (nodeAnimation.rotations.size() >= std::numeric_limits<uint32_t>::max()) {
                 LWARNING(std::format(
-                    "A maximum number of '{}' rotation keyframes are supported",
+                    "A maximum number of '{}' rotation keyframes are supported (Node)",
                     std::numeric_limits<uint32_t>::max())
                 );
             }
@@ -972,7 +1208,7 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
             uint32_t nScale = static_cast<uint32_t>(nodeAnimation.scales.size());
             if (nodeAnimation.scales.size() >= std::numeric_limits<uint32_t>::max()) {
                 LWARNING(std::format(
-                    "A maximum number of '{}' scale keyframes are supported",
+                    "A maximum number of '{}' scale keyframes are supported (Node)",
                     std::numeric_limits<uint32_t>::max())
                 );
             }
@@ -992,6 +1228,125 @@ bool ModelGeometry::saveToCacheFile(const std::filesystem::path& cachedFile) con
                     sizeof(double)
                 );
             }
+        }
+
+        // Write how many BoneAnimations are to be written
+        nAnimations = static_cast<int32_t>(_animation->boneAnimations().size());
+        fileStream.write(reinterpret_cast<const char*>(&nAnimations), sizeof(int32_t));
+
+        // BoneAnimations
+        for (const io::ModelAnimation::BoneAnimation& boneAnimation :
+            _animation->boneAnimations())
+        {
+            // Bone Name
+            std::string name = boneAnimation.boneName;
+            int32_t nChars = static_cast<int32_t>(name.size());
+            fileStream.write(reinterpret_cast<const char*>(&nChars), sizeof(int32_t));
+            fileStream.write(
+                reinterpret_cast<const char*>(name.data()),
+                nChars * sizeof(char)
+            );
+
+            // Bone index
+            int32_t boneIndex = static_cast<int32_t>(boneAnimation.boneIndex);
+            fileStream.write(reinterpret_cast<const char*>(&boneIndex), sizeof(int32_t));
+
+            // Positions
+            if (boneAnimation.positions.size() >= std::numeric_limits<uint32_t>::max()) {
+                LWARNING(std::format(
+                    "A maximum number of '{}' position keyframes are supported (Bone)",
+                    std::numeric_limits<uint32_t>::max())
+                );
+            }
+            uint32_t nPos = static_cast<uint32_t>(boneAnimation.positions.size());
+            fileStream.write(reinterpret_cast<const char*>(&nPos), sizeof(uint32_t));
+            for (const io::ModelAnimation::PositionKeyframe& posKeyframe :
+                boneAnimation.positions)
+            {
+                // Position
+                fileStream.write(
+                    reinterpret_cast<const char*>(glm::value_ptr(posKeyframe.position)),
+                    3 * sizeof(float)
+                );
+
+                // Time
+                fileStream.write(
+                    reinterpret_cast<const char*>(&posKeyframe.time),
+                    sizeof(double)
+                );
+            }
+
+            // Rotations
+            uint32_t nRot = static_cast<uint32_t>(boneAnimation.rotations.size());
+            if (boneAnimation.rotations.size() >= std::numeric_limits<uint32_t>::max()) {
+                LWARNING(std::format(
+                    "A maximum number of '{}' rotation keyframes are supported (Bone)",
+                    std::numeric_limits<uint32_t>::max())
+                );
+            }
+            fileStream.write(reinterpret_cast<const char*>(&nRot), sizeof(uint32_t));
+            for (const io::ModelAnimation::RotationKeyframe& rotKeyframe :
+                boneAnimation.rotations)
+            {
+                // Rotation
+                fileStream.write(
+                    reinterpret_cast<const char*>(&rotKeyframe.rotation.w),
+                    sizeof(float)
+                );
+                fileStream.write(
+                    reinterpret_cast<const char*>(&rotKeyframe.rotation.x),
+                    3 * sizeof(float)
+                );
+
+                // Time
+                fileStream.write(
+                    reinterpret_cast<const char*>(&rotKeyframe.time),
+                    sizeof(double)
+                );
+            }
+
+            // Scales
+            uint32_t nScale = static_cast<uint32_t>(boneAnimation.scales.size());
+            if (boneAnimation.scales.size() >= std::numeric_limits<uint32_t>::max()) {
+                LWARNING(std::format(
+                    "A maximum number of '{}' scale keyframes are supported (Bone)",
+                    std::numeric_limits<uint32_t>::max())
+                );
+            }
+            fileStream.write(reinterpret_cast<const char*>(&nScale), sizeof(uint32_t));
+            for (const io::ModelAnimation::ScaleKeyframe& scaleKeyframe :
+                boneAnimation.scales)
+            {
+                // Scale
+                fileStream.write(
+                    reinterpret_cast<const char*>(glm::value_ptr(scaleKeyframe.scale)),
+                    3 * sizeof(float)
+                );
+
+                // Time
+                fileStream.write(
+                    reinterpret_cast<const char*>(&scaleKeyframe.time),
+                    sizeof(double)
+                );
+            }
+        }
+
+        // Bone Map
+        uint32_t nBones = static_cast<uint32_t>(_animation->boneMap().size());
+        fileStream.write(reinterpret_cast<const char*>(&nBones), sizeof(uint32_t));
+        for (const std::pair<std::string, io::ModelMesh::Bone*>& pair :
+            _animation->boneMap())
+        {
+            // Bone Name
+            // On reading, the bone pointer has to be reconstructed by looking up the bone
+            // name in all loaded mesh bones
+            std::string name = pair.first;
+            int32_t nChars = static_cast<int32_t>(name.size());
+            fileStream.write(reinterpret_cast<const char*>(&nChars), sizeof(int32_t));
+            fileStream.write(
+                reinterpret_cast<const char*>(name.data()),
+                nChars * sizeof(char)
+            );
         }
     }
 

@@ -79,7 +79,7 @@ private:
     bool _hasCustomTransform = false;
     std::string _name;
     std::string _originalName;
-    int _index = -1; // Index of this node in the model geometry
+    int _index = -1; // Index of this node in the list in the model geometry
 };
 
 } // namespace openspace::io

@@ -102,6 +102,7 @@ public:
     const std::vector<unsigned int>& indices() const;
     const std::vector<Texture>& textures() const;
     std::vector<Bone>& bones();
+    const std::vector<Bone>& bones() const;
 
 private:
     std::vector<Vertex> _vertices;

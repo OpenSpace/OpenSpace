@@ -97,6 +97,7 @@ public:
     BoneAnimation* findBoneAnimation(std::string_view boneName);
     const BoneAnimation* findBoneAnimation(std::string_view boneName) const;
     void setBoneMap(std::map<std::string, io::ModelMesh::Bone*> boneMap);
+    const std::map<std::string, io::ModelMesh::Bone*>& boneMap() const;
     void computeFinalBoneTransforms(const std::vector<ModelNode>& nodes);
     void setNumberOfBoneTransforms(int n);
     int numberOfBoneTransforms() const;

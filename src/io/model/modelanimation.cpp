@@ -156,6 +156,10 @@ void ModelAnimation::setBoneMap(std::map<std::string, io::ModelMesh::Bone*> bone
     _boneMap = boneMap;
 }
 
+const std::map<std::string, io::ModelMesh::Bone*>& ModelAnimation::boneMap() const {
+    return _boneMap;
+}
+
 void ModelAnimation::computeFinalBoneTransforms(const std::vector<ModelNode>& nodes) {
     if (_mode != AnimationMode::Bone || nodes.empty() || _boneMap.empty()) {
         return;

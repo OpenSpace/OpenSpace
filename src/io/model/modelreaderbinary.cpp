@@ -40,7 +40,7 @@ namespace {
     using namespace openspace;
 
     constexpr std::string_view _loggerCat = "ModelReaderBinary";
-    constexpr int8_t CurrentModelVersion = 12;
+    constexpr int8_t CurrentModelVersion = 14;
     constexpr int FormatStringSize = 4;
     constexpr int8_t ShouldSkipMarker = -1;
 
@@ -51,6 +51,8 @@ namespace {
     constexpr int8_t SkipMarkerUpdateVersion = 10;
     constexpr int8_t ImmutableTexturesVersion = 11; // No file format difference from 10
     constexpr int8_t NodeNameUpdateVersion = 12;
+    constexpr int8_t TextureErrorVersion = 13; // No file format difference from 12
+    constexpr int8_t BonesVersion = 14;
 
     opengl::Texture::Format stringToFormat(std::string_view format) {
         using Format = opengl::Texture::Format;
@@ -99,7 +101,8 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
         // Backward compatible versions that are ok
         version != AnimationUpdateVersion && version != OpacityUpdateVersion &&
         version != VertexColorUpdateVersion && version != SkipMarkerUpdateVersion &&
-        version != ImmutableTexturesVersion && version != NodeNameUpdateVersion)
+        version != ImmutableTexturesVersion && version != NodeNameUpdateVersion &&
+        version != TextureErrorVersion && version != BonesVersion)
     {
         throw ModelLoadException(
             filename,
@@ -262,7 +265,23 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
                     vertexSize -= sizeof(GLfloat[3]);
                 }
 
+                if (version < BonesVersion) {
+                    // To store bone indicies and weights, ModelMesh::MaxBonesPerVertex
+                    // (4) number of GLints and GLfloats were added to the Vertex struct.
+                    // For old version this needs to be removed to get accurate reading size.
+                    vertexSize -= sizeof(GLint[ModelMesh::MaxBonesPerVertex]);
+                    vertexSize -= sizeof(GLfloat[ModelMesh::MaxBonesPerVertex]);
+                }
+
                 fileStream.read(reinterpret_cast<char*>(&vertex), vertexSize);
+
+                if (version < BonesVersion) {
+                    // Additionally, the default values for the bone indicies and weigts
+                    // need to be set manually
+                    std::fill_n(vertex.boneIndicies, ModelMesh::MaxBonesPerVertex, -1);
+                    std::fill_n(vertex.boneWeights, ModelMesh::MaxBonesPerVertex, 0.f);
+                }
+
                 vertexArray.push_back(std::move(vertex));
             }
 
@@ -282,6 +301,46 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
                 reinterpret_cast<char*>(indexArray.data()),
                 nIndices * sizeof(uint32_t)
             );
+
+            std::vector<io::ModelMesh::Bone> bonesArray;
+            if (version >= BonesVersion) {
+                // Bones
+                int32_t nBones = 0;
+                fileStream.read(reinterpret_cast<char*>(&nBones), sizeof(int32_t));
+                if (nBones == 0) {
+                    LINFO("No bones were found while loading binary model");
+                }
+                bonesArray.reserve(nBones);
+                for (int b = 0; b < nBones; b++) {
+                    io::ModelMesh::Bone bone;
+
+                    // Name
+                    int32_t nameSize = 0;
+                    fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+                    if (nameSize <= 0) {
+                        throw ModelLoadException(
+                            filename,
+                            "No bone name was found while loading binary model",
+                            this
+                        );
+                    }
+                    bone.name.resize(nameSize);
+                    fileStream.read(bone.name.data(), nameSize * sizeof(char));
+
+                    // Id
+                    int32_t id = 0;
+                    fileStream.read(reinterpret_cast<char*>(&id), sizeof(int32_t));
+                    bone.id = id;
+
+                    // Transform
+                    fileStream.read(
+                        reinterpret_cast<char*>(&bone.boneTransform),
+                        16 * sizeof(GLfloat)
+                    );
+
+                    bonesArray.push_back(std::move(bone));
+                }
+            }
 
             // IsInvisible
             uint8_t inv = 0;
@@ -374,13 +433,17 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             }
 
             // Make mesh
-            meshArray.emplace_back(
+            io::ModelMesh mesh = io::ModelMesh(
                 std::move(vertexArray),
                 std::move(indexArray),
                 std::move(textureArray),
                 isInvisible,
                 hasVertexColors
             );
+            if (version >= BonesVersion) {
+                mesh.setBones(std::move(bonesArray));
+            }
+            meshArray.emplace_back(std::move(mesh));
         }
 
         // Transform
@@ -388,10 +451,15 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
         fileStream.read(reinterpret_cast<char*>(rawTransform), 16 * sizeof(GLfloat));
         glm::mat4 transform = glm::make_mat4(rawTransform);
 
-        // AnimationTransform
-        GLfloat rawAnimTransform[16];
-        fileStream.read(reinterpret_cast<char*>(&rawAnimTransform), 16 * sizeof(GLfloat));
-        const glm::mat4 animationTransform = glm::make_mat4(rawAnimTransform);
+        if (version < BonesVersion) {
+            // AnimationTransform
+            GLfloat rawAnimTransform[16];
+            fileStream.read(
+                reinterpret_cast<char*>(&rawAnimTransform),
+                16 * sizeof(GLfloat)
+            );
+            const glm::mat4 animationTransform = glm::make_mat4(rawAnimTransform);
+        }
 
         // Parent
         int32_t parent = 0;
@@ -416,10 +484,14 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             nChildren * sizeof(int32_t)
         );
 
-        // HasAnimation
-        uint8_t a = 0;
-        fileStream.read(reinterpret_cast<char*>(&a), sizeof(uint8_t));
-        const bool hasAnimation = (a == 1);
+        if (version < BonesVersion) {
+            // HasAnimation
+            // NOTE: Versions from before the Bones update might not support loading
+            // animations in binary format unless updated
+            uint8_t a = 0;
+            fileStream.read(reinterpret_cast<char*>(&a), sizeof(uint8_t));
+            const bool hasAnimation = (a == 1);
+        }
 
         // Name
         std::string name;
@@ -437,21 +509,55 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             fileStream.read(reinterpret_cast<char*>(name.data()), nChars * sizeof(char));
         }
 
-        // Create Node
-        io::ModelNode node = io::ModelNode(
-            nodeArray.size(), // Index of this no
-            name,
-            std::move(transform),
-            std::move(meshArray),
-            "" // TODO
-        );
-        node.setChildren(std::move(childrenArray));
-        node.setParent(parent);
-        if (hasAnimation) {
-            //node.setAnimation(animationTransform); // TODO
+        std::string originalName;
+        int32_t index = 0;
+        if (version >= BonesVersion) {
+            // Original Name
+            int32_t nChars = 0;
+            fileStream.read(reinterpret_cast<char*>(&nChars), sizeof(int32_t));
+            if (nChars < 0) {
+                std::string message = std::format(
+                    "Model node original name cannot have negative number of characters while loading "
+                    "cache: {}", nChars
+                );
+                throw ModelLoadException(filename, message, this);
+            }
+            originalName.resize(nChars);
+            fileStream.read(reinterpret_cast<char*>(originalName.data()), nChars * sizeof(char));
+
+            // Index
+            fileStream.read(reinterpret_cast<char*>(&index), sizeof(int32_t));
         }
 
-        nodeArray.push_back(std::move(node));
+        // Create Node
+        if (version >= BonesVersion) {
+            io::ModelNode node = io::ModelNode(
+                index,
+                name,
+                std::move(transform),
+                std::move(meshArray),
+                originalName
+            );
+
+            node.setChildren(std::move(childrenArray));
+            node.setParent(parent);
+
+            nodeArray.push_back(std::move(node));
+        }
+        else {
+            io::ModelNode node = io::ModelNode(
+                nodeArray.size(), // Index of this node
+                name,
+                std::move(transform),
+                std::move(meshArray),
+                name // Assume original name is same as name
+            );
+
+            node.setChildren(std::move(childrenArray));
+            node.setParent(parent);
+
+            nodeArray.push_back(std::move(node));
+        }
     }
 
     // Animation
@@ -460,6 +566,14 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
     const bool hasAnimation = (anim == 1);
 
     if (hasAnimation) {
+        io::ModelAnimation::AnimationMode animationMode;
+        if (version >= BonesVersion) {
+            // Mode
+            uint8_t mode = 0;
+            fileStream.read(reinterpret_cast<char*>(&mode), sizeof(uint8_t));
+            animationMode = static_cast<io::ModelAnimation::AnimationMode>(mode);
+        }
+
         // Name
         uint8_t nameSize = 0;
         fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(uint8_t));
@@ -474,12 +588,10 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
         // Read how many NodeAnimations to read
         int32_t nNodeAnimations = 0;
         fileStream.read(reinterpret_cast<char*>(&nNodeAnimations), sizeof(int32_t));
-        if (nNodeAnimations <= 0) {
-            throw ModelLoadException(
-                filename,
-                "No node animations were found while loading binary model",
-                this
-            );
+        if (nNodeAnimations < 0) {
+            std::string message = "A negative number of node animations were found while "
+                "loading binary model";
+            throw ModelLoadException(filename, message, this);
         }
 
         // NodeAnimations
@@ -556,6 +668,169 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             }
 
             animation->nodeAnimations().push_back(nodeAnimation);
+        }
+
+        if (version >= BonesVersion) {
+            // Read how many BoneAnimations to read
+            int32_t nBoneAnimations = 0;
+            fileStream.read(reinterpret_cast<char*>(&nBoneAnimations), sizeof(int32_t));
+            if (nBoneAnimations < 0) {
+                std::string message = "A negative number of bone animations were found "
+                    "while loading binary model";
+                throw ModelLoadException(filename, message, this);
+            }
+
+            // Check if the animation has any node or bone animations, if not then the
+            // animation is empty and likely there has been an error
+            if (nNodeAnimations == 0 && nBoneAnimations == 0) {
+                throw ModelLoadException(
+                    filename,
+                    "No node or bone animations were found while loading binary file",
+                    this
+                );
+            }
+
+            // BoneAnimations
+            animation->boneAnimations().reserve(nBoneAnimations);
+            for (int32_t na = 0; na < nBoneAnimations; na++) {
+                io::ModelAnimation::BoneAnimation boneAnimation;
+
+                // Bone name
+                int32_t nameSize = 0;
+                fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+                if (nameSize <= 0) {
+                    throw ModelLoadException(
+                        filename,
+                        "No bone name was found while loading binary file",
+                        this
+                    );
+                }
+                boneAnimation.boneName.resize(nameSize);
+                fileStream.read(boneAnimation.boneName.data(), nameSize * sizeof(char));
+
+                // Bone index
+                int32_t boneIndex = 0;
+                fileStream.read(reinterpret_cast<char*>(&boneIndex), sizeof(int32_t));
+                boneAnimation.boneIndex = boneIndex;
+
+                // Positions
+                uint32_t nPos = 0;
+                fileStream.read(reinterpret_cast<char*>(&nPos), sizeof(uint32_t));
+                boneAnimation.positions.reserve(nPos);
+                for (uint32_t p = 0; p < nPos; p++) {
+                    io::ModelAnimation::PositionKeyframe posKeyframe;
+
+                    // Position
+                    fileStream.read(
+                        reinterpret_cast<char*>(glm::value_ptr(posKeyframe.position)),
+                        3 * sizeof(float)
+                    );
+
+                    // Time
+                    double time = 0.0;
+                    fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                    posKeyframe.time = time;
+
+                    boneAnimation.positions.push_back(std::move(posKeyframe));
+                }
+
+                // Rotations
+                uint32_t nRot = 0;
+                fileStream.read(reinterpret_cast<char*>(&nRot), sizeof(uint32_t));
+                boneAnimation.rotations.reserve(nRot);
+                for (uint32_t r = 0; r < nRot; r++) {
+                    io::ModelAnimation::RotationKeyframe rotKeyframe;
+
+                    // Rotation
+                    float rot[4];
+                    fileStream.read(reinterpret_cast<char*>(rot), 4 * sizeof(float));
+                    rotKeyframe.rotation = glm::quat(rot[0], rot[1], rot[2], rot[3]);
+
+                    // Time
+                    double time = 0.0;
+                    fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                    rotKeyframe.time = time;
+
+                    boneAnimation.rotations.push_back(std::move(rotKeyframe));
+                }
+
+                // Scales
+                uint32_t nScale = 0;
+                fileStream.read(reinterpret_cast<char*>(&nScale), sizeof(uint32_t));
+                boneAnimation.scales.reserve(nScale);
+                for (uint32_t s = 0; s < nScale; s++) {
+                    io::ModelAnimation::ScaleKeyframe scaleKeyframe;
+
+                    // Scale
+                    fileStream.read(
+                        reinterpret_cast<char*>(glm::value_ptr(scaleKeyframe.scale)),
+                        3 * sizeof(float)
+                    );
+
+                    // Time
+                    double time = 0.0;
+                    fileStream.read(reinterpret_cast<char*>(&time), sizeof(double));
+                    scaleKeyframe.time = time;
+
+                    boneAnimation.scales.push_back(std::move(scaleKeyframe));
+                }
+
+                animation->boneAnimations().push_back(boneAnimation);
+            }
+
+            // Bone map
+            uint32_t nBoneMapEntries = 0;
+            fileStream.read(reinterpret_cast<char*>(&nBoneMapEntries), sizeof(uint32_t));
+            std::map<std::string, io::ModelMesh::Bone*> boneMap;
+            for (int bme = 0; bme < nBoneMapEntries; bme++) {
+                // Bone name
+                int32_t nameSize = 0;
+                fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
+                if (nameSize <= 0) {
+                    throw ModelLoadException(
+                        filename,
+                        "No bone name was found while loading binary file",
+                        this
+                    );
+                }
+                std::string boneName;
+                boneName.resize(nameSize);
+                fileStream.read(boneName.data(), nameSize * sizeof(char));
+
+                // Find the bone in the meshes that this name corresponds to and create a
+                // pointer to it
+                io::ModelMesh::Bone* bonePtr = nullptr;
+                for (io::ModelNode& node : nodeArray) {
+                    for (io::ModelMesh& mesh : node.meshes()) {
+                        for (io::ModelMesh::Bone& bone : mesh.bones()) {
+                            if (bone.name == boneName) {
+                                bonePtr = &bone;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!bonePtr) {
+                    throw ModelLoadException(
+                        filename,
+                        std::format(
+                            "Could not find bone '{}' in meshes while loading binary file",
+                            boneName
+                        ),
+                        this
+                    );
+                }
+                else {
+                    // Add the bone entry to the bone map
+                    boneMap[boneName] = bonePtr;
+                }
+            }
+
+            // Initialize the animation and bone transforms
+            animation->setMode(animationMode);
+            animation->setBoneMap(std::move(boneMap));
+            animation->setNumberOfBoneTransforms(nBoneMapEntries);
         }
 
         bool isTransparent = false;
