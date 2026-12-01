@@ -490,7 +490,6 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             // animations in binary format unless updated
             uint8_t a = 0;
             fileStream.read(reinterpret_cast<char*>(&a), sizeof(uint8_t));
-            const bool hasAnimation = (a == 1);
         }
 
         // Name
@@ -546,7 +545,7 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
         }
         else {
             io::ModelNode node = io::ModelNode(
-                nodeArray.size(), // Index of this node
+                static_cast<int>(nodeArray.size()), // Index of this node
                 name,
                 std::move(transform),
                 std::move(meshArray),
@@ -566,7 +565,8 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
     const bool hasAnimation = (anim == 1);
 
     if (hasAnimation) {
-        io::ModelAnimation::AnimationMode animationMode;
+        io::ModelAnimation::AnimationMode animationMode =
+            io::ModelAnimation::AnimationMode::Node;
         if (version >= BonesVersion) {
             // Mode
             uint8_t mode = 0;
@@ -696,7 +696,7 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
                 io::ModelAnimation::BoneAnimation boneAnimation;
 
                 // Bone name
-                int32_t nameSize = 0;
+                nameSize = 0;
                 fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
                 if (nameSize <= 0) {
                     throw ModelLoadException(
@@ -782,9 +782,9 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderBinary::loadModel(
             uint32_t nBoneMapEntries = 0;
             fileStream.read(reinterpret_cast<char*>(&nBoneMapEntries), sizeof(uint32_t));
             std::map<std::string, io::ModelMesh::Bone*> boneMap;
-            for (int bme = 0; bme < nBoneMapEntries; bme++) {
+            for (uint32_t bme = 0; bme < nBoneMapEntries; bme++) {
                 // Bone name
-                int32_t nameSize = 0;
+                nameSize = 0;
                 fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
                 if (nameSize <= 0) {
                     throw ModelLoadException(

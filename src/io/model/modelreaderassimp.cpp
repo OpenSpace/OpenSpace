@@ -570,11 +570,11 @@ namespace {
         // Process each mesh for the current node
         std::vector<ModelMesh> meshArray;
         meshArray.reserve(node.mNumMeshes);
-        for (unsigned int i = 0; i < node.mNumMeshes; i++) {
+        for (unsigned int m = 0; m < node.mNumMeshes; m++) {
             // The node object only contains indices to the actual objects in the scene.
             // The scene contains all the data, node is just to keep stuff organized (like
             // relations between nodes)
-            aiMesh* mesh = scene.mMeshes[node.mMeshes[i]];
+            aiMesh* mesh = scene.mMeshes[node.mMeshes[m]];
 
             if (mesh->mNumAnimMeshes > 0) {
                 LWARNING(
@@ -598,7 +598,7 @@ namespace {
                 std::vector<ModelMesh::Bone> bones;
                 bones.reserve(mesh->mNumBones);
 
-                for (int b = 0; b < mesh->mNumBones; ++b) {
+                for (unsigned int b = 0; b < mesh->mNumBones; ++b) {
                     ModelMesh::Bone bone;
                     bone.name = mesh->mBones[b]->mName.C_Str();
                     bone.id = boneCounter;
@@ -628,7 +628,7 @@ namespace {
                     );
 
                     // Assign the bone weights to the affected vertices
-                    for (int w = 0; w < mesh->mBones[b]->mNumWeights; ++w) {
+                    for (unsigned int w = 0; w < mesh->mBones[b]->mNumWeights; ++w) {
                         int vertexId = mesh->mBones[b]->mWeights[w].mVertexId;
                         assert(0 <= vertexId);
                         assert(vertexId < loadedMesh.vertices().size());
@@ -694,7 +694,7 @@ namespace {
         }
 
         ModelNode modelNode(
-            nodes.size(),
+            static_cast<int>(nodes.size()),
             nodeName.c_str(),
             nodeTransform,
             std::move(meshArray),

@@ -547,11 +547,11 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
             static_cast<io::ModelAnimation::AnimationMode>(mode);
 
         // Name
-        uint8_t nameSize = 0;
-        fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(uint8_t));
+        uint8_t animationNameSize = 0;
+        fileStream.read(reinterpret_cast<char*>(&animationNameSize), sizeof(uint8_t));
         std::string name;
-        name.resize(nameSize);
-        fileStream.read(name.data(), nameSize * sizeof(char));
+        name.resize(animationNameSize);
+        fileStream.read(name.data(), animationNameSize * sizeof(char));
 
         // Duration
         double duration = 0.0;
@@ -753,19 +753,19 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelGeometry::loadCacheFile(
         uint32_t nBoneMapEntries = 0;
         fileStream.read(reinterpret_cast<char*>(&nBoneMapEntries), sizeof(uint32_t));
         std::map<std::string, io::ModelMesh::Bone*> boneMap;
-        for (int bme = 0; bme < nBoneMapEntries; bme++) {
+        for (uint32_t bme = 0; bme < nBoneMapEntries; bme++) {
             // Bone name
-            int32_t nameSize = 0;
-            fileStream.read(reinterpret_cast<char*>(&nameSize), sizeof(int32_t));
-            if (nameSize <= 0) {
+            int32_t boneNameSize = 0;
+            fileStream.read(reinterpret_cast<char*>(&boneNameSize), sizeof(int32_t));
+            if (boneNameSize <= 0) {
                 throw ModelCacheException(
                     cachedFile,
                     "No bone name was found while loading cache"
                 );
             }
             std::string boneName;
-            boneName.resize(nameSize);
-            fileStream.read(boneName.data(), nameSize * sizeof(char));
+            boneName.resize(boneNameSize);
+            fileStream.read(boneName.data(), boneNameSize * sizeof(char));
 
             // Find the bone in the meshes that this name corresponds to and create a
             // pointer to it
