@@ -1445,14 +1445,6 @@ bool ModelGeometry::hasTextureLoadErrors() const {
     return _hasTextureLoadErrors;
 }
 
-std::vector<io::ModelNode>& ModelGeometry::nodes() {
-    return _nodes;
-}
-
-const std::vector<io::ModelNode>& ModelGeometry::nodes() const {
-    return _nodes;
-}
-
 std::vector<ModelGeometry::TextureEntry>& ModelGeometry::textureStorage() {
     return _textureStorage;
 }

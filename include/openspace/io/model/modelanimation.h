@@ -75,38 +75,39 @@ public:
     };
 
     ModelAnimation(std::string name, double duration);
-
-    ModelAnimation(ModelAnimation&&) noexcept = default;
     ~ModelAnimation() noexcept;
 
-    void setTimeScale(float timeScale);
-    void animate(double now, bool enabled);
-    void reset();
+    ModelAnimation(ModelAnimation&&) noexcept = default;
 
     AnimationMode mode() const;
-    void setMode(AnimationMode mode);
     std::string name() const;
     double duration() const;
     float timeScale() const;
     bool isAnimating() const;
+
+    void setMode(AnimationMode mode);
+    void setTimeScale(float timeScale);
+    void animate(double now, bool enabled);
+    void reset();
 
     std::vector<NodeAnimation>& nodeAnimations();
     const std::vector<NodeAnimation>& nodeAnimations() const;
 
     std::vector<BoneAnimation>& boneAnimations();
     const std::vector<BoneAnimation>&boneAnimations() const;
+    const std::map<std::string, io::ModelMesh::Bone*>& boneMap() const;
+    std::vector<glm::mat4>& finalBoneTransforms();
+    const std::vector<glm::mat4>& finalBoneTransforms() const;
+    int numberOfBoneTransforms() const;
+    GLint boneTransformsBindingNumber() const;
+
     BoneAnimation* findBoneAnimation(std::string_view boneName);
     const BoneAnimation* findBoneAnimation(std::string_view boneName) const;
     void setBoneMap(std::map<std::string, io::ModelMesh::Bone*> boneMap);
-    const std::map<std::string, io::ModelMesh::Bone*>& boneMap() const;
-    void computeFinalBoneTransforms(const std::vector<ModelNode>& nodes);
     void setNumberOfBoneTransforms(int n);
-    int numberOfBoneTransforms() const;
-    const std::vector<glm::mat4>& finalBoneTransforms() const;
-    std::vector<glm::mat4>& finalBoneTransforms();
+    void computeFinalBoneTransforms(const std::vector<ModelNode>& nodes);
     void bindBoneTransformsBuffer();
     void unbindBoneTransformsBuffer();
-    GLint boneTransformsBindingNumber() const;
 
 private:
     glm::mat4 computeCurrentTransform(double now,

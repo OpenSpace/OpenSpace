@@ -43,6 +43,31 @@ ModelAnimation::~ModelAnimation() {
     }
 }
 
+ModelAnimation::AnimationMode ModelAnimation::mode() const {
+    return _mode;
+}
+
+std::string ModelAnimation::name() const {
+    return _name;
+}
+
+double ModelAnimation::duration() const {
+    return _duration;
+}
+
+float ModelAnimation::timeScale() const {
+    return _timeScale;
+}
+
+bool ModelAnimation::isAnimating() const {
+    // NOTE: (malej) This has to be called after the animate function has been called
+    return _wasActive;
+}
+
+void ModelAnimation::setMode(AnimationMode mode) {
+    _mode = mode;
+}
+
 void ModelAnimation::setTimeScale(float timeScale) {
     const double duration = _duration / _timeScale;
     _timeScale = timeScale;
@@ -94,31 +119,6 @@ void ModelAnimation::reset() {
     }
 }
 
-ModelAnimation::AnimationMode ModelAnimation::mode() const {
-    return _mode;
-}
-
-void ModelAnimation::setMode(AnimationMode mode) {
-    _mode = mode;
-}
-
-std::string ModelAnimation::name() const {
-    return _name;
-}
-
-double ModelAnimation::duration() const {
-    return _duration;
-}
-
-float ModelAnimation::timeScale() const {
-    return _timeScale;
-}
-
-bool ModelAnimation::isAnimating() const {
-    // NOTE: (malej) This has to be called after the animate function has been called
-    return _wasActive;
-}
-
 std::vector<ModelAnimation::NodeAnimation>& ModelAnimation::nodeAnimations() {
     return _nodeAnimations;
 }
@@ -133,6 +133,33 @@ std::vector<ModelAnimation::BoneAnimation>& ModelAnimation::boneAnimations() {
 
 const std::vector<ModelAnimation::BoneAnimation>&ModelAnimation::boneAnimations() const {
     return _boneAnimations;
+}
+
+const std::map<std::string, io::ModelMesh::Bone*>& ModelAnimation::boneMap() const {
+    return _boneMap;
+}
+
+std::vector<glm::mat4>& ModelAnimation::finalBoneTransforms() {
+    return _finalBoneTransforms;
+}
+
+const std::vector<glm::mat4>& ModelAnimation::finalBoneTransforms() const {
+    return _finalBoneTransforms;
+}
+
+int ModelAnimation::numberOfBoneTransforms() const {
+    return static_cast<int>(_finalBoneTransforms.size());
+}
+
+GLint ModelAnimation::boneTransformsBindingNumber() const {
+    if (_ssboBinding) {
+        return _ssboBinding->bindingNumber();
+    }
+    else {
+        LERRORC("ModelAnimation", "SSBO binding not initialized");
+        return -1;
+    }
+
 }
 
 ModelAnimation::BoneAnimation* ModelAnimation::findBoneAnimation(
@@ -161,8 +188,14 @@ void ModelAnimation::setBoneMap(std::map<std::string, io::ModelMesh::Bone*> bone
     _boneMap = boneMap;
 }
 
-const std::map<std::string, io::ModelMesh::Bone*>& ModelAnimation::boneMap() const {
-    return _boneMap;
+void ModelAnimation::setNumberOfBoneTransforms(int n) {
+    _finalBoneTransforms = std::vector<glm::mat4>(n, glm::mat4(1.f));
+
+    if (_ssbo != 0) {
+        glDeleteBuffers(1, &_ssbo);
+    }
+
+    glCreateBuffers(1, &_ssbo);
 }
 
 void ModelAnimation::computeFinalBoneTransforms(const std::vector<ModelNode>& nodes) {
@@ -178,28 +211,6 @@ void ModelAnimation::computeFinalBoneTransforms(const std::vector<ModelNode>& no
         _finalBoneTransforms.data(),
         GL_DYNAMIC_DRAW
     );
-}
-
-void ModelAnimation::setNumberOfBoneTransforms(int n) {
-    _finalBoneTransforms = std::vector<glm::mat4>(n, glm::mat4(1.f));
-
-    if (_ssbo != 0) {
-        glDeleteBuffers(1, &_ssbo);
-    }
-
-    glCreateBuffers(1, &_ssbo);
-}
-
-int ModelAnimation::numberOfBoneTransforms() const {
-    return static_cast<int>(_finalBoneTransforms.size());
-}
-
-const std::vector<glm::mat4>& ModelAnimation::finalBoneTransforms() const {
-    return _finalBoneTransforms;
-}
-
-std::vector<glm::mat4>& ModelAnimation::finalBoneTransforms() {
-    return _finalBoneTransforms;
 }
 
 void ModelAnimation::bindBoneTransformsBuffer() {
@@ -218,17 +229,6 @@ void ModelAnimation::bindBoneTransformsBuffer() {
 void ModelAnimation::unbindBoneTransformsBuffer() {
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     _ssboBinding.reset();
-}
-
-GLint ModelAnimation::boneTransformsBindingNumber() const {
-    if (_ssboBinding) {
-        return _ssboBinding->bindingNumber();
-    }
-    else {
-        LERRORC("ModelAnimation", "SSBO binding not initialized");
-        return -1;
-    }
-
 }
 
 glm::mat4 ModelAnimation::computeCurrentTransform(double now,
