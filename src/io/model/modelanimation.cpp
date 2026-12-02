@@ -114,6 +114,11 @@ float ModelAnimation::timeScale() const {
     return _timeScale;
 }
 
+bool ModelAnimation::isAnimating() const {
+    // NOTE: (malej) This has to be called after the animate function has been called
+    return _wasActive;
+}
+
 std::vector<ModelAnimation::NodeAnimation>& ModelAnimation::nodeAnimations() {
     return _nodeAnimations;
 }

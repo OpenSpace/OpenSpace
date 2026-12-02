@@ -88,6 +88,7 @@ public:
     std::string name() const;
     double duration() const;
     float timeScale() const;
+    bool isAnimating() const;
 
     std::vector<NodeAnimation>& nodeAnimations();
     const std::vector<NodeAnimation>& nodeAnimations() const;

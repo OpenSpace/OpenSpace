@@ -1478,7 +1478,9 @@ void ModelGeometry::render(opengl::ProgramObject& program, bool isFullyTexturedM
         isProjection
     );
 
-    if (_animation && _animation->mode() == io::ModelAnimation::AnimationMode::Bone) {
+    if (_animation && _animationEnabled && _animation->isAnimating() &&
+        _animation->mode() == io::ModelAnimation::AnimationMode::Bone)
+    {
         _animation->unbindBoneTransformsBuffer();
     }
 }
@@ -1506,43 +1508,45 @@ void ModelGeometry::renderRecursive(const io::ModelNode* node,
 
     glm::mat4 globalTransform = parentTransform * customTransform;
 
-    // Find this node in the animation and apply the animation transform if it exists
-    if (_animation && _animation->mode() == io::ModelAnimation::AnimationMode::Node) {
-        for (const io::ModelAnimation::NodeAnimation& animation :
-            _animation->nodeAnimations())
-        {
-            if (animation.node == node->index()) {
-                // Animation is given by Assimp in absolute format, i.e. animation
-                // replaces node transform
-                nodeTransform = animation.currentTransform;
-                break;
+    // Apply animation according to type
+    if (_animation && _animationEnabled && _animation->isAnimating()) {
+        // Find this node in the animation and apply the animation transform if it exists
+        if (_animation->mode() == io::ModelAnimation::AnimationMode::Node) {
+            for (const io::ModelAnimation::NodeAnimation& animation :
+                _animation->nodeAnimations())
+            {
+                if (animation.node == node->index()) {
+                    // Animation is given by Assimp in absolute format, i.e. animation
+                    // replaces node transform
+                    nodeTransform = animation.currentTransform;
+                    break;
+                }
             }
         }
-    }
-    // Find the bone in the animation that corresponds to this node and apply the
-    // animation transform if it exists
-    else if (_animation && _animation->mode() == io::ModelAnimation::AnimationMode::Bone)
-    {
-        const io::ModelAnimation::BoneAnimation* boneAnimation =
-            _animation->findBoneAnimation(node->name());
+        // Find the bone in the animation that corresponds to this node and apply the
+        // animation transform if it exists
+        else if (_animation->mode() == io::ModelAnimation::AnimationMode::Bone) {
+            const io::ModelAnimation::BoneAnimation* boneAnimation =
+                _animation->findBoneAnimation(node->name());
 
-        if (boneAnimation && boneAnimation->boneIndex >= 0 &&
-            boneAnimation->boneIndex < _animation->numberOfBoneTransforms())
-        {
-            // Animation is given by Assimp in absolute format, i.e. animation
-            // replaces node transform.
-            // NOTE: (malej 2026-11-25) This migth seem useless since the node and parent
-            // transform will be ignored in the render function when bones are present.
-            // But it is still needed to set the correct nodeTransform here since it is
-            // used to calculate the correct parent transform for the children of
-            // this node.
-            nodeTransform = _animation->finalBoneTransforms()[boneAnimation->boneIndex];
+            if (boneAnimation && boneAnimation->boneIndex >= 0 &&
+                boneAnimation->boneIndex < _animation->numberOfBoneTransforms())
+            {
+                // Animation is given by Assimp in absolute format, i.e. animation
+                // replaces node transform.
+                // NOTE: (malej 2026-11-25) This migth seem useless since the node and
+                // parent transform will be ignored in the render function when bones are
+                // present. But it is still needed to set the correct nodeTransform here
+                // since it is used to calculate the correct parent transform for the
+                // children of this node.
+                nodeTransform = _animation->finalBoneTransforms()[boneAnimation->boneIndex];
+            }
         }
     }
 
     // Render the meshes of this node
     for (const io::ModelMesh& mesh : node->meshes()) {
-        if (_animation) {
+        if (_animation && _animation->isAnimating()) {
             mesh.render(
                 program,
                 globalTransform,
@@ -1584,7 +1588,9 @@ void ModelGeometry::update(double now) {
 
     _animation->animate(now, _animationEnabled);
 
-    if (_animation->mode() == io::ModelAnimation::AnimationMode::Bone) {
+    if (_animationEnabled && _animation->isAnimating() &&
+        _animation->mode() == io::ModelAnimation::AnimationMode::Bone)
+    {
         _animation->computeFinalBoneTransforms(_nodes);
         _animation->bindBoneTransformsBuffer();
     }
