@@ -21,7 +21,7 @@ local Node = {
 
     -- Animation Parameters:
     EnableAnimation = true,
-    -- Start the animation and play it once at this time
+    -- Start the animation and start playing it at this time
     AnimationStartTime = "2024 07 09 12:00:00",
     -- Loop the animation both before and after the set start time
     AnimationMode = "LoopInfinitely",
