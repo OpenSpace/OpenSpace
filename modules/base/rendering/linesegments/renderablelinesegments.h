@@ -135,6 +135,7 @@ protected:
 
     struct ColorSettings : PropertyOwner {
         explicit ColorSettings(const Dictionary& dictionary);
+
         Vec3Property fixedColor;
         std::unique_ptr<ColorMappingComponent> colorMapping;
     };

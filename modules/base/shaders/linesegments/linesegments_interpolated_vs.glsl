@@ -80,13 +80,8 @@ void main() {
 
   vec3 position = mix(in_position0, in_position1, t);
   if (useSpline) {
-    position = interpolateCatmullRom(
-      t,
-      in_positionBefore,
-      in_position0,
-      in_position1,
-      in_positionAfter
-    );
+    position = interpolateCatmullRom(t, in_positionBefore, in_position0, in_position1,
+      in_positionAfter);
   }
 
   out_data.colorParameter = interpolateValue(in_colorValue0, in_colorValue1, t);

@@ -139,7 +139,7 @@ namespace {
         .description = "Affects how long the interpolation takes when triggered using "
             "one of the trigger properties. A value of 1 means that a step takes 1 "
             "second.",
-        .visibility = Visibility::NoviceUser,
+        .visibility = Visibility::User,
         .defaults = {
             .value = 1.f,
             .minMax = { 0.01f, 100.f }
@@ -255,7 +255,6 @@ RenderableInterpolatedLineSegments::Interpolation::Interpolation()
     addProperty(goToPrevStep);
 
     addProperty(nSteps);
-
     addProperty(useSpline);
 }
 
@@ -306,9 +305,7 @@ void RenderableInterpolatedLineSegments::initialize() {
     if (_nObjectsInDataset > 0) {
         _interpolation.nSteps = nEntries / _nObjectsInDataset;
     }
-    _interpolation.value.setMaxValue(
-        static_cast<float>(_interpolation.nSteps) - 1.f
-    );
+    _interpolation.value.setMaxValue(static_cast<float>(_interpolation.nSteps) - 1.f);
 }
 
 void RenderableInterpolatedLineSegments::initializeShaders() {
@@ -403,16 +400,14 @@ void RenderableInterpolatedLineSegments::addVertexData(unsigned int datasetIndex
             maxAllowedIndex
         );
 
-        const glm::dvec3 positionBefore =
-            transformedPosition(_dataset.entries[beforeIndex]);
-        const glm::dvec3 positionAfter =
-            transformedPosition(_dataset.entries[afterIndex]);
+        const glm::dvec3 posBefore = transformedPosition(_dataset.entries[beforeIndex]);
+        const glm::dvec3 posAfter = transformedPosition(_dataset.entries[afterIndex]);
 
         for (int j = 0; j < 3; j++) {
-            result.push_back(static_cast<float>(positionBefore[j]));
+            result.push_back(static_cast<float>(posBefore[j]));
         }
         for (int j = 0; j < 3; j++) {
-            result.push_back(static_cast<float>(positionAfter[j]));
+            result.push_back(static_cast<float>(posAfter[j]));
         }
     }
 

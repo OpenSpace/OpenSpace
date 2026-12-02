@@ -70,6 +70,7 @@ private:
 
     struct Interpolation : public PropertyOwner {
         Interpolation();
+
         FloatProperty value;
         UIntProperty nSteps;
 

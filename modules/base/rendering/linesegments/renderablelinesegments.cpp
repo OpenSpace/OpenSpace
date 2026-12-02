@@ -60,7 +60,7 @@ namespace {
         .name = "Line width",
         .description = "The width of the lines. The larger the number, the thicker the "
             "lines.",
-        .visibility = Visibility::NoviceUser,
+        .visibility = Visibility::User,
         .defaults = {
             .value = 1.f,
             .minMax = { 1.f, 20.f }
@@ -171,9 +171,6 @@ RenderableLineSegments::ColorSettings::ColorSettings(const Dictionary& dictionar
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    fixedColor.setViewOption(Property::ViewOptions::Color);
-    addProperty(fixedColor);
-
     if (p.coloring.has_value()) {
         const Parameters::ColorSettings settings = *p.coloring;
         fixedColor = settings.fixedColor.value_or(fixedColor);
@@ -185,6 +182,8 @@ RenderableLineSegments::ColorSettings::ColorSettings(const Dictionary& dictionar
             addPropertySubOwner(colorMapping.get());
         }
     }
+    fixedColor.setViewOption(Property::ViewOptions::Color);
+    addProperty(fixedColor);
 }
 
 RenderableLineSegments::RenderableLineSegments(const Dictionary& dictionary)
@@ -322,7 +321,7 @@ unsigned int RenderableLineSegments::nObjects() const {
 }
 
 glm::dvec3 RenderableLineSegments::transformedPosition(
-                                               const dataloader::Dataset::Entry& e) const
+                                                const dataloader::Dataset::Entry& e) const
 {
     return glm::dvec3(e.position) * toMeter(_unit);
 }
@@ -424,8 +423,7 @@ void RenderableLineSegments::buildSegmentEndpoints() {
                 if (i - lineStart < 2) {
                     LWARNING(std::format(
                         "A line with identifier '{}' has fewer than two vertices and "
-                        "will not be drawn",
-                        _dataset.entries[lineStart].data[columnIndex]
+                        "will not be drawn", _dataset.entries[lineStart].data[columnIndex]
                     ));
                 }
                 for (unsigned int v = lineStart; v + 1 < i; v++) {
@@ -461,7 +459,7 @@ std::vector<float> RenderableLineSegments::createDataSlice() {
     result.reserve(nAttributesPerVertex() * _segmentEndpoints.size());
 
     double maxRadius = 0.0;
-    for (const unsigned int index : _segmentEndpoints) {
+    for (unsigned int index : _segmentEndpoints) {
         addVertexData(index, result, maxRadius);
     }
 
