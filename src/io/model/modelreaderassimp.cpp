@@ -275,7 +275,10 @@ namespace {
         // Vertices
         vertexArray.reserve(mesh.mNumVertices);
         for (unsigned int i = 0; i < mesh.mNumVertices; i++) {
+            // Initialize the vertex
             ModelMesh::Vertex vertex;
+            std::fill_n(vertex.boneIndicies, ModelMesh::MaxBonesPerVertex, -1);
+            std::fill_n(vertex.boneWeights, ModelMesh::MaxBonesPerVertex, 0.f);
 
             // Position
             vertex.position[0] = mesh.mVertices[i].x;
@@ -541,7 +544,7 @@ namespace {
      */
     void processNode(const aiNode& node, const aiScene& scene,
                      std::vector<ModelNode>& nodes, int parent,
-                     std::unique_ptr<ModelAnimation>& modelAnimation,
+                     std::map<std::string, ModelMesh::Bone*>& boneMap, int& boneCounter,
                   std::vector<modelgeometry::ModelGeometry::TextureEntry>& textureStorage,
                                                                 bool forceRenderInvisible,
                                                               bool notifyInvisibleDropped,
@@ -567,22 +570,16 @@ namespace {
         // Process each mesh for the current node
         std::vector<ModelMesh> meshArray;
         meshArray.reserve(node.mNumMeshes);
-        for (unsigned int i = 0; i < node.mNumMeshes; i++) {
+        for (unsigned int m = 0; m < node.mNumMeshes; m++) {
             // The node object only contains indices to the actual objects in the scene.
             // The scene contains all the data, node is just to keep stuff organized (like
             // relations between nodes)
-            aiMesh* mesh = scene.mMeshes[node.mMeshes[i]];
+            aiMesh* mesh = scene.mMeshes[node.mMeshes[m]];
 
-            if (mesh->HasBones()) {
-                LWARNING(
-                    "Detected unsupported animation type: 'Bones', currently only "
-                    "keyframe animations are supported"
-                );
-            }
             if (mesh->mNumAnimMeshes > 0) {
                 LWARNING(
                     "Detected unsupported animation type: 'Mesh', currently only "
-                    "keyframe animations are supported"
+                    "keyframe and bone animations are supported"
                 );
             }
 
@@ -596,6 +593,80 @@ namespace {
                 hasTextureLoadErrors
             );
 
+            // Bones
+            if (mesh->HasBones()) {
+                std::vector<ModelMesh::Bone> bones;
+                bones.reserve(mesh->mNumBones);
+
+                for (unsigned int b = 0; b < mesh->mNumBones; ++b) {
+                    ModelMesh::Bone bone;
+                    bone.name = mesh->mBones[b]->mName.C_Str();
+                    bone.id = boneCounter;
+                    boneCounter++;
+
+                    // GLM is column major, array is column major too
+                    bone.boneTransform = glm::mat4(
+                        mesh->mBones[b]->mOffsetMatrix.a1,
+                        mesh->mBones[b]->mOffsetMatrix.b1,
+                        mesh->mBones[b]->mOffsetMatrix.c1,
+                        mesh->mBones[b]->mOffsetMatrix.d1,
+
+                        mesh->mBones[b]->mOffsetMatrix.a2,
+                        mesh->mBones[b]->mOffsetMatrix.b2,
+                        mesh->mBones[b]->mOffsetMatrix.c2,
+                        mesh->mBones[b]->mOffsetMatrix.d2,
+
+                        mesh->mBones[b]->mOffsetMatrix.a3,
+                        mesh->mBones[b]->mOffsetMatrix.b3,
+                        mesh->mBones[b]->mOffsetMatrix.c3,
+                        mesh->mBones[b]->mOffsetMatrix.d3,
+
+                        mesh->mBones[b]->mOffsetMatrix.a4,
+                        mesh->mBones[b]->mOffsetMatrix.b4,
+                        mesh->mBones[b]->mOffsetMatrix.c4,
+                        mesh->mBones[b]->mOffsetMatrix.d4
+                    );
+
+                    // Assign the bone weights to the affected vertices
+                    for (unsigned int w = 0; w < mesh->mBones[b]->mNumWeights; ++w) {
+                        int vertexId = mesh->mBones[b]->mWeights[w].mVertexId;
+                        assert(0 <= vertexId);
+                        assert(vertexId < loadedMesh.vertices().size());
+
+                        float weight = mesh->mBones[b]->mWeights[w].mWeight;
+
+                        bool weightAdded = false;
+                        for (int i = 0; i < ModelMesh::MaxBonesPerVertex; ++i) {
+                            if (loadedMesh.vertices()[vertexId].boneIndicies[i] < 0) {
+                                loadedMesh.vertices()[vertexId].boneWeights[i] = weight;
+                                loadedMesh.vertices()[vertexId].boneIndicies[i] = bone.id;
+                                weightAdded = true;
+                                break;
+                            }
+                        }
+
+                        if (!weightAdded) {
+                            LWARNING(std::format(
+                                "Vertex {} has more than {} bone weights, ignoring "
+                                "weight{} for bone '{}'", vertexId,
+                                ModelMesh::MaxBonesPerVertex, weight, bone.name
+                            ));
+                        }
+                    }
+
+                    bones.push_back(bone);
+                }
+
+                loadedMesh.setBones(std::move(bones));
+            }
+
+            // Store the bones in the bone map for future reference
+            for (ModelMesh::Bone& bone : loadedMesh.bones()) {
+                if (boneMap.find(bone.name) == boneMap.end()) {
+                    boneMap[bone.name] = &bone;
+                }
+            }
+
             // Don't render invisible meshes
             if (loadedMesh.textures().empty()) {
                 loadedMesh.setInvisible(true);
@@ -608,9 +679,13 @@ namespace {
         // string "nodes[{i}]". Blender, for example, will automatically replace that
         // auto-generated name with the name of the contained mesh, if there is only one.
         // For consistency with Blender, we do the same here.
-        std::string nodeName = node.mName.C_Str();
+        // NOTE: (malej 2026-11-25) The original name is stored in the ModelNode since
+        // baked animations might still refer to the original name
+        std::string originalName = node.mName.C_Str();
+        std::string nodeName = originalName;
         const bool hasSyntheticName =
-            nodeName.starts_with("nodes[") && nodeName.ends_with(']');
+            originalName.starts_with("nodes[") && originalName.ends_with(']');
+
         if (hasSyntheticName && node.mNumMeshes == 1) {
             const aiMesh* nodeMesh = scene.mMeshes[node.mMeshes[0]];
             if (nodeMesh && nodeMesh->mName.length > 0) {
@@ -618,90 +693,18 @@ namespace {
             }
         }
 
-        ModelNode modelNode(nodeName.c_str(), nodeTransform, std::move(meshArray));
+        ModelNode modelNode(
+            static_cast<int>(nodes.size()),
+            nodeName.c_str(),
+            nodeTransform,
+            std::move(meshArray),
+            originalName
+        );
         modelNode.setParent(parent);
         nodes.push_back(std::move(modelNode));
         const int newNode = static_cast<int>(nodes.size() - 1);
         if (parent != -1) {
             nodes[parent].addChild(newNode);
-        }
-
-        // Check animations
-        if (scene.HasAnimations()) {
-            for (unsigned int a = 0; a < scene.mNumAnimations; a++) {
-                aiAnimation* animation = scene.mAnimations[a];
-                if (modelAnimation->name() != animation->mName.C_Str()) {
-                    continue;
-                }
-
-                for (unsigned int c = 0; c < animation->mNumChannels; c++) {
-                    aiNodeAnim* nodeAnim = animation->mChannels[c];
-
-                    if (nodeAnim->mNodeName != node.mName) {
-                        continue;
-                    }
-
-                    ModelAnimation::NodeAnimation nodeAnimation;
-                    nodeAnimation.node = newNode;
-
-                    for (unsigned int p = 0; p < nodeAnim->mNumPositionKeys; p++) {
-                        const aiVectorKey posKey = nodeAnim->mPositionKeys[p];
-
-                        ModelAnimation::PositionKeyframe positionKf;
-                        positionKf.time =
-                            std::abs(animation->mTicksPerSecond) <
-                            std::numeric_limits<double>::epsilon() ? posKey.mTime :
-                            posKey.mTime / animation->mTicksPerSecond;
-                        positionKf.position = glm::vec3(
-                            posKey.mValue.x,
-                            posKey.mValue.y,
-                            posKey.mValue.z
-                        );
-
-                        nodeAnimation.positions.push_back(std::move(positionKf));
-                    }
-
-                    for (unsigned int r = 0; r < nodeAnim->mNumRotationKeys; r++) {
-                        const aiQuatKey rotKey = nodeAnim->mRotationKeys[r];
-
-                        ModelAnimation::RotationKeyframe rotationKf;
-                        rotationKf.time =
-                            std::abs(animation->mTicksPerSecond) <
-                            std::numeric_limits<double>::epsilon() ? rotKey.mTime :
-                            rotKey.mTime / animation->mTicksPerSecond;
-                        rotationKf.rotation = glm::quat(
-                            rotKey.mValue.w,
-                            rotKey.mValue.x,
-                            rotKey.mValue.y,
-                            rotKey.mValue.z
-                        );
-
-                        nodeAnimation.rotations.push_back(std::move(rotationKf));
-                    }
-
-                    for (unsigned int s = 0; s < nodeAnim->mNumScalingKeys; s++) {
-                        const aiVectorKey scaleKey = nodeAnim->mScalingKeys[s];
-
-                        ModelAnimation::ScaleKeyframe scaleKeyframe;
-                        scaleKeyframe.time =
-                            std::abs(animation->mTicksPerSecond) <
-                            std::numeric_limits<double>::epsilon() ? scaleKey.mTime :
-                            scaleKey.mTime / animation->mTicksPerSecond;
-                        scaleKeyframe.scale = glm::vec3(
-                            scaleKey.mValue.x,
-                            scaleKey.mValue.y,
-                            scaleKey.mValue.z
-                        );
-
-                        nodeAnimation.scales.push_back(std::move(scaleKeyframe));
-                    }
-
-                    modelAnimation->nodeAnimations().push_back(
-                        std::move(nodeAnimation)
-                    );
-                    break;
-                }
-            }
         }
 
         // After we've processed all of the meshes (if any) we then recursively process
@@ -712,7 +715,8 @@ namespace {
                 scene,
                 nodes,
                 newNode,
-                modelAnimation,
+                boneMap,
+                boneCounter,
                 textureStorage,
                 forceRenderInvisible,
                 notifyInvisibleDropped,
@@ -777,6 +781,30 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderAssimp::loadModel(
         throw ModelLoadException(filename, importer.GetErrorString(), this);
     }
 
+    // Get info from all models in the scene
+    std::vector<ModelNode> nodeArray;
+    std::vector<modelgeometry::ModelGeometry::TextureEntry> textureStorage;
+    textureStorage.reserve(scene->mNumTextures);
+    bool hasTextureLoadErrors = false;
+    std::map<std::string, ModelMesh::Bone*> boneMap;
+    int boneCounter = 0;
+    processNode(
+        *(scene->mRootNode),
+        *scene,
+        nodeArray,
+        -1,
+        boneMap,
+        boneCounter,
+        textureStorage,
+        forceRenderInvisible,
+        notifyInvisibleDropped,
+        modelDirectory,
+        hasTextureLoadErrors
+    );
+
+    // Check if any of the meshes have bones
+    bool hasBoneAnimation = boneCounter > 0;
+
     // Check animations
     std::unique_ptr<ModelAnimation> modelAnimation = nullptr;
     if (scene->HasAnimations()) {
@@ -792,45 +820,156 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderAssimp::loadModel(
         if (animation->mNumMorphMeshChannels > 0) {
             LWARNING(
                 "Detected unsupported animation type: 'Morph', currently only keyframe "
-                "animations are supported"
+                "and bone animations are supported"
             );
         }
         // Do not support animation that replaces the mesh for every frame
         if (animation->mNumMeshChannels > 0) {
             LWARNING(
                 "Detected unsupported animation type: 'Mesh', currently only keyframe "
-                "animations are supported"
+                "and bone animations are supported"
             );
         }
-        // Only support keyframe animation
+        // Only support keyframe and bones animation
         if (animation->mNumChannels > 0) {
-            modelAnimation = std::make_unique<ModelAnimation>(
-                animation->mName.C_Str(),
-                std::abs(animation->mTicksPerSecond) <
-                std::numeric_limits<double>::epsilon() ? // Not all formats have this
-                animation->mDuration :
-                animation->mDuration / animation->mTicksPerSecond
-            );
+            // Not all formats have an internally saved ticks per second used to scale the
+            // animation time
+            double  ticksPerSecond = std::abs(animation->mTicksPerSecond) <
+                std::numeric_limits<double>::epsilon() ? 1.0 : animation->mTicksPerSecond;
+            double duration = animation->mDuration / ticksPerSecond;
+
+            modelAnimation =
+                std::make_unique<ModelAnimation>(animation->mName.C_Str(), duration);
+
+            // Find the channels of the animation and match them to the nodes or bones in
+            // the model
+            for (unsigned int c = 0; c < animation->mNumChannels; c++) {
+                aiNodeAnim* nodeAnim = animation->mChannels[c];
+
+                ModelAnimation::NodeAnimation nodeAnimation;
+                ModelAnimation::BoneAnimation boneAnimation;
+
+                if (hasBoneAnimation) {
+                    modelAnimation->setMode(ModelAnimation::AnimationMode::Bone);
+                    modelAnimation->setNumberOfBoneTransforms(boneCounter);
+                    boneAnimation.boneName = nodeAnim->mNodeName.data;
+
+                    // Find the bone that this animation refers to in the mesh and set the
+                    // bone index
+                    const ModelMesh::Bone* foundBone = nullptr;
+                    if (boneMap.find(boneAnimation.boneName) != boneMap.end()) {
+                        foundBone = boneMap.at(boneAnimation.boneName);
+                    }
+
+                    if (!foundBone) {
+                        LWARNING(std::format(
+                            "Bone animation with bone '{}' does not refer to any bone in "
+                            "the mesh", boneAnimation.boneName
+                        ));
+                    }
+
+                    boneAnimation.boneIndex = foundBone ? foundBone->id : -1;
+                }
+                else {
+                    modelAnimation->setMode(ModelAnimation::AnimationMode::Node);
+                    bool nodeFound = false;
+                    for (int n = 0; n < nodeArray.size(); n++) {
+                        bool matchName =
+                            nodeAnim->mNodeName.C_Str() == nodeArray[n].name();
+                        bool matchOriginalName = !nodeArray[n].originalName().empty() &&
+                            nodeAnim->mNodeName.C_Str() == nodeArray[n].originalName();
+
+                        if (matchName || matchOriginalName) {
+                            nodeAnimation.node = n;
+                            nodeFound = true;
+                            break;
+                        }
+                    }
+
+                    if (!nodeFound) {
+                        LWARNING(std::format(
+                            "Node not found for animation: {}",
+                            std::string(nodeAnim->mNodeName.C_Str())
+                        ));
+                        continue;
+                    }
+                }
+
+                for (unsigned int p = 0; p < nodeAnim->mNumPositionKeys; p++) {
+                    const aiVectorKey posKey = nodeAnim->mPositionKeys[p];
+
+                    ModelAnimation::PositionKeyframe positionKf;
+                    positionKf.time = posKey.mTime / ticksPerSecond;
+                    positionKf.position = glm::vec3(
+                        posKey.mValue.x,
+                        posKey.mValue.y,
+                        posKey.mValue.z
+                    );
+
+                    if (hasBoneAnimation) {
+                        boneAnimation.positions.push_back(std::move(positionKf));
+                    }
+                    else {
+                        nodeAnimation.positions.push_back(std::move(positionKf));
+                    }
+                }
+
+                for (unsigned int r = 0; r < nodeAnim->mNumRotationKeys; r++) {
+                    const aiQuatKey rotKey = nodeAnim->mRotationKeys[r];
+
+                    ModelAnimation::RotationKeyframe rotationKf;
+                    rotationKf.time = rotKey.mTime / ticksPerSecond;
+                    rotationKf.rotation = glm::quat(
+                        rotKey.mValue.w,
+                        rotKey.mValue.x,
+                        rotKey.mValue.y,
+                        rotKey.mValue.z
+                    );
+
+                    if (hasBoneAnimation) {
+                        boneAnimation.rotations.push_back(std::move(rotationKf));
+                    }
+                    else {
+                        nodeAnimation.rotations.push_back(std::move(rotationKf));
+                    }
+                }
+
+                for (unsigned int s = 0; s < nodeAnim->mNumScalingKeys; s++) {
+                    const aiVectorKey scaleKey = nodeAnim->mScalingKeys[s];
+
+                    ModelAnimation::ScaleKeyframe scaleKeyframe;
+                    scaleKeyframe.time = scaleKey.mTime / ticksPerSecond;
+                    scaleKeyframe.scale = glm::vec3(
+                        scaleKey.mValue.x,
+                        scaleKey.mValue.y,
+                        scaleKey.mValue.z
+                    );
+
+                    if (hasBoneAnimation) {
+                        boneAnimation.scales.push_back(std::move(scaleKeyframe));
+                    }
+                    else {
+                        nodeAnimation.scales.push_back(std::move(scaleKeyframe));
+                    }
+                }
+
+                if (hasBoneAnimation) {
+                    modelAnimation->boneAnimations().push_back(
+                        std::move(boneAnimation)
+                    );
+                }
+                else {
+                   modelAnimation->nodeAnimations().push_back(
+                        std::move(nodeAnimation)
+                    );
+                }
+            }
         }
     }
 
-    // Get info from all models in the scene
-    std::vector<ModelNode> nodeArray;
-    std::vector<modelgeometry::ModelGeometry::TextureEntry> textureStorage;
-    textureStorage.reserve(scene->mNumTextures);
-    bool hasTextureLoadErrors = false;
-    processNode(
-        *(scene->mRootNode),
-        *scene,
-        nodeArray,
-        -1,
-        modelAnimation,
-        textureStorage,
-        forceRenderInvisible,
-        notifyInvisibleDropped,
-        modelDirectory,
-        hasTextureLoadErrors
-    );
+    if (hasBoneAnimation) {
+        modelAnimation->setBoneMap(boneMap);
+    }
 
     // Return the ModelGeometry from the meshArray
     auto model = std::make_unique<modelgeometry::ModelGeometry>(
@@ -839,6 +978,7 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderAssimp::loadModel(
         std::move(modelAnimation)
     );
     model->setHasTextureLoadErrors(hasTextureLoadErrors);
+
     return model;
 }
 
