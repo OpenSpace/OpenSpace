@@ -32,14 +32,16 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/downloadeventengine.h>
 #include <openspace/util/httprequest.h>
+#include <nlohmann/json.hpp>
+#include <picosha2.h>
 #include <zip/zip.h>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <istream>
 #include <mutex>
-#include <sstream>
 #include <string_view>
 #include <system_error>
 #include <unordered_map>
@@ -48,7 +50,7 @@
 namespace {
     constexpr std::string_view _loggerCat = "HttpSynchronization";
 
-    constexpr int ApplicationVersion = 1;
+    constexpr int ApplicationVersion = 2;
 
     constexpr std::string_view OssyncVersionNumber = "1.0";
     constexpr std::string_view SynchronizationToken = "Synchronized";
@@ -71,6 +73,29 @@ namespace {
         // will be performed.
         std::optional<std::string> unzipFilesDestination;
     };
+
+    // Returns whether the file at the provided `path` has the provided `size` and the
+    // SHA-256 `hash` (as lowercase hex characters)
+    bool hasContent(const std::filesystem::path& path, size_t size, std::string_view hash)
+    {
+        std::error_code ec;
+        const uintmax_t fileSize = std::filesystem::file_size(path, ec);
+        if (ec || fileSize != size) {
+            return false;
+        }
+
+        // The files can be several gigabytes large, so they are hashed in chunks
+        constexpr size_t BufferSize = 1024 * 1024;
+        std::vector<char> buffer = std::vector<char>(BufferSize);
+        std::ifstream file = std::ifstream(path, std::ifstream::binary);
+        picosha2::hash256_one_by_one hasher;
+        while (file) {
+            file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+            hasher.process(buffer.begin(), buffer.begin() + file.gcount());
+        }
+        hasher.finish();
+        return picosha2::get_hash_hex_string(hasher) == hash;
+    }
 } // namespace
 #include "httpsynchronization_codegen.cpp"
 
@@ -257,43 +282,81 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
 
     const std::vector<char>& buffer = fileListDownload.downloadedData();
     if (!success) {
-        LERRORC("HttpSynchronization", std::string(buffer.begin(), buffer.end()));
+        // Errors are reported as a JSON object that contains a readable message, but
+        // servers that do not support application version 2 respond with plain text
+        const nlohmann::json error = nlohmann::json::parse(buffer, nullptr, false);
+        const nlohmann::json::json_pointer message =
+            nlohmann::json::json_pointer("/error/message");
+        if (error.contains(message) && error.at(message).is_string()) {
+            LERROR(std::format(
+                "{}: {}", _identifier, error.at(message).get<std::string>()
+            ));
+        }
+        else {
+            LERROR(std::format(
+                "{}: {}", _identifier, std::string(buffer.begin(), buffer.end())
+            ));
+        }
         return SynchronizationState::ListDownloadFail;
     }
 
-    _nSynchronizedBytes = 0;
-    _nTotalBytes = 0;
-    _nTotalBytesKnown = false;
-
-    std::istringstream fileList(std::string(buffer.begin(), buffer.end()));
-
-    struct SizeData {
-        int64_t downloadedBytes = 0;
-        std::optional<int64_t> totalBytes;
+    struct FileEntry {
+        std::string url;
+        size_t size = 0;
+        std::string hash;
+        std::optional<size_t> unpackedSize;
     };
+    std::vector<FileEntry> files;
+    try {
+        const nlohmann::json response = nlohmann::json::parse(buffer);
+        for (const nlohmann::json& file : response.at("files")) {
+            FileEntry entry = {
+                .url = file.at("url").get<std::string>(),
+                .size = file.at("size").get<size_t>(),
+                .hash = file.at("hash").get<std::string>()
+            };
+            if (file.contains("unpackedSize")) {
+                entry.unpackedSize = file.at("unpackedSize").get<size_t>();
+            }
+            files.push_back(std::move(entry));
+        }
+    }
+    catch (const nlohmann::json::exception& e) {
+        LERROR(std::format(
+            "{}: Invalid response from '{}': {}",
+            _identifier, fileListDownload.url(), e.what()
+        ));
+        return SynchronizationState::ListDownloadFail;
+    }
 
-    std::unordered_map<std::string, SizeData> sizeData;
+    struct FileDownload {
+        // Yes, it should be possible to store a HttpFileDownload directly but C++ really
+        // doesn't like that even though all of the move constructors, move assignments
+        // and everything is automatically constructed
+        std::unique_ptr<HttpFileDownload> download;
+        size_t size = 0;
+        std::string hash;
+        // Whether the downloaded file matches the size and hash provided by the server
+        // and could be moved into place (and unzipped, if requested)
+        bool isComplete = false;
+    };
+    std::vector<FileDownload> downloads;
+
+    std::unordered_map<std::string, int64_t> downloadedBytes;
     std::mutex mutex;
 
     std::atomic_bool startedAllDownloads = false;
 
-    // Yes, it should be possible to store this in a std::vector<HttpFileDownload> but C++
-    // really doesn't like that even though all of the move constructors, move assignments
-    // and everything is automatically constructed
-    std::vector<std::unique_ptr<HttpFileDownload>> downloads;
+    _nSynchronizedBytes = 0;
+    _nTotalBytes = 0;
+    size_t requiredBytes = 0;
 
-    std::string line;
-    while (fileList >> line) {
-        if (line.empty() || line[0] == '#') {
-            // Skip all empty lines and commented out lines
-            continue;
-        }
-
-        const std::string filename = std::filesystem::path(line).filename().string();
+    for (const FileEntry& file : files) {
+        const std::string filename = std::filesystem::path(file.url).filename().string();
         const std::filesystem::path destination = directory() / (filename + ".tmp");
 
-        if (sizeData.find(line) != sizeData.end()) {
-            LWARNING(std::format("{}: Duplicate entry for {}", _identifier, line));
+        if (downloadedBytes.find(file.url) != downloadedBytes.end()) {
+            LWARNING(std::format("{}: Duplicate entry for {}", _identifier, file.url));
             continue;
         }
 
@@ -301,52 +364,62 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         auto it = std::find(
             _existingSyncedFiles.begin(),
             _existingSyncedFiles.end(),
-            line
+            file.url
         );
 
+        _nTotalBytes += file.size;
+
         if (it != _existingSyncedFiles.end()) {
-            // File has already been synced
+            // File has already been synced in a previous run, so it counts towards the
+            // progress as if it had been downloaded already
+            downloadedBytes[file.url] = static_cast<int64_t>(file.size);
+            _nSynchronizedBytes += file.size;
             continue;
         }
 
+        requiredBytes += file.size;
+        if (_shouldUnzipFiles) {
+            // The archive is only removed after it has been unzipped, so both have to fit
+            // onto the disk at the same time
+            requiredBytes += file.unpackedSize.value_or(0);
+        }
+
         auto download = std::make_unique<HttpFileDownload>(
-            line,
+            file.url,
             destination,
             HttpFileDownload::Overwrite::Yes
         );
         HttpFileDownload* dl = download.get();
-        downloads.push_back(std::move(download));
+        downloads.push_back({
+            .download = std::move(download),
+            .size = file.size,
+            .hash = file.hash
+        });
 
-        sizeData[line] = SizeData();
+        downloadedBytes[file.url] = 0;
 
         dl->onProgress(
-            [this, line, &sizeData, &mutex, &startedAllDownloads](int64_t downloadedBytes,
+            [this, url = file.url, &downloadedBytes, &mutex, &startedAllDownloads](
+                                                                           int64_t nBytes,
                                                         std::optional<int64_t> totalBytes)
         {
-            if (!totalBytes.has_value() || !startedAllDownloads) {
+            if (!startedAllDownloads) {
                 return !_shouldCancel;
             }
 
             const std::unique_lock lock(mutex);
 
-            sizeData[line] = {
-                .downloadedBytes = downloadedBytes,
-                .totalBytes = totalBytes
-            };
+            downloadedBytes[url] = nBytes;
 
-            _nTotalBytesKnown = true;
-            _nTotalBytes = 0;
             _nSynchronizedBytes = 0;
-            for (const std::pair<const std::string, SizeData>& sd : sizeData) {
-                _nTotalBytesKnown = _nTotalBytesKnown && sd.second.totalBytes.has_value();
-                _nTotalBytes += sd.second.totalBytes.value_or(0);
-                _nSynchronizedBytes += sd.second.downloadedBytes;
+            for (const std::pair<const std::string, int64_t>& db : downloadedBytes) {
+                _nSynchronizedBytes += db.second;
             }
 
             DownloadEventEngine::DownloadEvent event = {
                 .type = DownloadEventEngine::DownloadEvent::Type::Progress,
-                .id = line,
-                .downloadedBytes = downloadedBytes,
+                .id = url,
+                .downloadedBytes = nBytes,
                 .totalBytes = totalBytes
             };
             global::downloadEventEngine->publish(event);
@@ -354,15 +427,44 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
             return !_shouldCancel;
         });
     }
-    // All entries of `sizeData` exist at this point, so the progress callbacks can safely
-    // access it from the download threads
+    // The server provides the sizes of all files
+    _nTotalBytesKnown = true;
+
+    // All entries of `downloadedBytes` exist at this point, so the progress callbacks can
+    // safely access it from the download threads
     startedAllDownloads = true;
+
+    std::filesystem::create_directories(directory());
+    std::error_code ec;
+    const std::filesystem::space_info space = std::filesystem::space(directory(), ec);
+    if (!ec && space.available < requiredBytes) {
+        LERROR(std::format(
+            "{}: Not enough disk space. {} bytes are required but only {} are available",
+            _identifier, requiredBytes, space.available
+        ));
+        return SynchronizationState::FileDownloadFail;
+    }
+
+    // A file only counts as downloaded if it matches the size and hash of the server
+    auto verify = [this](FileDownload& d) {
+        if (d.isComplete || !d.download->hasSucceeded()) {
+            return d.isComplete;
+        }
+        d.isComplete = hasContent(d.download->destination(), d.size, d.hash);
+        if (!d.isComplete) {
+            LWARNING(std::format(
+                "{}: File '{}' does not match the size or hash provided by the server",
+                _identifier, d.download->url()
+            ));
+        }
+        return d.isComplete;
+    };
 
     // Starting all downloads at once would create one thread and one connection for every
     // file, so only a limited number of downloads are running at the same time
     constexpr size_t MaxConcurrentDownloads = 8;
     for (size_t i = 0; i < downloads.size(); i++) {
-        HttpFileDownload& dl = *downloads[i];
+        HttpFileDownload& dl = *downloads[i].download;
         if (_shouldCancel) {
             // A download that was never started has to be cancelled, as waiting for it
             // below would never return otherwise
@@ -372,7 +474,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
 
         if (i >= MaxConcurrentDownloads) {
             // Wait for the oldest running download before starting the next one
-            downloads[i - MaxConcurrentDownloads]->wait();
+            downloads[i - MaxConcurrentDownloads].download->wait();
         }
 
         DownloadEventEngine::DownloadEvent event = {
@@ -392,16 +494,16 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
     while (downloadTry < MaxDownloadRetries) {
         bool downloadSucceeded = true;
 
-        for (const std::unique_ptr<HttpFileDownload>& d : downloads) {
-            d->wait();
+        for (FileDownload& d : downloads) {
+            d.download->wait();
 
             // If the user exits the program we don't want to start new downloads
             if (_shouldCancel) {
                 break;
             }
 
-            if (d->hasFailed()) {
-                d->start();
+            if (!verify(d)) {
+                d.download->start();
                 downloadSucceeded = false;
             }
         }
@@ -415,9 +517,10 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
     }
 
     bool failed = false;
-    for (const std::unique_ptr<HttpFileDownload>& d : downloads) {
+    for (FileDownload& fd : downloads) {
+        HttpFileDownload* d = fd.download.get();
         d->wait();
-        if (!d->hasSucceeded()) {
+        if (!verify(fd)) {
             LERROR(std::format("Error downloading file from URL '{}'", d->url()));
             failed = true;
 
@@ -440,11 +543,14 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         if (std::filesystem::is_regular_file(originalName)) {
             std::filesystem::remove(originalName);
         }
-        std::error_code ec;
         std::filesystem::rename(tempName, originalName, ec);
         if (ec) {
             LERROR(std::format("Error renaming '{}' to '{}'", tempName, originalName));
+            // The file is not usable under its temporary name, so it has to be downloaded
+            // again the next time
+            fd.isComplete = false;
             failed = true;
+            continue;
         }
 
         if (_shouldUnzipFiles && originalName.extension() == ".zip") {
@@ -462,12 +568,16 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
                 LERROR(std::format(
                     "Error while unzipping '{}': Zip64 archives are not supported", source
                 ));
+                fd.isComplete = false;
+                failed = true;
                 continue;
             }
 
             int ret = zip_extract(source.c_str(), dest.c_str(), nullptr, nullptr);
             if (ret != 0) {
                 LERROR(std::format("Error '{}' while unzipping '{}'", ret, source));
+                fd.isComplete = false;
+                failed = true;
                 continue;
             }
 
@@ -475,10 +585,11 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         }
     }
 
-    for (const std::unique_ptr<HttpFileDownload>& d : downloads) {
+    for (const FileDownload& fd : downloads) {
+        const HttpFileDownload* d = fd.download.get();
         if (failed) {
             // At least one download failed, (some downloads may have succeeded)
-            if (d->hasSucceeded()) {
+            if (fd.isComplete) {
                 _newSyncedFiles.push_back(d->url());
                 global::downloadEventEngine->publish(
                     d->url(),
