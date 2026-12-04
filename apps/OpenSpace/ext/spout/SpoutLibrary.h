@@ -62,7 +62,7 @@ struct SPOUTLIBRARY
 	virtual bool GetHostPath(const char *sendername, char *hostpath, int maxchars) = 0; // The path of the host that produced the sender
 	virtual int  GetVerticalSync() = 0;
 	virtual bool SetVerticalSync(bool bSync = true) = 0;
-	virtual bool SelectSenderPanel(const char* message = NULL) = 0;
+	virtual bool SelectSenderPanel(const char* message = nullptr) = 0;
 
 	// Access to globals
 	virtual bool GetSpoutSenderName(char * sendername, int maxchars) = 0; // get the global sender name
