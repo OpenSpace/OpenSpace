@@ -44,10 +44,10 @@ namespace openspace::opengl {
  * This class is a wrapper for an OpenGL program object storing an array of OpenGL
  * shaders. The usual restrictions for shader objects as described in the OpenGL and GLSL
  * language specifications apply. The ProgramObject can have a `name` that is used in the
- * logging feature and as an OpenGL object label, if OpenGL > 4.3 is available. Before the
- * ProgramObject can be used, ShaderObject%s have to be attached, the ShaderObject%s have
- * to be compiled (#compileShaderObjects will compile all attached ShaderObject%s) and the
- * ProgramObject has to be linked before it can be used (using #activate and #deactivate).
+ * logging feature and as an OpenGL object label. Before the ProgramObject can be used,
+ * ShaderObject%s have to be attached, the ShaderObject%s have to be compiled
+ * (#compileShaderObjects will compile all attached ShaderObject%s) and the ProgramObject
+ * has to be linked before it can be used (using #activate and #deactivate).
  * If the OpenGL name of the ProgramObject is required, it is available as an overloaded
  * operator to an `GLuint` type. The copy constructor and the assignment operation will
  * perform deep copies of the attached ShaderObject%s. When setting uniforms, attributes,
@@ -2545,6 +2545,36 @@ public:
      * \param binding The binding the block should be bound to
      */
     void setSsboBinding(GLuint index, GLuint binding) const;
+
+    /**
+     * Locates and sets the uniform block \p name with the passed \p binding. Returns
+     * `true` if the block could be found; `false` otherwise. Will call the OpenGL
+     * functions `glGetUniformBlockIndex` and `glUniformBlockBinding`.
+     *
+     * \param name The name of the uniform block in the ShaderObject%s
+     * \param binding The uniform buffer binding the block should be bound to
+     * \return `true` if the block was successfully located, `false` otherwise
+     */
+    bool setUniformBlockBinding(std::string_view name, GLuint binding) const;
+
+    /**
+     * Registers a uniform block that is shared by all ProgramObject%s. Every
+     * ProgramObject that is linked after this call and that contains a uniform block
+     * called \p name gets that block bound to \p binding. This means that the binding
+     * does not have to be hardcoded in the shader source.
+     *
+     * \param name The name of the uniform block
+     * \param binding The uniform buffer binding the block should be bound to
+     */
+    static void addSharedUniformBlock(std::string name, GLuint binding);
+
+    /**
+     * Removes a uniform block that was registered with #addSharedUniformBlock.
+     * ProgramObject%s that are linked after this call no longer have the block bound.
+     *
+     * \param name The name of the uniform block
+     */
+    static void removeSharedUniformBlock(std::string_view name);
 
     /**
      * Enables and disables the logging of a warning if the location of an attribute can
