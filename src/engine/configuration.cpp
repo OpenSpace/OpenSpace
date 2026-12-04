@@ -362,7 +362,7 @@ Dictionary Configuration::createDictionary() {
     Dictionary globalCustomizationScriptsDict;
     for (size_t i = 0; i < globalCustomizationScripts.size(); i++) {
         globalCustomizationScriptsDict.setValue(
-            std::to_string(i),
+            std::format("{}", i),
             globalCustomizationScripts[i]
         );
     }
@@ -393,7 +393,7 @@ Dictionary Configuration::createDictionary() {
 
         Dictionary logsDict;
         for (size_t i = 0; i < logging.logs.size(); i++) {
-            logsDict.setValue(std::to_string(i), logging.logs[i]);
+            logsDict.setValue(std::format("{}", i), logging.logs[i]);
         }
         loggingDict.setValue("Logs", logsDict);
 
@@ -481,14 +481,14 @@ Dictionary Configuration::createDictionary() {
                 static_cast<int>(openGLDebugContext.identifierFilters[i].identifier)
             );
 
-            identifierFiltersDict.setValue(std::to_string(i), identifierFilterDict);
+            identifierFiltersDict.setValue(std::format("{}", i), identifierFilterDict);
         }
         openGLDebugContextDict.setValue("IdentifierFilters", identifierFiltersDict);
 
         Dictionary severityFiltersDict;
         for (size_t i = 0; i < openGLDebugContext.severityFilters.size(); i++) {
             severityFiltersDict.setValue(
-                std::to_string(i),
+                std::format("{}", i),
                 openGLDebugContext.severityFilters[i]
             );
         }

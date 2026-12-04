@@ -359,7 +359,7 @@ void FieldlinesState::saveStateToJson(const std::string& absPath) {
             jData.push_back(jDataElement);
         }
 
-        jFile[std::to_string(lineIndex)] = {
+        jFile[std::format("{}", lineIndex)] = {
             { "time", timeStr },
             { "trace", {
                 { "columns", jColumns },

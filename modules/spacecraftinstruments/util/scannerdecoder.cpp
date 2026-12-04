@@ -25,13 +25,14 @@
 #include <modules/spacecraftinstruments/util/scannerdecoder.h>
 
 #include <openspace/misc/dictionary.h>
+#include <format>
 #include <utility>
 
 namespace openspace {
 
 ScannerDecoder::ScannerDecoder(const Dictionary& dictionary) {
     for (size_t k = 0; k < dictionary.size(); k++) {
-        _spiceIDs.push_back(dictionary.value<std::string>(std::to_string(k + 1)));
+        _spiceIDs.push_back(dictionary.value<std::string>(std::format("{}", k + 1)));
     }
 }
 

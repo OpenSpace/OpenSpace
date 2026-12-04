@@ -116,29 +116,27 @@ void BasicVolumeRaycaster::preRaycast(const RaycastData& data,
     const std::string stepSizeUniformName = std::format("maxStepSize{}", data.id);
     program.setUniform(stepSizeUniformName, _stepSize);
 
-    const std::string id = std::to_string(data.id);
-
     _transferFunction->update();
     _tfUnit = std::make_unique<opengl::TextureUnit>();
     _tfUnit->bind(_transferFunction->texture());
-    program.setUniform("transferFunction_" + id, *_tfUnit);
+    program.setUniform(std::format("transferFunction_{}", data.id), *_tfUnit);
 
     _textureUnit = std::make_unique<opengl::TextureUnit>();
     _textureUnit->bind(*_volumeTexture);
-    program.setUniform("volumeTexture_" + id, *_textureUnit);
+    program.setUniform(std::format("volumeTexture_{}", data.id), *_textureUnit);
 
-    program.setUniform("gridType_" + id, static_cast<int>(_gridType));
+    program.setUniform(std::format("gridType_{}", data.id), static_cast<int>(_gridType));
 
     const std::vector<glm::vec3> clipNormals = _clipPlanes->normals();
     const std::vector<glm::vec2> clipOffsets = _clipPlanes->offsets();
     const int nClips = static_cast<int>(clipNormals.size());
 
-    program.setUniform("nClips_" + id, nClips);
-    program.setUniform("clipNormals_" + id, clipNormals);
-    program.setUniform("clipOffsets_" + id, clipOffsets);
-    program.setUniform("brightness_" + id, brightness());
-    program.setUniform("rNormalization_" + id, _rNormalization);
-    program.setUniform("rUpperBound_" + id, _rUpperBound);
+    program.setUniform(std::format("nClips_{}", data.id), nClips);
+    program.setUniform(std::format("clipNormals_{}", data.id), clipNormals);
+    program.setUniform(std::format("clipOffsets_{}", data.id), clipOffsets);
+    program.setUniform(std::format("brightness_{}", data.id), brightness());
+    program.setUniform(std::format("rNormalization_{}", data.id), _rNormalization);
+    program.setUniform(std::format("rUpperBound_{}", data.id), _rUpperBound);
 }
 
 void BasicVolumeRaycaster::postRaycast(const RaycastData&, opengl::ProgramObject&) {

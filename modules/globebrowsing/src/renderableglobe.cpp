@@ -1956,7 +1956,7 @@ void RenderableGlobe::recompileShaders() {
     pairs.emplace_back("showChunkEdges", std::to_string(_debugProperties.showChunkEdges));
     pairs.emplace_back("showHeightResolution", "0");
     pairs.emplace_back("showHeightIntensities", "0");
-    pairs.emplace_back("defaultHeight", std::to_string(DefaultHeight));
+    pairs.emplace_back("defaultHeight", std::format("{}", DefaultHeight));
 
     //
     // Create dictionary from layerpreprocessing data
@@ -2033,7 +2033,7 @@ void RenderableGlobe::recompileShaders() {
     Dictionary layerGroupNames;
     for (size_t i = 0; i < layers::Groups.size(); i++) {
         layerGroupNames.setValue(
-            std::to_string(i),
+            std::format("{}", i),
             std::string(layers::Groups[i].identifier)
         );
     }

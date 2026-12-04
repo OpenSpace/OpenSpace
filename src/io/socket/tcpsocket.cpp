@@ -137,7 +137,7 @@ void TcpSocket::connect() {
     hints.ai_protocol = IPPROTO_TCP;
     hints.ai_flags = AI_PASSIVE;
 
-    const std::string p = std::to_string(_port);
+    const std::string p = std::format("{}", _port);
     const int result = getaddrinfo(_address.c_str(), p.c_str(), &hints, &addresult);
     if (result != 0) {
         LERROR(std::format(

@@ -159,7 +159,7 @@ DefaultTileProvider::DefaultTileProvider(const Dictionary& dictionary)
     std::string layerGroup =
         it != layers::Groups.end() ?
         std::string(it->name) :
-        std::to_string(static_cast<int>(_layerGroupID));
+        std::format("{}", std::to_underlying(_layerGroupID));
 
     std::string identifier = p.identifier.value_or("unspecified");
     std::string enclosing = p.globeName.value_or("unspecified");

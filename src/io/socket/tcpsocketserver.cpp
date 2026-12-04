@@ -132,7 +132,7 @@ void TcpSocketServer::listen(int port) {
     hints.ai_flags = AI_PASSIVE;
 
     // Resolve the local address and port to be used by the server
-    int iResult = getaddrinfo(nullptr, std::to_string(_port).c_str(), &hints, &result);
+    int iResult = getaddrinfo(nullptr, std::format("{}", _port).c_str(), &hints, &result);
     if (iResult != 0) {
 #ifdef WIN32
         WSACleanup();
@@ -155,7 +155,7 @@ void TcpSocketServer::listen(int port) {
     // Setup the TCP listening socket
     iResult = bind(_serverSocket, result->ai_addr, static_cast<int>(result->ai_addrlen));
     if (iResult == SOCKET_ERROR) {
-        std::string error = std::to_string(_ERRNO);
+        std::string error = std::format("{}", _ERRNO);
 
         freeaddrinfo(result);
         closeSocket(_serverSocket);

@@ -105,7 +105,7 @@ HttpSynchronization::~HttpSynchronization() {
 }
 
 std::filesystem::path HttpSynchronization::directory() const {
-    return _synchronizationRoot / "http" / _identifier / std::to_string(_version);
+    return _synchronizationRoot / "http" / _identifier / std::format("{}", _version);
 }
 
 void HttpSynchronization::start() {

@@ -178,7 +178,7 @@ CacheManager::CacheManager(std::filesystem::path directory)
     if (file.good()) {
         std::string line;
         getline(file, line);
-        if (line != std::to_string(CacheVersion)) {
+        if (line != std::format("{}", CacheVersion)) {
             LINFO(std::format(
                 "Cache version has changed. Current: {}; New: {}", line, CacheVersion
             ));

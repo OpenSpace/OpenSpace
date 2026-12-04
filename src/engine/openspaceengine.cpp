@@ -2068,10 +2068,7 @@ void setKeybindingsFromProfile(const Profile& p) {
             LERROR(std::format("Action '{}' does not exist", k.action));
         }
         if (k.key.key == Key::Unknown) {
-            LERROR(std::format(
-                "Could not find key '{}'",
-                std::to_string(static_cast<uint16_t>(k.key.key))
-            ));
+            LERROR(std::format("Could not find key '{}'", std::to_underlying(k.key.key)));
         }
         global::keybindingManager->bindKey(k.key.key, k.key.modifier, k.action);
     }

@@ -97,7 +97,7 @@ namespace {
 
     std::map<std::string, std::string> res;
     for (const std::pair<int, std::string>& p : bodies) {
-        res[std::to_string(p.first)] = p.second;
+        res[std::format("{}", p.first)] = p.second;
     }
     return res;
 }

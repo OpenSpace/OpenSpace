@@ -114,7 +114,7 @@ constexpr glm::vec3 OrientationLineColor = glm::vec3(0.0, 1.0, 1.0);
                 "Type = 'RenderableNodeLine',"
                 "StartNode = '" + id1 + "',"
                 "EndNode = '" + id2 + "',"
-                "LineWidth = " + std::to_string(lineWidth) + ","
+                "LineWidth = " + std::format("{}", lineWidth) + ","
                 "Color = " + openspace::to_string(color) + ""
             "}"
         "}";
@@ -210,7 +210,7 @@ constexpr glm::vec3 OrientationLineColor = glm::vec3(0.0, 1.0, 1.0);
                 "Type = 'RenderableSphere',"
                 "Enabled = true,"
                 "Segments = 30,"
-                "Size = " + std::to_string(radius) + ","
+                "Size = " + std::format("{}", radius) + ","
                 "Texture = " + colorTexturePath + ""
             "},"
             "GUI = {"

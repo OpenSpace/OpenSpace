@@ -311,7 +311,7 @@ namespace {
             // Create all the elements in the dictionary
             Dictionary d;
             for (int i = 0; i <= maximum - minimum; i++) {
-                d.setValue(std::to_string(i + 1), std::to_string(minimum + i));
+                d.setValue(std::format("{}", i + 1), std::format("{}", minimum + i));
             }
 
             dictionary = std::format("(Range {} to {})", minimum, maximum);

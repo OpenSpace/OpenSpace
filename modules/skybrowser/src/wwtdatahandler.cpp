@@ -344,7 +344,7 @@ void WwtDataHandler::loadImages(const std::string& root,
     );
     // Set the identifiers to the correct order
     for (size_t i = 0; i < imageVector.size(); i++) {
-        _images[imageVector[i].imageUrl].identifier = std::to_string(i);
+        _images[imageVector[i].imageUrl].identifier = std::format("{}", i);
     }
 
     LINFO(std::format("Loaded {} WorldWide Telescope images", _images.size()));

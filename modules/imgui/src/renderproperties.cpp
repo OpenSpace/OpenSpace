@@ -148,7 +148,7 @@ void renderOptionProperty(Property* prop, const std::string& ownerName,
     }
 
     if (value != p->value() && !isReadOnly) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
     ImGui::PopID();
 }
@@ -336,7 +336,7 @@ void renderDoubleProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();
@@ -360,7 +360,7 @@ void renderIntProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();
@@ -475,7 +475,7 @@ void renderFloatProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();

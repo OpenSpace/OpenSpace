@@ -326,7 +326,8 @@ void GeneralCapabilitiesComponent::detectOS() {
     const int res = uname(&name);
     if (res != 0) {
         throw OperatingSystemError(
-            "OS detection failed. 'uname' returned non-null value", std::to_string(res)
+            "OS detection failed. 'uname' returned non-null value",
+            std::format("{}", res)
         );
     }
 
@@ -525,16 +526,12 @@ GeneralCapabilitiesComponent::capabilities() const
     return {
         { "Operating System", operatingSystemString(), Verbosity::Minimal },
         { "CPU", _cpu, Verbosity::Default },
-        { "Cores", std::to_string(_cores), Verbosity::Default },
-        { "Cache line size", std::to_string(_cacheLineSize), Verbosity::Full },
-        { "L2 Associativity", std::to_string(_L2Associativity), Verbosity::Full },
-        { "Cache size", std::to_string(_cacheSize) + " KB", Verbosity::Full },
+        { "Cores", std::format("{}", _cores), Verbosity::Default },
+        { "Cache line size", std::format("{}", _cacheLineSize), Verbosity::Full },
+        { "L2 Associativity", std::format("{}", _L2Associativity), Verbosity::Full },
+        { "Cache size", std::format("{}", _cacheSize) + " KB", Verbosity::Full },
         { "Extensions", _extensions,Verbosity::Full },
-        {
-            "Main Memory",
-            std::to_string(_installedMainMemory) + " MB",
-            Verbosity::Default
-        }
+        { "Main Memory", std::format("{} MB", _installedMainMemory), Verbosity::Default }
     };
 }
 

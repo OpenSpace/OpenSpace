@@ -92,10 +92,10 @@ namespace {
     }
 
     void createScreenSpace(int id) {
-        std::string idStr = std::to_string(id);
-        global::scriptEngine->queueScript(
-            "openspace.iswa.addScreenSpaceCygnet({CygnetId =" + idStr + "});"
-        );
+        std::string idStr = std::format("{}", id);
+        global::scriptEngine->queueScript(std::format(
+            "openspace.iswa.addScreenSpaceCygnet({{CygnetId={}}});", idStr
+        ));
     }
 } // namespace
 
@@ -267,7 +267,7 @@ std::string IswaManager::iswaUrl(int id, double timestamp, const std::string& ty
     }
     else {
         url = "http://iswa3.ccmc.gsfc.nasa.gov/IswaSystemWebApp/iSWACygnetStreamer?"
-              "window=-1&cygnetId="+ std::to_string(id) +"&timestamp=";
+              "window=-1&cygnetId="+ std::format("{}", id) +"&timestamp=";
     }
 
     std::stringstream ss;

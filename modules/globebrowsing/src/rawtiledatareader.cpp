@@ -425,7 +425,7 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
     const GlobeBrowsingModule& mod = *global::moduleEngine->module<GlobeBrowsingModule>();
 
     const std::string datasetIdentifier =
-        std::to_string(std::hash<std::string>{}(_datasetFilePath));
+        std::format("{}", std::hash<std::string>{}(_datasetFilePath));
     const std::string path = std::format("{}/{}/{}/",
         mod.mrfCacheLocation(), _cacheProperties.path, datasetIdentifier);
     const std::filesystem::path root = absPath(path);
@@ -439,7 +439,7 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
                 LWARNING(std::format(
                     "Failed to create directories for cache at: '{}'. "
                     "Error Code: '{}', message: {}",
-                    root, std::to_string(ec.value()), ec.message()
+                    root, std::format("{}", ec.value()), ec.message()
                 ));
                 return std::nullopt;
             }
@@ -476,12 +476,12 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
             createOpts = CSLSetNameValue(
                 createOpts,
                 "quality",
-                std::to_string(_cacheProperties.quality).c_str()
+                std::format("{}", _cacheProperties.quality).c_str()
             );
             createOpts = CSLSetNameValue(
                 createOpts,
                 "blocksize",
-                std::to_string(_cacheProperties.blockSize).c_str()
+                std::format("{}", _cacheProperties.blockSize).c_str()
             );
 
             GDALDataset* dst = static_cast<GDALDataset*>(

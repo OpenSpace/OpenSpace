@@ -229,7 +229,7 @@ std::string stackInformation(lua_State* state) {
                 result += (lua_toboolean(state, i) ? "true" : "false");
                 break;
             case LUA_TNUMBER:
-                result += std::to_string(lua_tonumber(state, i));
+                result += std::format("{}", lua_tonumber(state, i));
                 break;
             case LUA_TTABLE:
                 result += luaTableToString(state, i);
@@ -404,7 +404,7 @@ void luaDictionaryFromState(lua_State* state, Dictionary& dictionary,
         const int keyType = lua_type(state, KeyTableIndex);
         switch (keyType) {
             case LUA_TNUMBER:
-                key = std::to_string(lua_tointeger(state, KeyTableIndex));
+                key = std::format("{}", lua_tointeger(state, KeyTableIndex));
 
                 if (type == TableType::Map) {
                     throw LuaFormatException(std::format(
@@ -414,7 +414,7 @@ void luaDictionaryFromState(lua_State* state, Dictionary& dictionary,
                 }
 
                 type = TableType::Array;
-                key = std::to_string(lua_tointeger(state, KeyTableIndex));
+                key = std::format("{}", lua_tointeger(state, KeyTableIndex));
                 break;
             case LUA_TSTRING:
                 key = lua_tostring(state, KeyTableIndex);
@@ -504,23 +504,23 @@ void luaArrayDictionaryFromState(lua_State* state, Dictionary& dictionary) {
         switch (lua_type(state, i)) {
             case LUA_TNUMBER: {
                 const double value = lua_tonumber(state, i);
-                dictionary.setValue(std::to_string(i), value);
+                dictionary.setValue(std::format("{}", i), value);
                 break;
             }
             case LUA_TBOOLEAN: {
                 const bool value = (lua_toboolean(state, i) == 1);
-                dictionary.setValue(std::to_string(i), value);
+                dictionary.setValue(std::format("{}", i), value);
                 break;
             }
             case LUA_TSTRING: {
                 std::string value = lua_tostring(state, i);
-                dictionary.setValue(std::to_string(i), std::move(value));
+                dictionary.setValue(std::format("{}", i), std::move(value));
                 break;
             }
             case LUA_TTABLE: {
                 Dictionary d;
                 luaDictionaryFromState(state, d, i);
-                dictionary.setValue(std::to_string(i), d);
+                dictionary.setValue(std::format("{}", i), d);
                 break;
             }
             default:

@@ -189,7 +189,7 @@ namespace {
         Dictionary layerGroups;
         for (size_t i = 0; i < LayerGroups.size(); i++) {
             const std::string_view group = LayerGroups[i];
-            layerGroups.setValue(std::to_string(i), std::string(group));
+            layerGroups.setValue(std::format("{}", i), std::string(group));
             dict.setValue(std::format("lastLayerIndex{}", group), 0);
             dict.setValue(std::format("use{}", group), true);
             dict.setValue(std::format("blend{}", group), true);

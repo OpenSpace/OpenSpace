@@ -85,7 +85,7 @@ LabelParser::LabelParser(std::filesystem::path fileName, const Dictionary& dicti
 
             _specsOfInterest.resize(specsOfInterestDict.size());
             for (size_t n = 0; n < _specsOfInterest.size(); n++) {
-                const std::string key = std::to_string(n + 1);
+                const std::string key = std::format("{}", n + 1);
                 if (specsOfInterestDict.hasValue<std::string>(key)) {
                     std::string readMe = specsOfInterestDict.value<std::string>(key);
                     _specsOfInterest[n] = std::move(readMe);

@@ -255,7 +255,7 @@ nlohmann::json OptionProperty::generateAdditionalJsonDescription() const {
     nlohmann::json data;
 
     for (const Option& option : _options) {
-        data[std::to_string(option.value)] = option.description;
+        data[std::format("{}", option.value)] = option.description;
     }
 
     return { { OptionsKey, data } };
