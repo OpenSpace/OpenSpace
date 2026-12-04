@@ -415,6 +415,9 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
     }
 
     bool failed = false;
+    // Downloads that succeeded but whose files could not be put in place. These must not
+    // be stored as synchronized files so that they are retried the next time
+    std::vector<const HttpFileDownload*> unprocessedDownloads;
     for (const std::unique_ptr<HttpFileDownload>& d : downloads) {
         d->wait();
         if (!d->hasSucceeded()) {
@@ -445,6 +448,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         if (ec) {
             LERROR(std::format("Error renaming '{}' to '{}'", tempName, originalName));
             failed = true;
+            unprocessedDownloads.push_back(d.get());
         }
 
         if (_shouldUnzipFiles && originalName.extension() == ".zip") {
@@ -454,6 +458,9 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
                 (originalName.parent_path() / *_unzipFilesDestination).string() :
                 originalName.replace_extension().string();
 
+            // The zip library requires the destination folder to exist
+            std::filesystem::create_directories(dest, ec);
+
             struct zip_t* z = zip_open(source.c_str(), 0, 'r');
             const bool is64 = zip_is64(z) == 1;
             zip_close(z);
@@ -462,12 +469,16 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
                 LERROR(std::format(
                     "Error while unzipping '{}': Zip64 archives are not supported", source
                 ));
+                failed = true;
+                unprocessedDownloads.push_back(d.get());
                 continue;
             }
 
             int ret = zip_extract(source.c_str(), dest.c_str(), nullptr, nullptr);
             if (ret != 0) {
                 LERROR(std::format("Error '{}' while unzipping '{}'", ret, source));
+                failed = true;
+                unprocessedDownloads.push_back(d.get());
                 continue;
             }
 
@@ -478,7 +489,12 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
     for (const std::unique_ptr<HttpFileDownload>& d : downloads) {
         if (failed) {
             // At least one download failed, (some downloads may have succeeded)
-            if (d->hasSucceeded()) {
+            const bool isProcessed = std::find(
+                unprocessedDownloads.begin(),
+                unprocessedDownloads.end(),
+                d.get()
+            ) == unprocessedDownloads.end();
+            if (d->hasSucceeded() && isProcessed) {
                 _newSyncedFiles.push_back(d->url());
                 global::downloadEventEngine->publish(
                     d->url(),
@@ -491,7 +507,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
                     d->url(),
                     DownloadEventEngine::DownloadEvent::Type::Failed
                 );
-                LERROR(std::format("Failed to download '{}'", d->url()));
+                LERROR(std::format("Failed to synchronize '{}'", d->url()));
             }
         }
         else {
