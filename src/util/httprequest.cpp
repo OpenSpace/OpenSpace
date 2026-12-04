@@ -204,7 +204,7 @@ void HttpDownload::start(std::chrono::milliseconds timeout) {
         _isSuccessful = false;
     }
 
-    _downloadThread = std::thread([this, timeout]() {
+    _downloadThread = std::jthread([this, timeout]() {
         LTRACEC("HttpDownload", std::format("Start download '{}'", _httpRequest.url()));
 
         const bool setupSuccess = setup();

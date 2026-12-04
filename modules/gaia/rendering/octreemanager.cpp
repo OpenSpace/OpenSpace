@@ -236,13 +236,13 @@ namespace {
 
         // Recursively write children to file (in Morton order) if we're in an inner node
         if (!node.isLeaf) {
-            std::vector<std::thread> writeThreads(8);
+            std::vector<std::jthread> writeThreads(8);
             for (size_t i = 0; i < 8; i++) {
                 const std::string newOutFilePrefix =
                     std::format("{}{}", outFilePrefix, i);
                 if (threadWrites) {
                     // Divide writing to new threads to speed up the process
-                    std::thread t(
+                    std::jthread t(
                         [newOutFilePrefix, n = node.children[i]]() {
                             writeNodeToMultipleFiles(newOutFilePrefix, *n, false);
                         }
@@ -251,12 +251,6 @@ namespace {
                 }
                 else {
                     writeNodeToMultipleFiles(newOutFilePrefix, *node.children[i], false);
-                }
-            }
-            if (threadWrites) {
-                // Make sure all threads are done
-                for (int thread = 0; thread < 8; thread++) {
-                    writeThreads[thread].join();
                 }
             }
         }

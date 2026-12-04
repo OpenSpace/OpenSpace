@@ -181,7 +181,7 @@ void TcpSocketServer::listen(int port) {
     }
 
     _listening = true;
-    _serverThread = std::make_unique<std::thread>([this]() { waitForConnections(); });
+    _serverThread = std::make_unique<std::jthread>([this]() { waitForConnections(); });
 }
 
 bool TcpSocketServer::isListening() const {

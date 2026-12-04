@@ -113,8 +113,8 @@ int TcpSocket::port() const {
 }
 
 void TcpSocket::startStreams() {
-    _inputThread = std::thread([this]() { streamInput(); });
-    _outputThread = std::thread([this]() { streamOutput(); });
+    _inputThread = std::jthread([this]() { streamInput(); });
+    _outputThread = std::jthread([this]() { streamOutput(); });
 }
 
 void TcpSocket::connect() {
@@ -151,7 +151,7 @@ void TcpSocket::connect() {
     // Both threads are created here so that `_inputThread` is never assigned while
     // another thread might be joining it. The input thread waits until the output thread
     // has finished establishing the connection
-    _inputThread = std::thread([this]() {
+    _inputThread = std::jthread([this]() {
         {
             std::unique_lock lock(_inputQueueMutex);
             _inputNotifier.wait(
@@ -161,7 +161,7 @@ void TcpSocket::connect() {
         }
         streamInput();
     });
-    _outputThread = std::thread([this, addresult]() {
+    _outputThread = std::jthread([this, addresult]() {
         establishConnection(addresult);
         streamOutput();
     });

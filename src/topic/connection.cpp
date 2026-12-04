@@ -223,11 +223,11 @@ bool Connection::isAuthorized() const {
     return _isAuthorized;
 }
 
-void Connection::setThread(std::thread&& thread) {
+void Connection::setThread(std::jthread&& thread) {
     _thread = std::move(thread);
 }
 
-std::thread& Connection::thread() {
+std::jthread& Connection::thread() {
     return _thread;
 }
 

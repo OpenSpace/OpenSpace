@@ -356,7 +356,7 @@ void Astrocast::connect() {
 
     sendAuthentication();
 
-    _receiveThread = std::make_unique<std::thread>([this]() { handleCommunication(); });
+    _receiveThread = std::make_unique<std::jthread>([this]() { handleCommunication(); });
 }
 
 void Astrocast::disconnect() {

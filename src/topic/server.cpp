@@ -218,7 +218,7 @@ void Server::preSync() {
                 false,
                 serverInterface->password()
             );
-            connection->setThread(std::thread(
+            connection->setThread(std::jthread(
                 [this, connection] () { handleConnection(connection); }
             ));
             if (serverInterface->clientHasAccessWithoutPassword(address)) {

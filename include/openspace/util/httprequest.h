@@ -352,7 +352,7 @@ private:
     HttpRequest _httpRequest;
 
     /// The thread that contains the HttpRequest to download the file
-    std::thread _downloadThread;
+    std::jthread _downloadThread;
 
     /// This condition variable is used by the #wait function to be able to wait for
     /// completion of the downloading thread
