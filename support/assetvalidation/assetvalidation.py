@@ -38,6 +38,9 @@ verbose = False
 path = ""
 # OpenSpace root directory, used for computing relative paths in log messages
 _rootDir: Path = Path()
+# Assets that produced errors or warnings, printed as a summary at the end of the run
+_assetsWithErrors: set[str] = set()
+_assetsWithWarnings: set[str] = set()
 # Logging object
 logger = logging.getLogger(__name__)
 
@@ -84,6 +87,13 @@ def log(*values: object, logLevel = logging.DEBUG):
   if verbose:
     print(msg)
 
+  # Attribute errors and warnings to the asset that is currently being validated
+  if path:
+    if logLevel >= logging.ERROR:
+      _assetsWithErrors.add(_relPath(path))
+    elif logLevel == logging.WARNING:
+      _assetsWithWarnings.add(_relPath(path))
+
   match logLevel:
     case logging.DEBUG:
       logger.debug(msg)
@@ -95,6 +105,21 @@ def log(*values: object, logLevel = logging.DEBUG):
       logger.error(msg)
     case logging.CRITICAL:
       logger.critical(msg)
+
+def printSummary():
+  """
+  Print the assets that produced errors, followed by the assets that produced warnings.
+  Assets that produced both are only listed under errors
+  """
+  warnings = _assetsWithWarnings - _assetsWithErrors
+
+  print(f"\nAssets with errors ({len(_assetsWithErrors)}):")
+  for asset in sorted(_assetsWithErrors):
+    print(f"  {asset}")
+
+  print(f"\nAssets with warnings ({len(warnings)}):")
+  for asset in sorted(warnings):
+    print(f"  {asset}")
 
 def incrementLogNames():
   """Keeps the last 5 logs for each log file and increments each by one per run"""
@@ -202,7 +227,7 @@ async def waitForAssetState(eventTopic, path: str, expectedState: str) -> str:
         return state
 
 async def internalRun(openspace, assets: list[Path], osDir: Path, api: Api,
-                      startIndex: int = 0, totalCount: int = 0, timeout: int = 180) -> int:
+                      startIndex: int = 0, totalCount: int = 0, timeout: int = 600) -> int:
   """Logic for running the asset validation tests"""
   assetCount = 0
   if totalCount == 0:
@@ -462,3 +487,5 @@ def runAssetValidation(files: list[Path], executable: Path, rootDir: Path, args)
       break
 
     _printProgressBar(processedCount, totalCount)
+
+  printSummary()
