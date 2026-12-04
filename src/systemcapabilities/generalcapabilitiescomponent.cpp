@@ -38,8 +38,8 @@
 #include <Windows.h>
 #pragma comment(lib, "User32.lib")
 #pragma comment(lib, "Kernel32.lib")
-typedef void (WINAPI* PGNSI)(LPSYSTEM_INFO);
-typedef BOOL (WINAPI *PGPI)(DWORD, DWORD, DWORD, DWORD, DWORD);
+using PGNSI = void (WINAPI*)(LPSYSTEM_INFO);
+using PGPI = BOOL (WINAPI*)(DWORD, DWORD, DWORD, DWORD, DWORD);
 #else // ^^^^ WIN32 // !WIN32 vvvv
 #include <sys/types.h>
 #include <sys/sysinfo.h>

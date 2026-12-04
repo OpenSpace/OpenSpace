@@ -81,7 +81,7 @@ struct SPOUTLIBRARY
 
 
 // Handle type. In C++ language the interface type is used.
-typedef SPOUTLIBRARY* SPOUTHANDLE;
+using SPOUTHANDLE = SPOUTLIBRARY*;
 
 // Factory function that creates instances of the SPOUT object.
 extern "C" SPOUTAPI SPOUTHANDLE WINAPI GetSpout(VOID);
