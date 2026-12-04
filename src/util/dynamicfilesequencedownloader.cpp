@@ -70,7 +70,7 @@ namespace {
         if (!existingEntries.contains(fileName)) {
             std::ofstream outFile = std::ofstream(syncFilePath, std::ios::app);
             if (outFile.is_open()) {
-                outFile << filePath << std::endl;
+                outFile << filePath << "\n";
             }
         }
     }

@@ -599,7 +599,7 @@ void ScriptEngine::writeLog(const std::string& script) {
 
     // Flush after every script so that the log is complete even if the application
     // crashes
-    _logFile << script << std::endl;
+    _logFile << script << "\n" << std::flush;
 }
 
 void ScriptEngine::preSync(bool isMaster) {

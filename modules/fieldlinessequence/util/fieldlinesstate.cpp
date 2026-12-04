@@ -370,7 +370,7 @@ void FieldlinesState::saveStateToJson(const std::string& absPath) {
 
     // Write everything to file
     const int indentationSpaces = 2;
-    ofs << std::setw(indentationSpaces) << jFile << std::endl;
+    ofs << std::setw(indentationSpaces) << jFile << "\n";
 
     LINFO(std::format("Saved fieldline state to: {}{}", absPath, ext));
 }

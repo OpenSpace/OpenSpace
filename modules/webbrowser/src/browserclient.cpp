@@ -134,9 +134,9 @@ void BrowserClient::LoadHandler::OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<Ce
     // Using std::cout here instead of the logging macros as we don't want to pass the
     // error straight back to the CEF context
     std::cout << std::format(
-        "CEF load error ({}): {} for '{}'",
+        "CEF load error ({}): {} for '{}'\n",
         static_cast<int>(errorCode), errorText.ToString(), failedUrl.ToString()
-    ) << std::endl;
+    );
 }
 
 bool BrowserClient::DisplayHandler::OnCursorChange(CefRefPtr<CefBrowser>, CefCursorHandle,
@@ -215,8 +215,8 @@ bool BrowserClient::DisplayHandler::OnConsoleMessage(CefRefPtr<CefBrowser>,
     std::string_view s = Severity.contains(level) ? Severity[level] : "";
 
     std::cout << std::format(
-        "CEF console ({} {}:{}): {}", s, source.ToString(), line, message.ToString()
-    ) << std::endl;
+        "CEF console ({} {}:{}): {}\n", s, source.ToString(), line, message.ToString()
+    );
     return false;
 }
 
