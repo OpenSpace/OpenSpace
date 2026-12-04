@@ -29,6 +29,7 @@
 #include <openspace/rendering/deferredcasterlistener.h>
 
 #include <openspace/glm.h>
+#include <openspace/opengl/bufferbinding.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/rendering/shadowmapping.h>
@@ -56,6 +57,9 @@ class FramebufferRenderer final : public RaycasterListener, public Deferredcaste
 {
 public:
     virtual ~FramebufferRenderer() override = default;
+
+    // NOTE: The textures returned by the following functions are recreated whenever the
+    // rendering resolution changes, so their identifiers must not be cached
 
     /**
      * Gives access to the currently NOT used pingPongTexture. This texture is available
@@ -192,7 +196,7 @@ private:
         float blackoutTextureFactor, opengl::Texture* blackoutTexture,
         const glm::ivec4& viewport);
     void applyFXAA(const glm::ivec4& viewport);
-    void updateDownscaleTextures() const;
+    void updateDownscaleTextures();
     void writeDownscaledVolume(const glm::ivec4& viewport);
     void renderDepthMaps();
 
@@ -220,6 +224,14 @@ private:
     GLint _defaultFBO = 0;
     GLuint _vao = 0;
     GLuint _vbo = 0;
+    /// Uniform buffer with the view-space near distance of the reversed depth, shared by
+    /// all shaders. See shaders/depth.glsl
+    GLuint _depthDataBuffer = 0;
+    /// The uniform buffer binding of #_depthDataBuffer. It is created in #initialize, as
+    /// the number of available bindings is only known once there is an OpenGL context
+    std::unique_ptr<
+        opengl::BufferBinding<opengl::bufferbinding::Buffer::Uniform>
+    > _depthDataBinding;
     GLuint _exitColorTexture = 0;
     GLuint _exitDepthTexture = 0;
     GLuint _exitFramebuffer = 0;

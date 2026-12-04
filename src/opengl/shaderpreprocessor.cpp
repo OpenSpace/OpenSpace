@@ -42,7 +42,6 @@
 #include <utility>
 
 // #endfor
-// #version __CONTEXT__
 // #define __OS__
 // #include
 // #for <key>, <value> in <dictionary>
@@ -137,7 +136,6 @@ namespace {
         bool parseFor(std::string_view line);
         bool parseEndFor(std::string_view line);
         bool parseInclude(std::string_view line);
-        bool parseVersion(std::string_view line);
         bool parseOs(std::string_view line);
 
         std::string substitute(std::string_view in) const;
@@ -227,7 +225,6 @@ namespace {
                 line = std::format("{}{}{}", first, out, last);
             }
 
-            isLineProcessed |= parseVersion(line);
             isLineProcessed |= parseOs(line);
             isLineProcessed |= parseInclude(line);
             isLineProcessed |= parseFor(line);
@@ -479,37 +476,6 @@ namespace {
                 "Expected \" or <. {}", fileInfo()
             ));
         }
-    }
-
-    bool Env::parseVersion(std::string_view line) {
-        constexpr std::string_view VersionString = "#version __CONTEXT__";
-
-        trimWhitespace(line);
-
-        if (!line.starts_with(VersionString)) {
-            return false;
-        }
-
-        int major = 0;
-        int minor = 0;
-        int mask = 0;
-        glGetIntegerv(GL_MAJOR_VERSION, &major);
-        glGetIntegerv(GL_MINOR_VERSION, &minor);
-        glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &mask);
-
-        const ContextProfileMask cpm = ContextProfileMask(mask);
-        const bool isCore = cpm == ContextProfileMask::GL_CONTEXT_CORE_PROFILE_BIT;
-        const bool isCompatibility =
-            cpm == ContextProfileMask::GL_CONTEXT_COMPATIBILITY_PROFILE_BIT;
-
-        assert_msg(
-            isCore || isCompatibility,
-            "OpenGL context is neither core nor compatibility"
-        );
-
-        std::string_view t = isCore ? "core" : (isCompatibility ? "compatibility" : "");
-        _output << std::format("#version {}{}0 {}\n", major, minor, t);
-        return true;
     }
 
     bool Env::parseOs(std::string_view line) {

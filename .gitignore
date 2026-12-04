@@ -58,6 +58,8 @@ support/runner/**/__pycache__
 
 # mold GLSL, copied out of the mold vcpkg package by modules/molecule/CMakeLists.txt
 /modules/molecule/shaders/mold/
+# GDAL data, copied out of the gdal vcpkg package by modules/globebrowsing/CMakeLists.txt
+/modules/globebrowsing/gdal_data/
 
 support/codegen/tests/execution/*_codegen.cpp
 support/codegen/tests/execution_enums/*_codegen.cpp

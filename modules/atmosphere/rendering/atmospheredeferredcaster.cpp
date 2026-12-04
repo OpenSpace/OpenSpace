@@ -70,12 +70,12 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scene/scene.h>
 #include <openspace/scene/scenegraphnode.h>
+#include <openspace/util/distanceconstants.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -177,7 +177,7 @@ namespace {
     GLuint createTexture(const glm::ivec2& size, std::string_view name) {
         GLuint t = 0;
         glCreateTextures(GL_TEXTURE_2D, 1, &t);
-        glObjectLabel(GL_TEXTURE, t, static_cast<GLsizei>(name.size()), name.data());
+        glObjectLabel(GL_TEXTURE, t, name);
         glTextureStorage2D(t, 1, GL_RGB32F, size.x, size.y);
         glTextureParameteri(t, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTextureParameteri(t, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -191,7 +191,7 @@ namespace {
 
         GLuint t = 0;
         glCreateTextures(GL_TEXTURE_3D, 1, &t);
-        glObjectLabel(GL_TEXTURE, t, static_cast<GLsizei>(name.size()), name.data());
+        glObjectLabel(GL_TEXTURE, t, name);
         GLenum frmt = (components == 3) ? GL_RGB32F : GL_RGBA32F;
         glTextureStorage3D(t, 1, frmt, size.x, size.y, size.z);
         glTextureParameteri(t, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -219,8 +219,6 @@ AtmosphereDeferredcaster::AtmosphereDeferredcaster(float textureScale,
     , _shadowConfArray(std::move(shadowConfigArray))
     , _saveCalculationTextures(saveCalculatedTextures)
 {
-    std::memset(_uniformNameBuffer, '\0', sizeof(_uniformNameBuffer));
-    std::strcpy(_uniformNameBuffer, "shadowDataArray[");
     _shadowDataArrayCache.reserve(_shadowConfArray.size());
 }
 
@@ -386,16 +384,34 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
 
     // Shadow calculations
     _shadowDataArrayCache.clear();
+    const double time = data.time.j2000Seconds();
     for (ShadowConfiguration& shadowConf : _shadowConfArray) {
         // All distances and lengths in world coordinates are in meters. We need to move
         // this to view space
+        // The shadow that reaches the planet now was cast by the caster one light time
+        // earlier. Ignoring the light time would place the shadow behind its actual
+        // position. The light time between the source and the caster only has a
+        // negligible effect and is ignored
+        
         double lt = 0.0;
+        const glm::dvec3 currentCasterPos = SpiceManager::ref().targetPosition(
+            shadowConf.caster.first,
+            "SSB",
+            "GALACTIC",
+            {},
+            time,
+            lt
+        ) * KilometerToMeter;
+        const double lightTime =
+            glm::length(currentCasterPos - data.modelTransform.translation) /
+            distanceconstants::LightSecond;
+
         const glm::dvec3 sourcePos = SpiceManager::ref().targetPosition(
             shadowConf.source.first,
             "SSB",
             "GALACTIC",
             {},
-            data.time.j2000Seconds(),
+            time - lightTime,
             lt
         ) * KilometerToMeter;
         const glm::dvec3 casterPos = SpiceManager::ref().targetPosition(
@@ -403,9 +419,9 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
             "SSB",
             "GALACTIC",
             {},
-            data.time.j2000Seconds(),
+            time - lightTime,
             lt
-        )* KilometerToMeter;
+        ) * KilometerToMeter;
 
         SceneGraphNode* sourceNode = sceneGraphNode(shadowConf.source.first);
         if (!sourceNode) {
@@ -456,8 +472,8 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
         {
             // The current caster is shadowing the current planet
             shadow = {
-                .umbra = shadow.radiusCaster * scLength /
-                         (shadow.radiusSource - shadow.radiusCaster),
+                .umbra = actualCasterRadius * scLength /
+                         (actualSourceRadius - actualCasterRadius),
                 .penumbra = xpTest,
                 .radiusSource = actualSourceRadius,
                 .radiusCaster = actualCasterRadius,
@@ -469,28 +485,22 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
         _shadowDataArrayCache.push_back(shadow);
     }
 
-    // _uniformNameBuffer[0..15] = "shadowDataArray["
-    unsigned int counter = 0;
-    for (const ShadowRenderingStruct& sd : _shadowDataArrayCache) {
-        // Add the counter
-        char* bf = std::format_to(_uniformNameBuffer + 16, "{}", counter);
+    assert_msg(
+        _shadowDataArrayCache.size() <= _shadowUniformLocations.size(),
+        "Uniform locations were not cached for all shadow configurations"
+    );
+    for (size_t i = 0; i < _shadowDataArrayCache.size(); i++) {
+        const ShadowRenderingStruct& sd = _shadowDataArrayCache[i];
+        const ShadowUniformLocations& loc = _shadowUniformLocations[i];
 
-        std::strcpy(bf, "].isShadowing\0");
-        program.setUniform(_uniformNameBuffer, sd.isShadowing);
-
+        program.setUniform(loc.isShadowing, sd.isShadowing);
         if (sd.isShadowing) {
-            std::strcpy(bf, "].xp\0");
-            program.setUniform(_uniformNameBuffer, sd.penumbra);
-            std::strcpy(bf, "].xu\0");
-            program.setUniform(_uniformNameBuffer, sd.umbra);
-            std::strcpy(bf, "].rc\0");
-            program.setUniform(_uniformNameBuffer, sd.radiusCaster);
-            std::strcpy(bf, "].sourceCasterVec\0");
-            program.setUniform(_uniformNameBuffer, sd.sourceCasterVec);
-            std::strcpy(bf, "].casterPositionVec\0");
-            program.setUniform(_uniformNameBuffer, sd.casterPositionVec);
+            program.setUniform(loc.xp, sd.penumbra);
+            program.setUniform(loc.xu, sd.umbra);
+            program.setUniform(loc.rc, sd.radiusCaster);
+            program.setUniform(loc.sourceCasterVec, sd.sourceCasterVec);
+            program.setUniform(loc.casterPositionVec, sd.casterPositionVec);
         }
-        counter++;
     }
     program.setUniform(_uniformCache.hardShadows, _hardShadowsEnabled);
 }
@@ -521,6 +531,25 @@ std::filesystem::path AtmosphereDeferredcaster::helperPath() const {
 
 void AtmosphereDeferredcaster::initializeCachedVariables(opengl::ProgramObject& program) {
     opengl::updateUniformLocations(program, _uniformCache);
+
+    _shadowUniformLocations.clear();
+    _shadowUniformLocations.reserve(_shadowConfArray.size());
+    for (size_t i = 0; i < _shadowConfArray.size(); i++) {
+        auto location = [&program, i](std::string_view member) {
+            return program.uniformLocation(
+                std::format("shadowDataArray[{}].{}", i, member)
+            );
+        };
+
+        _shadowUniformLocations.push_back({
+            .isShadowing = location("isShadowing"),
+            .xp = location("xp"),
+            .xu = location("xu"),
+            .rc = location("rc"),
+            .sourceCasterVec = location("sourceCasterVec"),
+            .casterPositionVec = location("casterPositionVec")
+        });
+    }
 }
 
 void AtmosphereDeferredcaster::setModelTransform(glm::dmat4 transform) {

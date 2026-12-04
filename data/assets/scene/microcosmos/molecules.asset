@@ -1,7 +1,3 @@
-local moleculeDb = "https://home.thissma.fr/moldata/"
-
-
-
 local moleculeO2 = asset.resource({
   Name = "Molecule O2",
   Type = "HttpSynchronization",

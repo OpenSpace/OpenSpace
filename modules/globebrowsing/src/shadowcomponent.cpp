@@ -45,42 +45,48 @@ namespace {
 
     constexpr std::string_view _loggerCat = "ShadowComponent";
 
-    constexpr Property::PropertyInfo EnabledInfo = {
-        "Enabled",
-        "Enabled",
-        "Enable/Disable Shadows.",
-        Property::Visibility::User
+    constexpr BoolPropertyInfo EnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Enabled",
+        .description = "Enable/Disable Shadows.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = true
+        }
     };
 
-    constexpr Property::PropertyInfo SaveDepthTextureInfo = {
-        "SaveDepthTextureInfo",
-        "Save depth texture",
-        "Debug.",
-        Property::Visibility::AdvancedUser
+    constexpr TriggerPropertyInfo SaveDepthTextureInfo = {
+        .identifier = "SaveDepthTextureInfo",
+        .name = "Save depth texture",
+        .description = "Debug.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo DistanceFractionInfo = {
-        "DistanceFraction",
-        "Distance fraction",
-        "Distance fraction of original distance from light source to the globe to be "
-        "considered as the new light source distance.",
-        Property::Visibility::AdvancedUser
+    constexpr IntPropertyInfo DistanceFractionInfo = {
+        .identifier = "DistanceFraction",
+        .name = "Distance fraction",
+        .description = "Distance fraction of original distance from light source to the "
+            "globe to be considered as the new light source distance.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = 20,
+            .minMax = { 1, 10000 }
+        }
     };
 
-    constexpr Property::PropertyInfo DepthMapSizeInfo = {
-        "DepthMapSize",
-        "Depth map size",
-        "The depth map size in pixels. You must entry the width and height values.",
-        Property::Visibility::AdvancedUser
+    constexpr TriggerPropertyInfo DepthMapSizeInfo = {
+        .identifier = "DepthMapSize",
+        .name = "Depth map size",
+        .description = "The depth map size in pixels. You must entry the width and "
+            "height values.",
+        .visibility = Visibility::AdvancedUser
     };
 
     struct [[codegen::Dictionary(ShadowComponent)]] Parameters {
-        // [[codegen::verbatim(DistanceFractionInfo.description)]]
-        std::optional<int> distanceFraction;
+        std::optional<int> distanceFraction [[codegen::Info(DistanceFractionInfo)]];
 
-        // [[codegen::verbatim(DepthMapSizeInfo.description)]]
         std::optional<glm::ivec2> depthMapSize
-            [[codegen::greater(glm::ivec2(1280, 720))]];
+            [[codegen::Info(DepthMapSizeInfo), codegen::greater(glm::ivec2(1280, 720))]];
     };
 } // namespace
 #include "shadowcomponent_codegen.cpp"
@@ -94,8 +100,8 @@ Documentation ShadowComponent::Documentation() {
 ShadowComponent::ShadowComponent(const Dictionary& dictionary)
     : PropertyOwner({ "ShadowsComponent" })
     , _saveDepthTexture(SaveDepthTextureInfo)
-    , _distanceFraction(DistanceFractionInfo, 20, 1, 10000)
-    , _enabled(EnabledInfo, true)
+    , _distanceFraction(DistanceFractionInfo)
+    , _enabled(EnabledInfo)
 {
     using filesystem::File;
 
@@ -205,8 +211,8 @@ RenderData ShadowComponent::begin(const RenderData& data) {
     glViewport(0, 0, _shadowDepthTextureWidth, _shadowDepthTextureHeight);
 
     glBindFramebuffer(GL_FRAMEBUFFER, _shadowFBO);
-    glClearDepth(1.f);
-    glDepthFunc(GL_LEQUAL);
+    // The depth function and clear value come from the reversed depth convention that
+    // is active while the scene is rendered
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.f, 0.f, 0.f, 0.f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -270,7 +276,6 @@ void ShadowComponent::createShadowFBO() {
 
 void ShadowComponent::updateDepthTexture() const {
     glBindTexture(GL_TEXTURE_2D, _shadowDepthTexture);
-
     glTexImage2D(
         GL_TEXTURE_2D,
         0,
@@ -282,12 +287,13 @@ void ShadowComponent::updateDepthTexture() const {
         GL_FLOAT,
         nullptr
     );
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
     glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-    constexpr glm::vec4 ShadowBorder = glm::vec4(1.f);
+    constexpr glm::vec4 ShadowBorder = glm::vec4(0.f);
     glTextureParameterfv(
         _shadowDepthTexture,
         GL_TEXTURE_BORDER_COLOR,
@@ -298,23 +304,12 @@ void ShadowComponent::updateDepthTexture() const {
         GL_TEXTURE_COMPARE_MODE,
         GL_COMPARE_REF_TO_TEXTURE
     );
-    glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glTextureParameteri(_shadowDepthTexture, GL_TEXTURE_COMPARE_FUNC, GL_GEQUAL);
 }
 
 void ShadowComponent::buildDDepthTexture() {
     glCreateTextures(GL_TEXTURE_2D, 1, &_dDepthTexture);
-    glBindTexture(GL_TEXTURE_2D, _dDepthTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        1,
-        1,
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
-    );
+    glTextureStorage2D(_dDepthTexture, 1, GL_DEPTH_COMPONENT32F, 1, 1);
 
     glTextureParameteri(_dDepthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTextureParameteri(_dDepthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);

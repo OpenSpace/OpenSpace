@@ -44,10 +44,10 @@ namespace openspace::opengl {
  * This class is a wrapper for an OpenGL program object storing an array of OpenGL
  * shaders. The usual restrictions for shader objects as described in the OpenGL and GLSL
  * language specifications apply. The ProgramObject can have a `name` that is used in the
- * logging feature and as an OpenGL object label, if OpenGL > 4.3 is available. Before the
- * ProgramObject can be used, ShaderObject%s have to be attached, the ShaderObject%s have
- * to be compiled (#compileShaderObjects will compile all attached ShaderObject%s) and the
- * ProgramObject has to be linked before it can be used (using #activate and #deactivate).
+ * logging feature and as an OpenGL object label. Before the ProgramObject can be used,
+ * ShaderObject%s have to be attached, the ShaderObject%s have to be compiled
+ * (#compileShaderObjects will compile all attached ShaderObject%s) and the ProgramObject
+ * has to be linked before it can be used (using #activate and #deactivate).
  * If the OpenGL name of the ProgramObject is required, it is available as an overloaded
  * operator to an `GLuint` type. The copy constructor and the assignment operation will
  * perform deep copies of the attached ShaderObject%s. When setting uniforms, attributes,
@@ -1059,6 +1059,141 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat2x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x3fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat2x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x4fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat2x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x2fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat3x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat3x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x4fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat3x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x2fv`.
+     *
+     * \param name The name of the uniform in the ShaderObjects
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat4x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x3fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat4x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4fv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::mat4x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
      * Locates and sets the uniform(s) \p name with the passed value \p value. Returns
      * `true` if the initial uniform could be found; `false` otherwise. Will call the
      * OpenGL function `glProgramUniformMatrix2dv`.
@@ -1191,6 +1326,141 @@ public:
      * \pre \p name must not be empty
      */
     void setUniform(const std::string& name, const glm::dmat4x4& value,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat2x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x3dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat2x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x4dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat2x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x2dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat3x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat3x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x4dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat3x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x2dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat4x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x3dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat4x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Locates and sets the uniform(s) \p name with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4dv`.
+     *
+     * \param name The name of the uniform in the ShaderObject%s
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p name must not be empty
+     */
+    void setUniform(const std::string& name, const std::vector<glm::dmat4x4>& values,
         Transpose transpose = Transpose::No) const;
 
     /**
@@ -1849,6 +2119,141 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix2fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat2x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x3fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat2x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x4fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat2x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x2fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat3x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat3x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x4fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat3x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x2fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat4x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x3fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat4x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4fv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::mat4x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
      * Sets the uniform(s) located at \p location with the passed value \p value. Returns
      * `true` if the initial uniform could be found; `false` otherwise. Will call the
      * OpenGL function `glProgramUniformMatrix2dv`.
@@ -1984,6 +2389,141 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
+    * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+    * `true` if the initial uniform could be found; `false` otherwise. Will call the
+    * OpenGL function `glProgramUniformMatrix2dv`.
+    *
+    * \param location The location of the uniform retrieved from #uniformLocation
+    * \param values The values the uniform(s) should be set to
+    * \param transpose Transpose::Yes if the matrix should be set in row major order,
+    *        Transpose::No if the matrix is in column major order
+    *
+    * \pre \p location must not be `-1`
+    */
+    void setUniform(GLint location, const std::vector<glm::dmat2x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x3dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat2x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix2x4dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat2x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x2dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat3x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat3x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix3x4dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat3x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x2dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat4x2>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4x3dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat4x3>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
+     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
+     * `true` if the initial uniform could be found; `false` otherwise. Will call the
+     * OpenGL function `glProgramUniformMatrix4dv`.
+     *
+     * \param location The location of the uniform retrieved from #uniformLocation
+     * \param values The values the uniform(s) should be set to
+     * \param transpose Transpose::Yes if the matrix should be set in row major order,
+     *        Transpose::No if the matrix is in column major order
+     *
+     * \pre \p location must not be `-1`
+     */
+    void setUniform(GLint location, const std::vector<glm::dmat4x4>& values,
+        Transpose transpose = Transpose::No) const;
+
+    /**
      * Locates and sets the SSBO \p name with the passed \p binding. Returns `true` if the
      * block could be found; `false` otherwise. Will call the OpenGL function
      * `glGetUniformBlockIndex`.
@@ -2005,6 +2545,36 @@ public:
      * \param binding The binding the block should be bound to
      */
     void setSsboBinding(GLuint index, GLuint binding) const;
+
+    /**
+     * Locates and sets the uniform block \p name with the passed \p binding. Returns
+     * `true` if the block could be found; `false` otherwise. Will call the OpenGL
+     * functions `glGetUniformBlockIndex` and `glUniformBlockBinding`.
+     *
+     * \param name The name of the uniform block in the ShaderObject%s
+     * \param binding The uniform buffer binding the block should be bound to
+     * \return `true` if the block was successfully located, `false` otherwise
+     */
+    bool setUniformBlockBinding(std::string_view name, GLuint binding) const;
+
+    /**
+     * Registers a uniform block that is shared by all ProgramObject%s. Every
+     * ProgramObject that is linked after this call and that contains a uniform block
+     * called \p name gets that block bound to \p binding. This means that the binding
+     * does not have to be hardcoded in the shader source.
+     *
+     * \param name The name of the uniform block
+     * \param binding The uniform buffer binding the block should be bound to
+     */
+    static void addSharedUniformBlock(std::string name, GLuint binding);
+
+    /**
+     * Removes a uniform block that was registered with #addSharedUniformBlock.
+     * ProgramObject%s that are linked after this call no longer have the block bound.
+     *
+     * \param name The name of the uniform block
+     */
+    static void removeSharedUniformBlock(std::string_view name);
 
     /**
      * Enables and disables the logging of a warning if the location of an attribute can

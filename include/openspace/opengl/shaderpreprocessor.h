@@ -46,6 +46,7 @@ public:
     void setDictionary(Dictionary dictionary);
     void setCallback(ShaderChangedCallback changeCallback);
     std::string process();
+
     std::string includedFiles() const;
 
     /**
