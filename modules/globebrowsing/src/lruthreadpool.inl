@@ -87,7 +87,7 @@ LRUThreadPool<KeyType>::~LRUThreadPool() {
 template <typename KeyType>
 void LRUThreadPool<KeyType>::enqueue(std::function<void()> f, KeyType key) {
     {
-        const std::unique_lock lock(_queueMutex);
+        const std::scoped_lock lock(_queueMutex);
 
         // Add the task
         //_queuedTasks.put(key, f);
@@ -106,7 +106,7 @@ void LRUThreadPool<KeyType>::enqueue(std::function<void()> f, KeyType key) {
 
 template <typename KeyType>
 bool LRUThreadPool<KeyType>::touch(KeyType key) {
-    const std::unique_lock lock(_queueMutex);
+    const std::scoped_lock lock(_queueMutex);
     return _queuedTasks.touch(key);
 }
 
@@ -114,7 +114,7 @@ template <typename KeyType>
 std::vector<KeyType> LRUThreadPool<KeyType>::getUnqueuedTasksKeys() {
     std::vector<KeyType> toReturn = _unqueuedTasks;
     {
-        const std::unique_lock lock(_queueMutex);
+        const std::scoped_lock lock(_queueMutex);
         _unqueuedTasks.clear();
     }
     return toReturn;
@@ -124,7 +124,7 @@ template <typename KeyType>
 std::vector<KeyType> LRUThreadPool<KeyType>::getQueuedTasksKeys() {
     std::vector<KeyType> queuedTasks;
     {
-        const std::unique_lock lock(_queueMutex);
+        const std::scoped_lock lock(_queueMutex);
         while (!_queuedTasks.isEmpty()) {
             queuedTasks.push_back(_queuedTasks.popMRU().first);
         }
@@ -134,7 +134,7 @@ std::vector<KeyType> LRUThreadPool<KeyType>::getQueuedTasksKeys() {
 
 template <typename KeyType>
 void LRUThreadPool<KeyType>::clearEnqueuedTasks() {
-    const std::unique_lock lock(_queueMutex);
+    const std::scoped_lock lock(_queueMutex);
     _queuedTasks.clear();
 }
 

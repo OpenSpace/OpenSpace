@@ -63,13 +63,13 @@ const T& SyncData<T>::data() const {
 
 template <class T>
 void SyncData<T>::encode(SyncBuffer* syncBuffer) {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     syncBuffer->encode(_data);
 }
 
 template <class T>
 void SyncData<T>::decode(SyncBuffer* syncBuffer) {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     syncBuffer->decode(_doubleBufferedData);
 }
 
@@ -77,7 +77,7 @@ template <class T>
 void SyncData<T>::postSync(bool isMaster) {
     // Apply synced update
     if (!isMaster) {
-        const std::unique_lock lock(_mutex);
+        const std::scoped_lock lock(_mutex);
         _data = _doubleBufferedData;
     }
 }

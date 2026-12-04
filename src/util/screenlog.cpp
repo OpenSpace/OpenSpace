@@ -36,7 +36,7 @@ ScreenLog::ScreenLog(std::chrono::seconds timeToLive, LogLevel logLevel)
 }
 
 void ScreenLog::removeExpiredEntries() {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     const auto t = std::chrono::steady_clock::now();
 
     std::erase_if(
@@ -48,7 +48,7 @@ void ScreenLog::removeExpiredEntries() {
 void ScreenLog::log(LogLevel level, std::string_view category, std::string_view message) {
     ZoneScoped;
 
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     if (level >= _logLevel) {
         _entries.push_back({
             level,

@@ -622,7 +622,7 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
             std::optional<ImageMetadata> im = parseJ2kMetadata(seqPath);
 
             if (im.has_value()) {
-                std::lock_guard lock(spiceAndPushMutex);
+                std::scoped_lock lock(spiceAndPushMutex);
                 result[instrumentName].addKeyframe(
                     global::timeManager->time().convertTime(dateTime),
                     std::move(*im)
@@ -642,7 +642,7 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
 
         size_t done = ++count;
         if (done % 20 == 0) { // Reduce spam on the callback
-            std::lock_guard lock(onProgressMutex);
+            std::scoped_lock lock(onProgressMutex);
             onProgress(done / static_cast<float>(totalImages));
         }
     };

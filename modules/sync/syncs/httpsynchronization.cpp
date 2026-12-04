@@ -323,7 +323,7 @@ HttpSynchronization::trySyncFromUrl(std::string url, std::stop_token stopToken) 
                 return !stopToken.stop_requested();
             }
 
-            const std::unique_lock lock(mutex);
+            const std::scoped_lock lock(mutex);
 
             sizeData[line] = {
                 .downloadedBytes = downloadedBytes,

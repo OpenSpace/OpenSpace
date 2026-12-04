@@ -94,7 +94,7 @@ ThreadPool::~ThreadPool() {
 // Add new work item to the pool
 void ThreadPool::enqueue(std::function<void()> f) {
     {
-        const std::unique_lock lock(_queueMutex);
+        const std::scoped_lock lock(_queueMutex);
 
         // Add the task
         _tasks.push_back(std::move(f));
@@ -105,12 +105,12 @@ void ThreadPool::enqueue(std::function<void()> f) {
 }
 
 void ThreadPool::clearTasks() {
-    const std::unique_lock lock(_queueMutex);
+    const std::scoped_lock lock(_queueMutex);
     _tasks.clear();
 }
 
 bool ThreadPool::hasOutstandingTasks() const {
-    const std::unique_lock lock(_queueMutex);
+    const std::scoped_lock lock(_queueMutex);
     return !_tasks.empty();
 }
 

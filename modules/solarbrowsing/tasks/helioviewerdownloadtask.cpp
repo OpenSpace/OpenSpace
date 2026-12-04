@@ -242,7 +242,7 @@ void HelioviewerDownloadTask::perform(const Task::ProgressCallback& progressCall
             if (std::filesystem::exists(absPath(outFilename))) {
                 size_t done = ++i;
                 {
-                    std::lock_guard lock(progressMutex);
+                    std::scoped_lock lock(progressMutex);
                     progressCallback(done / static_cast<float>(totalFrames));
                 }
                 return;
@@ -259,7 +259,7 @@ void HelioviewerDownloadTask::perform(const Task::ProgressCallback& progressCall
 
             size_t done = ++i;
             {
-                std::lock_guard lock(progressMutex);
+                std::scoped_lock lock(progressMutex);
                 progressCallback(done / static_cast<float>(totalFrames));
             }
         }

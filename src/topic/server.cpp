@@ -307,7 +307,7 @@ void Server::handleConnection(const std::shared_ptr<Connection>& connection) {
 void Server::consumeMessages() {
     ZoneScoped;
 
-    const std::unique_lock lock(_messageQueueMutex);
+    const std::scoped_lock lock(_messageQueueMutex);
     while (!_messageQueue.empty()) {
         const Message& m = _messageQueue.front();
         if (const std::shared_ptr<Connection>& c = m.connection.lock()) {

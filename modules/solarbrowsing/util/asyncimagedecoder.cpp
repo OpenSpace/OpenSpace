@@ -50,7 +50,7 @@ AsyncImageDecoder::~AsyncImageDecoder() {
 
 void AsyncImageDecoder::requestDecode(DecodeRequest request) {
     {
-        std::lock_guard lock(_queueMutex);
+        std::scoped_lock lock(_queueMutex);
         const std::string key = std::format(
             "{}_ds_{}", request.metadata.filePath, request.downsamplingLevel
         );
@@ -117,7 +117,7 @@ void AsyncImageDecoder::decodeRequest(const DecodeRequest& request) {
 
     // Once the callback is finished we're done with the request and can remove it
     {
-        std::lock_guard lock(_queueMutex);
+        std::scoped_lock lock(_queueMutex);
         const std::string key = std::format(
             "{}_ds_{}", request.metadata.filePath, request.downsamplingLevel
         );

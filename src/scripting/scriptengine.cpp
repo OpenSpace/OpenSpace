@@ -605,7 +605,7 @@ void ScriptEngine::writeLog(const std::string& script) {
 void ScriptEngine::preSync(bool isMaster) {
     ZoneScoped;
 
-    const std::unique_lock lock(_clientScriptsMutex);
+    const std::scoped_lock lock(_clientScriptsMutex);
     if (isMaster) {
         while (!_incomingScripts.empty()) {
             Script item = std::move(_incomingScripts.front());
@@ -653,7 +653,7 @@ void ScriptEngine::encode(SyncBuffer* syncBuffer) {
 void ScriptEngine::decode(SyncBuffer* syncBuffer) {
     ZoneScoped;
 
-    const std::unique_lock lock(_clientScriptsMutex);
+    const std::scoped_lock lock(_clientScriptsMutex);
     size_t nScripts;
     syncBuffer->decode(nScripts);
 
@@ -681,7 +681,7 @@ void ScriptEngine::postSync(bool isMaster) {
         }
     }
     else {
-        const std::unique_lock lock(_clientScriptsMutex);
+        const std::scoped_lock lock(_clientScriptsMutex);
         while (!_clientScriptQueue.empty()) {
             // Remove the script before running it so that a throwing script can not
             // cause this loop to run forever

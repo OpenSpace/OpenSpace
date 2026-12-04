@@ -318,7 +318,7 @@ namespace {
                 );
 
                 if (isMatch) {
-                    std::unique_lock lock(mutex);
+                    std::scoped_lock lock(mutex);
                     matches.push_back(prop);
                 }
             }
@@ -375,7 +375,7 @@ namespace {
                     }
                 }
 
-                std::unique_lock lock(mutex);
+                std::scoped_lock lock(mutex);
                 matches.push_back(propOwner);
             }
         );

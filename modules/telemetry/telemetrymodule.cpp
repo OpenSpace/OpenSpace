@@ -241,7 +241,7 @@ void TelemetryModule::internalInitialize(const Dictionary& dictionary) {
         global::callback::postSyncPreDraw->emplace_back([this]() {
             // Tell the telemetry thread that a new frame is starting
             {
-                const std::lock_guard lock(mutexLock);
+                const std::scoped_lock lock(mutexLock);
                 _hasNewFrame = true;
             }
             syncToMain.notify_one();

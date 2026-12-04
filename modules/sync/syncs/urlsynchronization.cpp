@@ -245,7 +245,7 @@ bool UrlSynchronization::isEachFileValid() {
 
     if (ossyncVersion == "1.0") {
         // We need to mutex-protect the access to the time conversion for now
-        const std::unique_lock lock(_mutex);
+        const std::scoped_lock lock(_mutex);
 
         openspace::getline(file >> std::ws, line);
         const std::string& fileIsValidToDate = line;
@@ -285,7 +285,7 @@ bool UrlSynchronization::isEachFileValid() {
 
 void UrlSynchronization::createSyncFile(bool) const {
     // We need to mutex-protect the access to the time conversion for now
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
 
     std::filesystem::path dir = directory();
     std::filesystem::create_directories(dir);
@@ -373,7 +373,7 @@ bool UrlSynchronization::trySyncUrls(std::stop_token stopToken) {
                     return !stopToken.stop_requested();
                 }
 
-                const std::unique_lock lock(fileSizeMutex);
+                const std::scoped_lock lock(fileSizeMutex);
                 sizeData[url] = { downloadedBytes, totalBytes };
 
                 _nTotalBytesKnown = true;

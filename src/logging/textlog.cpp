@@ -99,12 +99,12 @@ void TextLog::log(LogLevel level, std::string_view category, std::string_view me
 }
 
 void TextLog::flush() {
-    const std::unique_lock lock(_fileMutex);
+    const std::scoped_lock lock(_fileMutex);
     _file.flush();
 }
 
 void TextLog::writeLine(std::string_view line) {
-    const std::unique_lock lock(_fileMutex);
+    const std::scoped_lock lock(_fileMutex);
     _file << line;
 }
 

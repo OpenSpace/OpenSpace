@@ -393,7 +393,7 @@ RawTileDataReader::RawTileDataReader(std::string filePath, TileTextureInitData i
 }
 
 RawTileDataReader::~RawTileDataReader() {
-    const std::unique_lock lock(_datasetLock);
+    const std::scoped_lock lock(_datasetLock);
     if (_dataset) {
         GDALClose(_dataset);
         _dataset = nullptr;
@@ -573,7 +573,7 @@ void RawTileDataReader::initialize() {
 }
 
 void RawTileDataReader::reset() {
-    const std::unique_lock lock(_datasetLock);
+    const std::scoped_lock lock(_datasetLock);
     _maxChunkLevel = -1;
     if (_dataset) {
         GDALClose(_dataset);
