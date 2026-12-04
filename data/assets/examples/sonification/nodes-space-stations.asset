@@ -14,7 +14,7 @@
 -- https://docs.openspaceproject.com/latest/creating-data-assets/modules/telemetry/sonification.html
 
 asset.require("scene/solarsystem/planets/earth/satellites/iss/iss")
-asset.require("scene/solarsystem/planets/earth/satellites/misc/tiangong")
+asset.require("scene/solarsystem/planets/earth/satellites/tiangong/tiangong")
 
 asset.onInitialize(function ()
   openspace.telemetry.addNodes({ "ISS", "Tiangong" })

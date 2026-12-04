@@ -19,8 +19,8 @@ local TileProvider = {
   Enabled = true,
   LevelTileProviders = {
     {
-      -- Show only a cloud layer for the first 3 layers (2, 3, 4)
-      MaxLevel = 4,
+      -- Show only a cloud layer for the first 2 layers (2, 3)
+      MaxLevel = 3,
       TileProvider = {
         Identifier = "Blue_Marble_Clouds",
         FilePath = images .. "earth_clouds.jpg"

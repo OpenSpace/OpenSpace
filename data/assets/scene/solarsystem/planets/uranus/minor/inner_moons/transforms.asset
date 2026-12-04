@@ -288,7 +288,7 @@ asset.onDeinitialize(function()
   openspace.removeSceneGraphNode(PerditaPosition)
   openspace.removeSceneGraphNode(PuckPosition)
   openspace.removeSceneGraphNode(MabPosition)
-  openspace.addSceneGraphNode(S2025U1Position)
+  openspace.removeSceneGraphNode(S2025U1Position)
 end)
 
 asset.export(CordeliaPosition)

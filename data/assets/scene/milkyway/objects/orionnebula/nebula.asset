@@ -1,5 +1,6 @@
 local sunAsset = asset.require("scene/solarsystem/sun/transforms")
 local transforms = asset.require("./transforms")
+local ssb = asset.require("scene/solarsystem/sun/transforms")
 
 
 
@@ -24,7 +25,7 @@ local NebulaHolder = {
       Attached = "OrionNebulaHolder",
       XAxis = { 1.0, 1.0, 0.51 },
       XAxisOrthogonal = true,
-      YAxis = "Sun",
+      YAxis = ssb.SolarSystemBarycenter.Identifier,
       YAxisInverted = false
     }
   },
