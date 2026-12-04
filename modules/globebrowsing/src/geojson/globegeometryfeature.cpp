@@ -53,6 +53,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <span>
@@ -462,8 +463,12 @@ std::optional<std::vector<double>> GlobeGeometryFeature::checkHeightMapChange(
 void GlobeGeometryFeature::applyHeightUpdate(std::vector<double> newControlHeights) {
     for (RenderFeature& f : _renderFeatures) {
         if (f.vertices.empty()) {
-            // Height data was skipped at build time (not in RelativeToGround mode)
-            continue;
+            // The geodetic position of every vertex is only needed here, so it is
+            // computed on the first re-sample instead of at build time
+            computeGeodeticVertices(f);
+            if (f.vertices.empty()) {
+                continue;
+            }
         }
         f.heights = heightMapHeightsFromGeodetic2List(_globe, f.vertices);
         for (const float h : f.heights) {
@@ -477,10 +482,31 @@ void GlobeGeometryFeature::applyHeightUpdate(std::vector<double> newControlHeigh
     _lastControlHeights = std::move(newControlHeights);
 }
 
+void GlobeGeometryFeature::computeGeodeticVertices(RenderFeature& feature) const {
+    if (feature.batchHandle == rendering::MultiDrawBatch::InvalidHandle ||
+        feature.nVertices == 0)
+    {
+        return;
+    }
+
+    // The positions are the first three floats of each vertex in the first stream of
+    // every batch; the stride differs between the batches
+    const std::span<const std::byte> data =
+        batchForRenderType(feature.type)->streamData(feature.batchHandle, 0);
+    const size_t stride = data.size() / feature.nVertices;
+
+    feature.vertices.reserve(feature.nVertices);
+    for (size_t i = 0; i < feature.nVertices; i++) {
+        glm::vec3 position;
+        std::memcpy(&position, data.data() + i * stride, sizeof(glm::vec3));
+        feature.vertices.push_back(_globe.ellipsoid().cartesianToGeodetic2(position));
+    }
+}
+
 size_t GlobeGeometryFeature::heightVertexCount() const {
     size_t count = 0;
     for (const RenderFeature& f : _renderFeatures) {
-        count += f.vertices.size();
+        count += f.nVertices;
     }
     return count;
 }
@@ -804,8 +830,6 @@ void GlobeGeometryFeature::initializeRenderFeature(RenderFeature& feature,
     }
 
     if (useHeightMap()) {
-        feature.vertices = geodetic2FromVertexList(_globe, vertices);
-
         if (_pendingHeightsValid &&
             _pendingHeightsCursor < _pendingCachedHeights.size() &&
             _pendingCachedHeights[_pendingHeightsCursor].size() == vertices.size())
@@ -825,9 +849,9 @@ void GlobeGeometryFeature::initializeRenderFeature(RenderFeature& feature,
         }
     }
     else {
-        // The heights are only consumed by the shaders in RelativeToGround mode, so
-        // skip the retained geodetic copies. A change of the altitude mode marks the
-        // component's data dirty, which rebuilds the geometry
+        // The heights are only consumed by the shaders in RelativeToGround mode. If the
+        // altitude mode changes later, the refinement sweep of the component fills
+        // them in
         feature.heights.assign(vertices.size(), 0.f);
     }
 

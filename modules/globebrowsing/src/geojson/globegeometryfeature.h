@@ -348,6 +348,13 @@ private:
     std::vector<double> getCurrentReferencePointsHeights() const;
 
     /**
+     * Fill in the geodetic position of each vertex of \p feature from the positions
+     * that its batch retains. They are needed to sample the height map and are
+     * computed when the heights are sampled for the first time.
+     */
+    void computeGeodeticVertices(RenderFeature& feature) const;
+
+    /**
      * Buffer the dynamic height data for the vertices, based on the height map.
      */
     void bufferDynamicHeightData(const RenderFeature& feature);

@@ -101,6 +101,13 @@ public:
         std::span<const std::byte> data);
 
     /**
+     * Returns the retained data of one stream of a draw, as it was given to #addDraw
+     * or last written by #updateStreamRange. The span is valid until the draw is
+     * removed or another draw is added.
+     */
+    std::span<const std::byte> streamData(DrawHandle handle, GLuint streamIndex) const;
+
+    /**
      * Allow #endFrame to merge queued draws that are adjacent in the committed vertex
      * buffers, belong to the same group and have byte-identical records into a single
      * sub-draw. Merging is opportunistic (non-contiguous draws are simply not merged)

@@ -213,6 +213,18 @@ void MultiDrawBatch::updateStreamRange(DrawHandle handle, GLuint streamIndex,
     }
 }
 
+std::span<const std::byte> MultiDrawBatch::streamData(DrawHandle handle,
+                                                      GLuint streamIndex) const
+{
+    assert_msg(
+        handle < _draws.size() && _draws[handle].isActive,
+        "Invalid draw handle"
+    );
+    assert_msg(streamIndex < _streams.size(), "Invalid stream index");
+
+    return _draws[handle].streamData[streamIndex];
+}
+
 void MultiDrawBatch::setCoalescingEnabled(bool enabled) {
     _shouldCoalesce = enabled;
 }

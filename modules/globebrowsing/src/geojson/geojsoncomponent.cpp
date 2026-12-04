@@ -424,10 +424,17 @@ GeoJsonComponent::GeoJsonComponent(const Dictionary& dictionary, RenderableGlobe
     _defaultProperties.tessellation.distance.onChange([this]() { _dataIsDirty = true; });
 
     // Extrusion wall geometry is only built when actually drawn, so a toggle of the
-    // extrude property requires a geometry rebuild. The same applies to the per-vertex
-    // height map data, which is only computed in RelativeToGround altitude mode
+    // extrude property requires a geometry rebuild
     _defaultProperties.extrude.onChange([this]() { _dataIsDirty = true; });
-    _defaultProperties.altitudeModeOption.onChange([this]() { _dataIsDirty = true; });
+    _defaultProperties.altitudeModeOption.onChange([this]() {
+        // The vertex positions are the same in every altitude mode, so the geometry
+        // is kept. Only the heights from the height map may be missing; the
+        // refinement sweep samples them, spread over the next frames
+        _forceResampleAll = true;
+        _heightSweepActive = true;
+        _heightSweepCursor = 0;
+        _lastSweepStart = std::chrono::steady_clock::now();
+    });
 
     _forceUpdateHeightData.onChange([this]() {
         // Restart the refinement sweep in forced mode; the re-sampling is spread over
