@@ -325,6 +325,7 @@ bool UrlSynchronization::trySyncUrls() {
 
     int index = 0;
     for (const std::string& url : _urls) {
+        std::string filename;
         if (_filename.empty()) {
             std::filesystem::path fn = std::filesystem::path(url).filename();
             if (fn.empty() && url.back() == '/') {
@@ -336,10 +337,9 @@ bool UrlSynchronization::trySyncUrls() {
 
             // We can not create filenames with question marks
             name.erase(std::remove(name.begin(), name.end(), '?'), name.end());
-            _filename = name;
+            filename = name;
         }
 
-        std::string filename = _filename;
         if (!_filename.empty() && _urls.size() > 1) {
             std::filesystem::path p = std::filesystem::path(_filename);
             std::string stem = p.stem().string();
