@@ -30,6 +30,7 @@
 #include <openspace/filesystem/cachemanager.h>
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/stringhelper.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/distanceconstants.h>
 #include <openspace/util/progressbar.h>
@@ -355,7 +356,7 @@ namespace {
 
                 myfile >> std::ws; // Skip the rest of the line
                 std::string date;
-                std::getline(myfile, date);
+                openspace::getline(myfile, date);
 
                 if (date.empty()) {
                     LERROR(std::format(
