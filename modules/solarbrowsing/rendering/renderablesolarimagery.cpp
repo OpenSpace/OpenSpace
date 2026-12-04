@@ -624,10 +624,6 @@ void RenderableSolarImagery::render(const RenderData& data, RendererTasks&) {
     // Must bind all sampler2D, otherwise undefined behavior
     _planeShader->setUniform(_uniformCachePlane.lut, tfUnit);
     _planeShader->setUniform(_uniformCachePlane.faceMode, _faceMode);
-    _planeShader->setUniform(
-        _uniformCachePlane.useAdditiveBlending,
-        _useAdditiveBlending
-    );
 
     if (_useAdditiveBlending) {
         glEnablei(GL_BLEND, 0);

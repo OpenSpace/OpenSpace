@@ -134,7 +134,7 @@ private:
     // Image plane and frustum
     UniformCache(isCoronaGraph, scale, centerPixel, imageryTexture, planeOpacity,
         gammaValue, contrastValue, modelViewProjectionTransform, hasLut,
-        lut, faceMode, useAdditiveBlending) _uniformCachePlane;
+        lut, faceMode) _uniformCachePlane;
 
     UniformCache(planeOpacity, modelViewProjectionTransform,
         modelViewProjectionTransformPlane, scale, centerPixel) _uniformCacheFrustum;
