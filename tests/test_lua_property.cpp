@@ -350,3 +350,47 @@ TEST_CASE("Property: Multiple/2", "[property]") {
         triggerScriptRun();
     }
 }
+
+TEST_CASE("Property: Old identifier of a moved property", "[property]") {
+    PropertyOwner owner = PropertyOwner({ "base" });
+    global::rootPropertyOwner->addPropertySubOwner(owner);
+    defer { global::rootPropertyOwner->removePropertySubOwner(owner); };
+    PropertyOwner group = PropertyOwner({ "group" });
+    owner.addPropertySubOwner(group);
+    FloatProperty p1 = FloatProperty({
+        .identifier = "p1",
+        .name = "a",
+        .description = "b",
+        .defaults = {
+            .value = 1.f
+        }
+    });
+    group.addProperty(p1);
+
+    // Without an alias the property is only found in the sub-owner
+    CHECK(global::rootPropertyOwner->property("base.group.p1") == &p1);
+    CHECK(global::rootPropertyOwner->property("base.p1") == nullptr);
+
+    owner.addPropertyAlias("p1", &p1);
+    CHECK(global::rootPropertyOwner->property("base.group.p1") == &p1);
+    CHECK(global::rootPropertyOwner->property("base.p1") == &p1);
+    CHECK(owner.property("p1") == &p1);
+    CHECK(owner.property("p2") == nullptr);
+
+    // The alias is no property of its own, but a script that asks for it finds it
+    CHECK(owner.properties().empty());
+    CHECK(owner.hasProperty("p1"));
+    CHECK(p1.uri() == "base.group.p1");
+
+    {
+        LogMgr.resetMessageCounters();
+        defer { LogMgr.resetMessageCounters(); };
+
+        global::scriptEngine->queueScript({
+            .code = "openspace.setPropertyValueSingle('base.p1', 3.0)"
+        });
+        triggerScriptRun();
+        CHECK(p1.value() == 3.f);
+        CHECK(LogMgr.messageCounter(logging::LogLevel::Error) == 0);
+    }
+}

@@ -352,7 +352,32 @@ namespace {
         std::optional<std::variant<std::string, std::vector<std::string>>> tag;
 
         std::optional<bool> hidden [[codegen::Info(GuiIsHiddenInfo)]];
+
+        // Before the placement and style values were grouped, they were given directly
+        // in the dictionary. The old keys are still read, so that an asset written for
+        // an earlier version keeps its placement. A value in `Placement` or `Style`
+        // takes precedence
+        std::optional<bool> useRadiusAzimuthElevation [[codegen::private()]];
+        std::optional<bool> faceCamera [[codegen::private()]];
+        std::optional<glm::vec3> cartesianPosition [[codegen::private()]];
+        std::optional<glm::vec3> radiusAzimuthElevation [[codegen::private()]];
+        std::optional<float> scale [[codegen::private()]];
+        std::optional<glm::vec3> rotation [[codegen::private()]];
+        std::optional<float> gammaOffset [[codegen::private()]];
+        std::optional<glm::vec3> multiplyColor [[codegen::private()]];
+        std::optional<glm::vec4> backgroundColor [[codegen::private()]];
+        std::optional<float> borderWidth [[codegen::private()]];
+        std::optional<glm::vec3> borderColor [[codegen::private()]];
+        std::optional<bool> borderFeather [[codegen::private()]];
     };
+
+    // Takes the value of the old key if the new one was not given
+    template <typename T>
+    void useOldKey(std::optional<T>& value, const std::optional<T>& oldValue) {
+        if (!value.has_value()) {
+            value = oldValue;
+        }
+    }
 } // namespace
 #include "screenspacerenderable_codegen.cpp"
 
@@ -449,7 +474,13 @@ ScreenSpaceRenderable::ScreenSpaceRenderable(const Dictionary& dictionary)
     //
     // Placement
     //
-    const Parameters::Placement placement = p.placement.value_or(Parameters::Placement());
+    Parameters::Placement placement = p.placement.value_or(Parameters::Placement());
+    useOldKey(placement.useRadiusAzimuthElevation, p.useRadiusAzimuthElevation);
+    useOldKey(placement.cartesianPosition, p.cartesianPosition);
+    useOldKey(placement.radiusAzimuthElevation, p.radiusAzimuthElevation);
+    useOldKey(placement.scale, p.scale);
+    useOldKey(placement.rotation, p.rotation);
+    useOldKey(placement.faceCamera, p.faceCamera);
 
     _placement.useRadiusAzimuthElevation = placement.useRadiusAzimuthElevation.value_or(
         _placement.useRadiusAzimuthElevation
@@ -480,11 +511,23 @@ ScreenSpaceRenderable::ScreenSpaceRenderable(const Dictionary& dictionary)
     _placement.owner.addProperty(_placement.faceCamera);
 
     addPropertySubOwner(_placement.owner);
+    addPropertyAlias(
+        "UseRadiusAzimuthElevation",
+        &_placement.useRadiusAzimuthElevation
+    );
+    addPropertyAlias("CartesianPosition", &_placement.cartesian);
+    addPropertyAlias("RadiusAzimuthElevation", &_placement.rae);
+    addPropertyAlias("Scale", &_placement.scale);
+    addPropertyAlias("Rotation", &_placement.localRotation);
+    addPropertyAlias("FaceCamera", &_placement.faceCamera);
 
     //
     // Style
     //
-    const Parameters::Style style = p.style.value_or(Parameters::Style());
+    Parameters::Style style = p.style.value_or(Parameters::Style());
+    useOldKey(style.multiplyColor, p.multiplyColor);
+    useOldKey(style.backgroundColor, p.backgroundColor);
+    useOldKey(style.gammaOffset, p.gammaOffset);
 
     _style.multiplyColor = style.multiplyColor.value_or(_style.multiplyColor);
     _style.multiplyColor.setViewOption(Property::ViewOptions::Color);
@@ -497,9 +540,12 @@ ScreenSpaceRenderable::ScreenSpaceRenderable(const Dictionary& dictionary)
     _style.gammaOffset = style.gammaOffset.value_or(_style.gammaOffset);
     _style.owner.addProperty(_style.gammaOffset);
 
-    const Parameters::Style::Border border = style.border.value_or(
+    Parameters::Style::Border border = style.border.value_or(
         Parameters::Style::Border()
     );
+    useOldKey(border.width, p.borderWidth);
+    useOldKey(border.color, p.borderColor);
+    useOldKey(border.feather, p.borderFeather);
 
     _style.border.width = border.width.value_or(_style.border.width);
     _style.border.owner.addProperty(_style.border.width);
@@ -513,6 +559,12 @@ ScreenSpaceRenderable::ScreenSpaceRenderable(const Dictionary& dictionary)
     _style.owner.addPropertySubOwner(_style.border.owner);
 
     addPropertySubOwner(_style.owner);
+    addPropertyAlias("MultiplyColor", &_style.multiplyColor);
+    addPropertyAlias("BackgroundColor", &_style.backgroundColor);
+    addPropertyAlias("GammaOffset", &_style.gammaOffset);
+    addPropertyAlias("BorderWidth", &_style.border.width);
+    addPropertyAlias("BorderColor", &_style.border.color);
+    addPropertyAlias("BorderFeather", &_style.border.feather);
 
     _renderDuringBlackout = p.renderDuringBlackout.value_or(_renderDuringBlackout);
     addProperty(_renderDuringBlackout);

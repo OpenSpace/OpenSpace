@@ -38,6 +38,7 @@
 #include <openspace/scene/scene.h>
 #include <algorithm>
 #include <memory>
+#include <set>
 #include <utility>
 
 namespace {
@@ -60,6 +61,27 @@ namespace {
     void publishPropertyTreePrunedEvent(std::string_view uri) {
         if (!uri.empty()) {
             global::eventEngine->publishEvent<EventPropertyTreePruned>(uri);
+        }
+    }
+
+    // Writes where a property that was found through its old identifier is now. Each
+    // move is reported once, as a show can set the same property on dozens of objects
+    void logPropertyAliasUse(const std::string& ownerUri,
+                             const std::string& oldIdentifier, const Property& property)
+    {
+        static std::set<std::string> reported;
+
+        const std::string newUri = std::string(property.uri());
+        std::string newName = newUri;
+        if (newName.starts_with(ownerUri) && newName.size() > ownerUri.size()) {
+            newName = newName.substr(ownerUri.size() + 1);
+        }
+        if (reported.insert(std::format("{}>{}", oldIdentifier, newName)).second) {
+            LINFO(std::format(
+                "The property '{0}.{1}' is now '{2}'. The old name still works in this "
+                "build; scripts should use '{3}' instead of '{1}'",
+                ownerUri, oldIdentifier, newUri, newName
+            ));
         }
     }
 } // namespace
@@ -115,6 +137,14 @@ Property* PropertyOwner::property(std::string_view uri) const {
 
     if (it != _properties.end() && (*it)->identifier() == uri) {
         return *it;
+    }
+
+    // A property that was moved into a subowner can still be found under its old name
+    for (const std::pair<std::string, Property*>& alias : _propertyAliases) {
+        if (alias.first == uri) {
+            logPropertyAliasUse(this->uri(), alias.first, *alias.second);
+            return alias.second;
+        }
     }
 
     // If we do not own the searched property, it must consist of a concatenated name and
@@ -260,6 +290,13 @@ void PropertyOwner::addProperty(Property* prop) {
 
 void PropertyOwner::addProperty(Property& prop) {
     addProperty(&prop);
+}
+
+void PropertyOwner::addPropertyAlias(std::string oldIdentifier, Property* prop) {
+    precondition(!oldIdentifier.empty(), "oldIdentifier must not be empty");
+    precondition(prop != nullptr, "prop must not be nullptr");
+
+    _propertyAliases.emplace_back(std::move(oldIdentifier), prop);
 }
 
 void PropertyOwner::addPropertySubOwner(PropertyOwner* owner) {
