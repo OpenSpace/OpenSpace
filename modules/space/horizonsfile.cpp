@@ -82,7 +82,7 @@ std::string constructHorizonsUrl(HorizonsType type, const std::string& target,
                                  const std::string& observer,
                                  const std::string& startTime,
                                  const std::string& stopTime, const std::string& stepSize,
-                                 const std::string& unit)
+                                 std::string_view unit)
 {
     // Construct URL for request
     std::string url;

@@ -32,6 +32,8 @@
 #include <cstdlib>
 #include <cxxabi.h>
 #include <execinfo.h>
+#include <format>
+#include <utility>
 #endif // __unix__
 
 #ifdef WIN32
@@ -242,13 +244,10 @@ std::vector<std::string> stackTrace() {
             &isValidCppName
         );
 
-        constexpr int MaxStackFrameSize = 4096;
-        std::array<char, MaxStackFrameSize> stackFrame = {};
-
+        std::string stackFrame;
         if (functionName) {
-            sprintf(
-                stackFrame.data(),
-                "(%s)\t0x%s — %s + %d",
+            stackFrame = std::format(
+                "({})\t0x{} — {} + {}",
                 moduleName.data(),
                 addr.data(),
                 functionName,
@@ -257,7 +256,7 @@ std::vector<std::string> stackTrace() {
             free(functionName);
         }
 
-        stackFrames.emplace_back(stackFrame.data());
+        stackFrames.push_back(std::move(stackFrame));
     }
     free(strs);
 #elif WIN32  // ^^^^ __unix__ // !__unix__ vvvv

@@ -30,6 +30,7 @@
 #include <openspace/util/timemanager.h>
 #include <openspace/camera/camera.h>
 #include <cstdlib>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -86,7 +87,7 @@ TimeTelemetry::TimeTelemetry(const std::string& ip, int port)
         _timeUnitOption.addOption(static_cast<int>(i), TimeUnitNames[i].singular.data());
     }
 
-    _timeUnitOption.setValue(static_cast<int>(TimeUnit::Day));
+    _timeUnitOption.setValue(std::to_underlying(TimeUnit::Day));
     addProperty(_timeUnitOption);
 
     addPropertySubOwner(_precisionProperties);

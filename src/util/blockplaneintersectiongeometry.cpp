@@ -76,7 +76,7 @@ void BlockPlaneIntersectionGeometry::updateVertices() {
 
     const glm::vec3 halfSize = _size * 0.5f;
     std::array<glm::vec3, 12> intersections;
-    std::fill(intersections.begin(), intersections.end(), glm::vec3(0.f));
+    std::ranges::fill(intersections, glm::vec3(0.f));
     int nIntersections = 0;
 
     for (int i = 0; i < 12; i++) {
@@ -123,9 +123,8 @@ void BlockPlaneIntersectionGeometry::updateVertices() {
     }
 
     // Sort the vectors by angle in the plane
-    std::sort(
-        angles.begin(),
-        angles.end(),
+    std::ranges::sort(
+        angles,
         [](const std::pair<int, float>& a, const std::pair<int, float>& b) -> bool {
             return a.second < b.second;
         }

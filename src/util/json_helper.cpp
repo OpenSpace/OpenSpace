@@ -28,12 +28,13 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/stringhelper.h>
+#include <algorithm>
 #include <functional>
 #include <utility>
 
 namespace openspace {
 
-std::string escapedJson(const std::string& text) {
+std::string escapedJson(std::string_view text) {
     std::string jsonString;
     jsonString.reserve(text.size());
     for (const char& c : text) {

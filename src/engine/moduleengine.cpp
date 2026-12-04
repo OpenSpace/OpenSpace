@@ -147,9 +147,8 @@ void ModuleEngine::registerModule(std::unique_ptr<OpenSpaceModule> module) {
 
     assert_msg(module, "Module must not be nullptr");
 
-    auto it = std::find_if(
-        _modules.begin(),
-        _modules.end(),
+    auto it = std::ranges::find_if(
+        _modules,
         [&module](std::unique_ptr<OpenSpaceModule>& rhs) {
             return rhs->identifier() == module->identifier();
         }

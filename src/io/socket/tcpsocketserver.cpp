@@ -176,7 +176,7 @@ void TcpSocketServer::listen(int port) {
         WSACleanup();
 #endif // WIN32
         throw TcpSocket::TcpSocketError(
-            "Listen failed with error: " + std::to_string(_ERRNO)
+            std::format("Listen failed with error: {}", _ERRNO)
         );
     }
 

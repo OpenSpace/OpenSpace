@@ -33,9 +33,9 @@ namespace openspace {
 class Histogram {
 public:
     Histogram() = default;
-    Histogram(float minValue, float maxValue, int numBins, float* data = nullptr);
+    Histogram(float minValue, float maxValue, int numBins,
+        std::vector<float> data = std::vector<float>());
     Histogram(Histogram&& other) = default;
-    ~Histogram();
 
     Histogram& operator=(Histogram&& other) = default;
 
@@ -78,7 +78,7 @@ private:
     float _minValue = 0.f;
     float _maxValue = 0.f;
 
-    float* _data = nullptr;
+    std::vector<float> _data;
     std::vector<float> _equalizer;
     int _numValues = 0;
 };

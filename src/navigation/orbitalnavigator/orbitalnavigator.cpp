@@ -46,6 +46,7 @@
 #include <cstdlib>
 #include <limits>
 #include <cmath>
+#include <type_traits>
 
 #include "orbitalnavigator_lua.inl"
 
@@ -588,11 +589,11 @@ OrbitalNavigator::OrbitalNavigator()
 
     addProperty(_shouldRotateAroundUp);
     _upToUseForRotation.addOptions({
-        { static_cast<int>(UpDirectionChoice::XAxis), "Local X" },
-        { static_cast<int>(UpDirectionChoice::YAxis), "Local Y" },
-        { static_cast<int>(UpDirectionChoice::ZAxis), "Local Z" }
+        { std::to_underlying(UpDirectionChoice::XAxis), "Local X" },
+        { std::to_underlying(UpDirectionChoice::YAxis), "Local Y" },
+        { std::to_underlying(UpDirectionChoice::ZAxis), "Local Z" }
     });
-    _upToUseForRotation = static_cast<int>(UpDirectionChoice::ZAxis);
+    _upToUseForRotation = std::to_underlying(UpDirectionChoice::ZAxis);
     addProperty(_upToUseForRotation);
 
     addPropertySubOwner(_directManipulation);

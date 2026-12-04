@@ -228,10 +228,10 @@ RenderableTimeVaryingVolume::RenderableTimeVaryingVolume(const Dictionary& dicti
     _invertDataAtZ = p.invertDataAtZ.value_or(_invertDataAtZ);
 
     _gridType.addOptions({
-        { static_cast<int>(VolumeGridType::Cartesian), "Cartesian" },
-        { static_cast<int>(VolumeGridType::Spherical), "Spherical" }
+        { std::to_underlying(VolumeGridType::Cartesian), "Cartesian" },
+        { std::to_underlying(VolumeGridType::Spherical), "Spherical" }
     });
-    _gridType = static_cast<int>(VolumeGridType::Cartesian);
+    _gridType = std::to_underlying(VolumeGridType::Cartesian);
 
     _stepSize = p.stepSize.value_or(_stepSize);
 

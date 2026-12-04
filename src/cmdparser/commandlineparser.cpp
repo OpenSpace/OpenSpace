@@ -308,10 +308,9 @@ void CommandlineParser::addCommandForNamelessArguments(
     _commandForNamelessArguments = std::move(cmd);
 }
 
-bool CommandlineParser::hasCommandForName(const std::string& name) const {
-    const auto it = std::find_if(
-        _commands.cbegin(),
-        _commands.cend(),
+bool CommandlineParser::hasCommandForName(std::string_view name) const {
+    const auto it = std::ranges::find_if(
+        _commands,
         [&name](const std::unique_ptr<CommandlineCommand>& c) {
             return c->name() == name;
         }
@@ -319,10 +318,9 @@ bool CommandlineParser::hasCommandForName(const std::string& name) const {
     return it != _commands.cend();
 }
 
-bool CommandlineParser::hasCommandForShortName(const std::string& shortName) const {
-    const auto it = std::find_if(
-        _commands.cbegin(),
-        _commands.cend(),
+bool CommandlineParser::hasCommandForShortName(std::string_view shortName) const {
+    const auto it = std::ranges::find_if(
+        _commands,
         [&shortName](const std::unique_ptr<CommandlineCommand>& command) {
             return command->shortName() == shortName;
         }
@@ -352,13 +350,12 @@ std::string CommandlineParser::usageInformation() const {
 }
 
 std::string CommandlineParser::usageInformationForCommand(
-                                                         const std::string& command) const
+                                                          std::string_view command) const
 {
     assert_msg(!command.empty(), "Command must not be empty");
 
-    const auto it = std::find_if(
-        _commands.cbegin(),
-        _commands.cend(),
+    const auto it = std::ranges::find_if(
+        _commands,
         [command](const std::unique_ptr<CommandlineCommand>& i) {
             return i->name() == command || i->shortName() == command;
         }
@@ -384,13 +381,12 @@ std::string CommandlineParser::helpText() const {
     return result;
 }
 
-CommandlineCommand* CommandlineParser::getCommand(const std::string& shortOrLongName) {
+CommandlineCommand* CommandlineParser::getCommand(std::string_view shortOrLongName) {
     if (shortOrLongName.empty()) {
         return nullptr;
     }
-    const auto it = std::find_if(
-        _commands.cbegin(),
-        _commands.cend(),
+    const auto it = std::ranges::find_if(
+        _commands,
         [shortOrLongName](const std::unique_ptr<CommandlineCommand>& i) {
             return i->name() == shortOrLongName || i->shortName() == shortOrLongName;
         }

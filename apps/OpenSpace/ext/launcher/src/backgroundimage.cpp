@@ -87,7 +87,7 @@ BackgroundImage::BackgroundImage(QRect size, const std::filesystem::path& syncFo
     );
     std::random_device rd;
     std::mt19937 g(rd());
-    std::shuffle(files.begin(), files.end(), g);
+    std::ranges::shuffle(files, g);
 
     // There better be at least one file left, but just in in case
     if (!files.empty()) {

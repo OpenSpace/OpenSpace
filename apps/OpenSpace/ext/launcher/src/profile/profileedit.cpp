@@ -86,8 +86,8 @@ namespace {
     {
         std::string results;
         for (const Profile::Keybinding& k : keybindings) {
-            const auto it = std::find_if(
-                actions.cbegin(), actions.cend(),
+            const auto it = std::ranges::find_if(
+                actions,
                 [id = k.action](const Profile::Action& a) { return a.identifier == id; }
             );
 

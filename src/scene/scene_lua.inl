@@ -108,9 +108,9 @@ namespace {
             }
 
             std::string_view t1 = tagToMatch.substr(0, i);
-            auto t1It = std::find(tags.begin(), tags.end(), t1);
+            auto t1It = std::ranges::find(tags, t1);
             std::string_view t2 = tagToMatch.substr(i + 1);
-            auto t2It = std::find(tags.begin(), tags.end(), t2);
+            auto t2It = std::ranges::find(tags, t2);
             if (t1It != tags.end() && t2It != tags.end()) {
                 return true;
             }
@@ -133,9 +133,9 @@ namespace {
             }
 
             std::string_view t1 = tagToMatch.substr(0, i);
-            auto t1It = std::find(tags.begin(), tags.end(), t1);
+            auto t1It = std::ranges::find(tags, t1);
             std::string_view t2 = tagToMatch.substr(i + 1);
-            auto t2It = std::find(tags.begin(), tags.end(), t2);
+            auto t2It = std::ranges::find(tags, t2);
             if (t1It != tags.end() && t2It == tags.end()) {
                 return true;
             }
@@ -158,16 +158,16 @@ namespace {
             }
 
             std::string_view t1 = tagToMatch.substr(0, i);
-            auto t1It = std::find(tags.begin(), tags.end(), t1);
+            auto t1It = std::ranges::find(tags, t1);
             std::string_view t2 = tagToMatch.substr(i + 1);
-            auto t2It = std::find(tags.begin(), tags.end(), t2);
+            auto t2It = std::ranges::find(tags, t2);
             if (t1It != tags.end() || t2It != tags.end()) {
                 return true;
             }
         }
 
         // We are dealing with a tag without any combinations
-        auto match = std::find(tags.begin(), tags.end(), tagToMatch);
+        auto match = std::ranges::find(tags, tagToMatch);
         if (match != tags.end()) {
             return true;
         }
@@ -1100,7 +1100,7 @@ namespace {
             markNode(child, marked);
         }
 
-        const auto it = std::find(marked.cbegin(), marked.cend(), node);
+        const auto it = std::ranges::find(marked, node);
         if (it == marked.end()) {
             marked.push_back(node);
         }
@@ -1130,10 +1130,7 @@ namespace {
             removeNode(c);
         }
 
-        markedList.erase(
-            std::remove(markedList.begin(), markedList.end(), localNode),
-            markedList.end()
-        );
+        std::erase(markedList, localNode);
 
         localNode->deinitializeGL();
         localNode->deinitialize();

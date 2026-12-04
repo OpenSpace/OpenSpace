@@ -81,9 +81,8 @@ TileProviderByLevel::TileProviderByLevel(const Dictionary& dictionary) {
 
     Parameters p = codegen::bake<Parameters>(dictionary);
 
-    std::sort(
-        p.levelTileProviders.begin(),
-        p.levelTileProviders.end(),
+    std::ranges::sort(
+        p.levelTileProviders,
         [](const Parameters::Provider& lhs, const Parameters::Provider& rhs) {
             return lhs.maxLevel < rhs.maxLevel;
         }

@@ -33,6 +33,7 @@
 #include <openspace/opengl/texture.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/updatestructures.h>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -112,7 +113,7 @@ void BasicVolumeRaycaster::preRaycast(const RaycastData& data,
         return;
     }
 
-    const std::string stepSizeUniformName = "maxStepSize" + std::to_string(data.id);
+    const std::string stepSizeUniformName = std::format("maxStepSize{}", data.id);
     program.setUniform(stepSizeUniformName, _stepSize);
 
     const std::string id = std::to_string(data.id);

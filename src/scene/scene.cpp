@@ -364,14 +364,7 @@ void Scene::registerNode(SceneGraphNode* node) {
 }
 
 void Scene::unregisterNode(SceneGraphNode* node) {
-    _topologicallySortedNodes.erase(
-        std::remove(
-            _topologicallySortedNodes.begin(),
-            _topologicallySortedNodes.end(),
-            node
-        ),
-        _topologicallySortedNodes.end()
-    );
+    std::erase(_topologicallySortedNodes, node);
     _nodesByIdentifier.erase(node->identifier());
     // Just try to remove all properties; if the property doesn't exist, the
     // removeInterpolation will not do anything
@@ -633,9 +626,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
     precondition(prop != nullptr, "prop must not be nullptr");
     precondition(durationSeconds > 0.f, "durationSeconds must be positive");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop && !info.isExpired;
             }
@@ -680,9 +672,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
 void Scene::removePropertyInterpolation(Property* prop) {
     precondition(prop != nullptr, "prop must not be nullptr");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop;
             }
@@ -690,13 +681,9 @@ void Scene::removePropertyInterpolation(Property* prop) {
         "No interpolation record exists for prop"
     );
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 }
 
@@ -776,22 +763,17 @@ void Scene::updateInterpolations() {
         }
     }
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            std::mem_fn(&PropertyInterpolationInfo::isExpired)
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        std::mem_fn(&PropertyInterpolationInfo::isExpired)
     );
 }
 
 void Scene::stopBouncing(Property* prop) {
     assert_msg(prop, "No property provided");
 
-    auto it = std::find_if(
-        _propertyInterpolationInfos.begin(),
-        _propertyInterpolationInfos.end(),
+    auto it = std::ranges::find_if(
+        _propertyInterpolationInfos,
         [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 
@@ -1119,14 +1101,13 @@ std::string makeIdentifier(std::string str) {
     // Note that we want to preserve '-' and '_', but replace any other punctuation
     // marks. Hence, we first convert '_' to whitespaces to avoid them being replaced
     // in the punctuation check
-    std::replace(str.begin(), str.end(), '_', ' ');
-    std::replace_if(
-        str.begin(),
-        str.end(),
+    std::ranges::replace(str, '_', ' ');
+    std::ranges::replace_if(
+        str,
         [](unsigned char c) { return std::ispunct(c) != 0; },
         '-'
     );
-    std::replace(str.begin(), str.end(), ' ', '_');
+    std::ranges::replace(str, ' ', '_');
     return str;
 }
 

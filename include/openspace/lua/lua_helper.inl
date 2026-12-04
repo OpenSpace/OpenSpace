@@ -209,9 +209,8 @@ void extractValues(const Dictionary& dict, std::tuple<Ts...>& tuple) {
     using T = std::tuple_element_t<I, std::tuple<Ts...>>;
 
     std::vector<std::string_view> keys = dict.keys();
-    std::sort(
-        keys.begin(),
-        keys.end(),
+    std::ranges::sort(
+        keys,
         [](std::string_view lhs, std::string_view rhs) {
             int lhsVal = 0;
             int rhsVal = 0;
@@ -244,9 +243,8 @@ template <typename T, bool NumericKeys = false>
 std::vector<T> dictionaryToVector(const Dictionary& d) {
     std::vector<std::string_view> keys = d.keys();
     if constexpr (NumericKeys) {
-        std::sort(
-            keys.begin(),
-            keys.end(),
+        std::ranges::sort(
+            keys,
             [](std::string_view lhs, std::string_view rhs) {
                 int lhsVal = 0;
                 int rhsVal = 0;

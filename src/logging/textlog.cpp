@@ -103,7 +103,7 @@ void TextLog::flush() {
     _file.flush();
 }
 
-void TextLog::writeLine(const std::string& line) {
+void TextLog::writeLine(std::string_view line) {
     const std::unique_lock lock(_fileMutex);
     _file << line;
 }

@@ -30,9 +30,8 @@ namespace openspace {
 
 template <class ModuleSubClass>
 ModuleSubClass* ModuleEngine::module() const {
-    const auto it = std::find_if(
-        _modules.begin(),
-        _modules.end(),
+    const auto it = std::ranges::find_if(
+        _modules,
         [](const std::unique_ptr<OpenSpaceModule>& m) {
             return m->identifier() == ModuleSubClass::Name;
         }

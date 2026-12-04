@@ -31,6 +31,7 @@
 #include <openspace/scene/scene.h>
 #include <openspace/scene/scenegraphnode.h>
 #include <openspace/util/updatestructures.h>
+#include <algorithm>
 
 using namespace openspace;
 
@@ -214,8 +215,8 @@ namespace {
         sourceIdx = std::get<int>(source);
     }
     else {
-        auto it = std::find_if(
-            layers.cbegin(), layers.cend(),
+        auto it = std::ranges::find_if(
+            layers,
             [s = std::get<std::string>(source)](Layer* l) {
                 return l->identifier() == s;
             }
@@ -226,7 +227,7 @@ namespace {
             ));
         }
 
-        sourceIdx = static_cast<int>(std::distance(layers.cbegin(), it));
+        sourceIdx = static_cast<int>(std::distance(layers.begin(), it));
     }
 
     int destinationIdx = 0;
@@ -234,8 +235,8 @@ namespace {
         destinationIdx = std::get<int>(destination);
     }
     else {
-        auto it = std::find_if(
-            layers.cbegin(), layers.cend(),
+        auto it = std::ranges::find_if(
+            layers,
             [d = std::get<std::string>(destination)](Layer* l) {
                 return l->identifier() == d;
             }
@@ -247,7 +248,7 @@ namespace {
         }
 
         // +1 since we want to move the layer _below_ the specified layer
-        destinationIdx = static_cast<int>(std::distance(layers.cbegin(), it));
+        destinationIdx = static_cast<int>(std::distance(layers.begin(), it));
     }
 
     lg.moveLayer(sourceIdx, destinationIdx);
@@ -521,23 +522,18 @@ namespace {
     std::vector<SceneGraphNode*> nodes =
         global::renderEngine->scene()->allSceneGraphNodes();
 
-    nodes.erase(
-        std::remove_if(
-            nodes.begin(),
-            nodes.end(),
-            [](const SceneGraphNode* n) {
-                const Renderable* r = n->renderable();
-                const RenderableGlobe* rg = dynamic_cast<const RenderableGlobe*>(r);
-                return rg == nullptr;
-            }
-        ),
-        nodes.end()
+    std::erase_if(
+        nodes,
+        [](const SceneGraphNode* n) {
+            const Renderable* r = n->renderable();
+            const RenderableGlobe* rg = dynamic_cast<const RenderableGlobe*>(r);
+            return rg == nullptr;
+        }
     );
 
     // Sort the globes with respect to WMS server info followed by alphabetical order
-    std::sort(
-        nodes.begin(),
-        nodes.end(),
+    std::ranges::sort(
+        nodes,
         [module](const SceneGraphNode* lhs, const SceneGraphNode* rhs) {
             const bool lhsHasUrl = module->hasUrlInfo(lhs->identifier());
             const bool rhsHasUrl = module->hasUrlInfo(rhs->identifier());
@@ -558,9 +554,8 @@ namespace {
         globeIdentifiers.push_back(node->identifier());
     }
 
-    auto firstWithoutUrl = std::find_if(
-        nodes.begin(),
-        nodes.end(),
+    auto firstWithoutUrl = std::ranges::find_if(
+        nodes,
         [module](const SceneGraphNode* n) {
             return !module->hasUrlInfo(n->identifier());
         }

@@ -107,9 +107,8 @@ MissionPhase::MissionPhase(const Dictionary& dictionary) {
         }
 
         // Ensure subphases are sorted
-        std::stable_sort(
-            _subphases.begin(),
-            _subphases.end(),
+        std::ranges::stable_sort(
+            _subphases,
             [](const MissionPhase& a, const MissionPhase& b) {
                 return a.timeRange().start < b.timeRange().start;
             }

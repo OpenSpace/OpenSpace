@@ -804,9 +804,8 @@ SchemaFormWidget::SchemaFormWidget(std::vector<SchemaMember> members,
 
     if (_shouldSortMembers) {
         // Order: 1) Flat before Table 2) required before optional 3) alphabetical
-        std::sort(
-            displayOrder.begin(),
-            displayOrder.end(),
+        std::ranges::sort(
+            displayOrder,
             [this](int a, int b) {
                 const bool aTable = (_members[a].member.type == "Table");
                 const bool bTable = (_members[b].member.type == "Table");
@@ -1018,9 +1017,8 @@ QWidget* SchemaFormWidget::createOptionalWrapper(MemberInfo& member, QWidget* fi
 }
 
 QWidget* SchemaFormWidget::widgetForMember(const std::string& name) const {
-    auto it = std::find_if(
-        _members.begin(),
-        _members.end(),
+    auto it = std::ranges::find_if(
+        _members,
         [name](const MemberInfo& member) { return member.member.name == name; }
     );
     if (it == _members.end() || it->member.type == "Table") {
@@ -1043,9 +1041,8 @@ void SchemaFormWidget::setOptionalFieldActive(MemberInfo& member, bool active) {
 }
 
 void SchemaFormWidget::setFieldActive(const std::string& memberName, bool active) {
-    auto it = std::find_if(
-        _members.begin(),
-        _members.end(),
+    auto it = std::ranges::find_if(
+        _members,
         [&](const MemberInfo& member) { return member.member.name == memberName; }
     );
     if (it == _members.end()) {

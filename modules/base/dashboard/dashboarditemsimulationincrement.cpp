@@ -34,6 +34,7 @@
 #include <openspace/util/timemanager.h>
 #include <algorithm>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -94,9 +95,8 @@ namespace {
 
     std::vector<std::string> unitList() {
         std::vector<std::string> res(TimeUnits.size());
-        std::transform(
-            TimeUnits.begin(),
-            TimeUnits.end(),
+        std::ranges::transform(
+            TimeUnits,
             res.begin(),
             [](TimeUnit unit) { return std::string(nameForTimeUnit(unit)); }
         );
@@ -151,7 +151,7 @@ DashboardItemSimulationIncrement::DashboardItemSimulationIncrement(
     for (const TimeUnit u : TimeUnits) {
         _requestedUnit.addOption(static_cast<int>(u), std::string(nameForTimeUnit(u)));
     }
-    _requestedUnit = static_cast<int>(TimeUnit::Second);
+    _requestedUnit = std::to_underlying(TimeUnit::Second);
     if (p.requestedUnit.has_value()) {
         const TimeUnit unit = timeUnitFromString(*p.requestedUnit);
         _requestedUnit = static_cast<int>(unit);

@@ -231,7 +231,7 @@ void WebBrowserModule::removeBrowser(BrowserInstance* browser) {
     if (!_enabled) {
         return;
     }
-    const auto p = std::find(_browsers.begin(), _browsers.end(), browser);
+    const auto p = std::ranges::find(_browsers, browser);
     if (p != _browsers.end()) {
         _browsers.erase(p);
     }
@@ -265,11 +265,7 @@ bool WebBrowserModule::isEnabled() const {
 bool WebBrowserModule::canUseAcceleratedRendering() {
 // Linux doesn't have a problem with the rendering
 #ifdef WIN32
-    auto it = std::find(
-        OpenGLCap.extensions().begin(),
-        OpenGLCap.extensions().end(),
-        "GL_EXT_memory_object_win32"
-    );
+    auto it = std::ranges::find(OpenGLCap.extensions(), "GL_EXT_memory_object_win32");
     bool isExtensionsOk = it != OpenGLCap.extensions().end();
     bool isVendorOk =
         OpenGLCap.gpuVendor() ==

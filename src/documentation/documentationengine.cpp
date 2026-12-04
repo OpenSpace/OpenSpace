@@ -168,9 +168,8 @@ namespace {
 
             if (rv) {
                 const std::vector<Documentation>& doc = DocEng.documentations();
-                auto it = std::find_if(
-                    doc.begin(),
-                    doc.end(),
+                auto it = std::ranges::find_if(
+                    doc,
                     [rv](const Documentation& d) { return d.id == rv->identifier; }
                 );
 
@@ -330,9 +329,8 @@ namespace {
         if (name.empty() || ::isdigit(static_cast<unsigned char>(name.front()))) {
             return false;
         }
-        return std::all_of(
-            name.begin(),
-            name.end(),
+        return std::ranges::all_of(
+            name,
             [](char c) { return ::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
         );
     }
@@ -430,9 +428,8 @@ namespace {
                     return "table";
                 }
 
-                const bool onlyWildcards = std::all_of(
-                    v->documentations.begin(),
-                    v->documentations.end(),
+                const bool onlyWildcards = std::ranges::all_of(
+                    v->documentations,
                     [](const DocumentationEntry& e) {
                         return e.key == DocumentationEntry::Wildcard;
                     }
@@ -770,7 +767,7 @@ namespace {
         if (name.empty()) {
             return "arg";
         }
-        if (std::find(Keywords.begin(), Keywords.end(), name) != Keywords.end()) {
+        if (std::ranges::find(Keywords, name) != Keywords.end()) {
             return std::format("{}_", name);
         }
         return std::string(name);
@@ -820,9 +817,8 @@ namespace {
         for (const LuaLibrary::Function& f : library.documentations) {
             functions.push_back(&f);
         }
-        std::sort(
-            functions.begin(),
-            functions.end(),
+        std::ranges::sort(
+            functions,
             [](const LuaLibrary::Function* lhs, const LuaLibrary::Function* rhs) {
                 return lhs->name < rhs->name;
             }
@@ -1236,9 +1232,8 @@ nlohmann::json DocumentationEngine::generateFactoryManagerJson() const {
 
         TemplateFactoryBase* f = factoryInfo.factory.get();
         // Add documentation about base class
-        auto factoryDoc = std::find_if(
-            docs.begin(),
-            docs.end(),
+        auto factoryDoc = std::ranges::find_if(
+            docs,
             [&factoryInfo](const Documentation& d) { return d.name == factoryInfo.name; }
         );
         if (factoryDoc != docs.end()) {
@@ -1262,9 +1257,8 @@ nlohmann::json DocumentationEngine::generateFactoryManagerJson() const {
                 LERROR("Factory documentation, derived class, without identifier");
                 continue;
             }
-            auto found = std::find_if(
-                docs.begin(),
-                docs.end(),
+            auto found = std::ranges::find_if(
+                docs,
                 [&c](const Documentation& d) { return d.name == c; }
             );
             if (found != docs.end()) {
@@ -1462,9 +1456,8 @@ void DocumentationEngine::addDocumentation(Documentation documentation) {
         _documentations.push_back(std::move(documentation));
     }
     else {
-        auto it = std::find_if(
-            _documentations.begin(),
-            _documentations.end(),
+        auto it = std::ranges::find_if(
+            _documentations,
             [documentation](const Documentation& d) { return documentation.id == d.id; }
         );
 
@@ -1485,9 +1478,8 @@ void DocumentationEngine::addSchema(Schema schema) {
         _schemas.push_back(std::move(schema));
     }
     else {
-        auto it = std::find_if(
-            _schemas.begin(),
-            _schemas.end(),
+        auto it = std::ranges::find_if(
+            _schemas,
             [schema](const Schema& s) { return schema.id == s.id; }
         );
 

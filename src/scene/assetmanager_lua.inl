@@ -24,6 +24,7 @@
 
 #include <openspace/engine/globals.h>
 #include <openspace/engine/openspaceengine.h>
+#include <algorithm>
 #include <string>
 
 using namespace openspace;
@@ -34,9 +35,8 @@ const Asset* findAsset(const std::string& assetName) {
     const AssetManager& manager = global::openSpaceEngine->assetManager();
     std::vector<const Asset*> allAssets = manager.allAssets();
     const std::filesystem::path path = manager.resolveAssetPath(assetName);
-    auto it = std::find_if(
-        allAssets.begin(),
-        allAssets.end(),
+    auto it = std::ranges::find_if(
+        allAssets,
         [&path](const Asset* a) { return a->path() == path; }
     );
     return it != allAssets.end() ? *it : nullptr;
@@ -73,7 +73,7 @@ const Asset* findAsset(const std::string& assetName) {
  */
 [[codegen::luawrap]] void removeAll() {
     std::vector<const Asset*> as = global::openSpaceEngine->assetManager().rootAssets();
-    std::reverse(as.begin(), as.end());
+    std::ranges::reverse(as);
     for (const Asset* asset : as) {
         global::openSpaceEngine->assetManager().remove(asset->path().string());
     }

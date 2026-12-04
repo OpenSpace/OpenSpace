@@ -455,7 +455,7 @@ FontRenderer::BoundingBoxInformation FontRenderer::render(Font& font,
                                                           const glm::vec4& color,
                                                       const glm::vec4& outlineColor) const
 {
-    const size_t lines = std::count(text.begin(), text.end(), '\n') + 1;
+    const size_t lines = std::ranges::count(text, '\n') + 1;
 
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
@@ -586,7 +586,7 @@ FontRenderer::BoundingBoxInformation FontRenderer::render(Font& font,
     std::vector<GLushort> indexBuffer;
     indexBuffer.reserve(128 * 10);
 
-    const size_t lines = std::count(text.begin(), text.end(), '\n') + 1;
+    const size_t lines = std::ranges::count(text, '\n') + 1;
 
     unsigned short vertexIndex = 0;
     glm::vec2 movingPos(offset);

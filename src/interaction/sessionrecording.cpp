@@ -658,9 +658,8 @@ SessionRecording loadSessionRecording(const std::filesystem::path& filename) {
     }
 
     assert_msg(
-        std::is_sorted(
-            sessionRecording.entries.begin(),
-            sessionRecording.entries.end(),
+        std::ranges::is_sorted(
+            sessionRecording.entries,
             [](const SessionRecording::Entry& lhs, const SessionRecording::Entry& rhs) {
                 return lhs.timestamp < rhs.timestamp;
             }

@@ -110,10 +110,9 @@ std::shared_ptr<std::unordered_map<std::string, T>> FitsFileReader::readHeader(
         }
 
         std::unordered_map<std::string, T> result;
-        std::transform(
-            keywords.begin(),
-            keywords.end(),
-            values.begin(),
+        std::ranges::transform(
+            keywords,
+            values,
             std::inserter(result, result.end()),
             [](std::string key, T value) { return std::pair(key, value); }
         );

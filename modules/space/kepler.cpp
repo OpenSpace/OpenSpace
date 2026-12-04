@@ -33,6 +33,7 @@
 #include <scn/scan.h>
 #include <algorithm>
 #include <charconv>
+#include <compare>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -69,10 +70,10 @@ namespace {
         }
 
         // Get the position of the most recent leap year
-        const auto lb = std::lower_bound(LeapYears.begin(), LeapYears.end(), year);
+        const auto lb = std::ranges::lower_bound(LeapYears, year);
 
         // Get the position of the epoch
-        const auto y2000 = std::find(LeapYears.begin(), LeapYears.end(), Epoch);
+        const auto y2000 = std::ranges::find(LeapYears, Epoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapYears = static_cast<int>(std::abs(std::distance(y2000, lb)));
@@ -93,9 +94,7 @@ namespace {
         struct LeapSecond {
             int year;
             int dayOfYear;
-            bool operator<(const LeapSecond& rhs) const {
-                return std::tie(year, dayOfYear) < std::tie(rhs.year, rhs.dayOfYear);
-            }
+            auto operator<=>(const LeapSecond&) const = default;
         };
 
         constexpr const LeapSecond LeapEpoch = { .year = 2000, .dayOfYear = 1 };
@@ -133,14 +132,10 @@ namespace {
         };
         // Get the position of the last leap second before the desired date
         const LeapSecond date = { year, dayOfYear };
-        const auto it = std::lower_bound(LeapSeconds.begin(), LeapSeconds.end(), date);
+        const auto it = std::ranges::lower_bound(LeapSeconds, date);
 
         // Get the position of the Epoch
-        const auto y2000 = std::lower_bound(
-            LeapSeconds.begin(),
-            LeapSeconds.end(),
-            LeapEpoch
-        );
+        const auto y2000 = std::ranges::lower_bound(LeapSeconds, LeapEpoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapSeconds = static_cast<int>(std::abs(std::distance(y2000, it)));
@@ -152,8 +147,7 @@ namespace {
         month -= 1;
         int dayCount = dayOfMonth - 1;
         constexpr int February = 1;
-        const bool isInLeapYear =
-            std::find(LeapYears.begin(), LeapYears.end(), year) != LeapYears.end();
+        const bool isInLeapYear = std::ranges::find(LeapYears, year) != LeapYears.end();
 
         for (int m = 0; m < month; m++) {
             dayCount += DaysOfMonths[m];
@@ -279,9 +273,8 @@ namespace {
             e += ".0";
         }
         // 1, 2
-        const size_t nDashes = std::count_if(
-            epoch.begin(),
-            epoch.end(),
+        const size_t nDashes = std::ranges::count_if(
+            epoch,
             [](char c) { return c == '-'; }
         );
         if (nDashes == 0) {

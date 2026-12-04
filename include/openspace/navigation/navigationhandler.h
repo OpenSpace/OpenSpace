@@ -39,6 +39,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <variant>
 
 namespace openspace {
@@ -86,7 +87,7 @@ public:
     NavigationState navigationState(const SceneGraphNode& referenceFrame) const;
 
     void saveNavigationState(const std::filesystem::path& filepath,
-        const std::string& referenceFrameIdentifier) const;
+        std::string_view referenceFrameIdentifier) const;
 
     NavigationState loadNavigationState(const std::string& filepath);
 

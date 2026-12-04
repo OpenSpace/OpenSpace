@@ -44,6 +44,7 @@
 #include <openspace/util/updatestructures.h>
 #include <array>
 #include <optional>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -244,16 +245,16 @@ RenderableKameleonVolume::RenderableKameleonVolume(const Dictionary& dictionary)
 
     _cache = p.cache.value_or(_cache);
 
-    _gridType.addOption(static_cast<int>(VolumeGridType::Cartesian), "Cartesian grid");
-    _gridType.addOption(static_cast<int>(VolumeGridType::Spherical), "Spherical grid");
+    _gridType.addOption(std::to_underlying(VolumeGridType::Cartesian), "Cartesian grid");
+    _gridType.addOption(std::to_underlying(VolumeGridType::Spherical), "Spherical grid");
 
     Parameters::GridType type = p.gridType.value_or(Parameters::GridType::Cartesian);
     switch (type) {
         case Parameters::GridType::Cartesian:
-            _gridType.setValue(static_cast<int>(VolumeGridType::Cartesian));
+            _gridType.setValue(std::to_underlying(VolumeGridType::Cartesian));
             break;
         case Parameters::GridType::Spherical:
-            _gridType.setValue(static_cast<int>(VolumeGridType::Spherical));
+            _gridType.setValue(std::to_underlying(VolumeGridType::Spherical));
             break;
     }
     _autoGridType = !p.gridType.has_value();
@@ -400,10 +401,10 @@ void RenderableKameleonVolume::loadCdf(const std::string& path) {
 
     if (_autoGridType) {
         if (variables[0] == "r" && variables[1] == "theta" && variables[2] == "phi") {
-            _gridType.setValue(static_cast<int>(VolumeGridType::Spherical));
+            _gridType.setValue(std::to_underlying(VolumeGridType::Spherical));
         }
         else {
-            _gridType.setValue(static_cast<int>(VolumeGridType::Cartesian));
+            _gridType.setValue(std::to_underlying(VolumeGridType::Cartesian));
         }
     }
 

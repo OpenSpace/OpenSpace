@@ -43,6 +43,7 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -60,7 +61,7 @@ namespace {
         FixedRotation
     };
 
-    enum BlendMode {
+    enum class BlendMode {
         Normal = 0,
         Additive
     };
@@ -293,7 +294,7 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
     _opacity.onChange([this]() {
-        if (_blendMode == static_cast<int>(BlendMode::Normal)) {
+        if (_blendMode == std::to_underlying(BlendMode::Normal)) {
             setRenderBinFromOpacity();
         }
     });
@@ -312,8 +313,8 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     addProperty(_size);
 
     _blendMode.addOptions({
-        { static_cast<int>(BlendMode::Normal), "Normal" },
-        { static_cast<int>(BlendMode::Additive), "Additive" }
+        { std::to_underlying(BlendMode::Normal), "Normal" },
+        { std::to_underlying(BlendMode::Additive), "Additive" }
     });
     _blendMode.onChange([this]() {
         const BlendMode m = static_cast<BlendMode>(_blendMode.value());
@@ -328,7 +329,7 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     });
 
     if (p.blendMode.has_value()) {
-        _blendMode = codegen::map<BlendMode>(*p.blendMode);
+        _blendMode = std::to_underlying(codegen::map<BlendMode>(*p.blendMode));
     }
     addProperty(_blendMode);
 
@@ -490,7 +491,7 @@ void RenderablePlane::render(const RenderData& data, RendererTasks&) {
     _shader->setUniform(_uniformCache.colorTexture, unit);
     _shader->setUniform(_uniformCache.multiplyColor, _multiplyColor);
 
-    const bool additiveBlending = (_blendMode == static_cast<int>(BlendMode::Additive));
+    const bool additiveBlending = (_blendMode == std::to_underlying(BlendMode::Additive));
     if (additiveBlending) {
         glDepthMask(false);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);

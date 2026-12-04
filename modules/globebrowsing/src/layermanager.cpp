@@ -108,9 +108,8 @@ const LayerGroup& LayerManager::layerGroup(layers::Group::ID groupId) const {
 bool LayerManager::hasAnyBlendingLayersEnabled() const {
     ZoneScoped;
 
-    return std::any_of(
-        _layerGroups.cbegin(),
-        _layerGroups.cend(),
+    return std::ranges::any_of(
+        _layerGroups,
         [](const std::unique_ptr<LayerGroup>& lg) {
             return lg->layerBlendingEnabled() && !lg->activeLayers().empty();
         }

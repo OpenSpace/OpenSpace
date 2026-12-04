@@ -32,6 +32,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <format>
 #include <set>
 
 namespace {
@@ -73,10 +74,10 @@ namespace {
     std::string makeUniqueId(const std::string& baseId,
                              const std::set<std::string>& existing, int startSuffix)
     {
-        std::string id = baseId + std::to_string(startSuffix);
+        std::string id = std::format("{}{}", baseId, startSuffix);
         while (existing.count(id) > 0) {
             startSuffix++;
-            id = baseId + std::to_string(startSuffix);
+            id = std::format("{}{}", baseId, startSuffix);
         }
         return id;
     }

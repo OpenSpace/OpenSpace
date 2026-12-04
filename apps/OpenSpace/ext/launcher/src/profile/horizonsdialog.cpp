@@ -48,6 +48,7 @@
 #include <limits>
 #include <sstream>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace openspace;
@@ -559,7 +560,7 @@ nlohmann::json HorizonsDialog::handleReply(QNetworkReply* reply) {
 bool HorizonsDialog::checkHttpStatus(const QVariant& statusCode) {
     bool isKnown = true;
     if (statusCode.isValid() &&
-        statusCode.toInt() != static_cast<int>(HorizonsDialog::HTTPCodes::Ok))
+        statusCode.toInt() != std::to_underlying(HorizonsDialog::HTTPCodes::Ok))
     {
         std::string message;
         const HorizonsDialog::HTTPCodes code =

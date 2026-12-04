@@ -38,19 +38,20 @@ namespace openspace {
 
 Worker::Worker(ThreadPool& p) : _pool(p) {}
 
-void Worker::operator()() {
+void Worker::operator()(std::stop_token stopToken) {
     std::function<void()> task;
     while (true) {
         {
             std::unique_lock lock(_pool._queueMutex);
 
-            // Look for a work item
-            while (!_pool._shouldStop && _pool._tasks.empty()) {
-                // If there are none wait for notification
-                _pool._condition.wait(lock);
-            }
+            // Wait for a work item or until the pool is stopped
+            _pool._condition.wait(
+                lock,
+                stopToken,
+                [this]() { return !_pool._tasks.empty(); }
+            );
 
-            if (_pool._shouldStop) {
+            if (stopToken.stop_requested()) {
                 // Exit if the pool is stopped
                 return;
             }
@@ -82,18 +83,11 @@ ThreadPool::ThreadPool(size_t numThreads) {
 
 ThreadPool::ThreadPool(const ThreadPool& toCopy) : ThreadPool(toCopy._workers.size()) {}
 
-// The destructor joins all threads
 ThreadPool::~ThreadPool() {
-    // Stop all threads
-    {
-        const std::unique_lock lock(_queueMutex);
-        _shouldStop = true;
-    }
-    _condition.notify_all();
-
-    // Join them
-    for (std::thread& w : _workers) {
-        w.join();
+    // Request all threads to stop first so that they can finish in parallel. Destroying
+    // the `std::jthread` objects afterwards joins them
+    for (std::jthread& w : _workers) {
+        w.request_stop();
     }
 }
 

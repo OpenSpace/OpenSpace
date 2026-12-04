@@ -31,7 +31,9 @@
 #include <filesystem>
 #include <future>
 #include <memory>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace::io::texture {
@@ -63,10 +65,9 @@ struct TextureLoadException final : public RuntimeError {
  * Exception that gets thrown when an invalid load result occurs.
  */
 struct InvalidLoadException final : public RuntimeError {
-    InvalidLoadException(void* memory, size_t size);
+    explicit InvalidLoadException(std::span<const std::byte> memory);
 
-    const void* _memory;
-    const size_t _size;
+    const std::span<const std::byte> _memory;
 };
 
 /**
@@ -119,12 +120,10 @@ ImageInfo loadImage(const std::filesystem::path& filename);
 std::future<ImageInfo> loadImageAsync(const std::filesystem::path& filename);
 
 /**
- * Loads an image from the memory pointed at by \p memory using the STB image library and
- * returns the image information including dimensions, channel count, and raw pixel data.
- * The memory block must contain at least \p size number of bytes.
+ * Loads an image from the provided \p memory using the STB image library and returns the
+ * image information including dimensions, channel count, and raw pixel data.
  *
  * \param memory The memory that contains the bytes of the image to be loaded
- * \param size The number of bytes contained in \p memory
  * \param format The format of the image pointed to by \p memory. This parameter should
  *        be the same as the usual file extension for the image and is used to determine
  *        if the file type is supported for reading
@@ -134,11 +133,10 @@ std::future<ImageInfo> loadImageAsync(const std::filesystem::path& filename);
  * \throw TextureLoadException If there was an error reading the \p memory
  * \throw MissingReaderException If the \p format is not supported
  * \throw InvalidLoadException If the load result is invalid
- * \pre \p memory must not be `nullptr`
- * \pre \p size must be > 0
+ * \pre \p memory must not be empty
  * \pre \p format must be among the supported file extensions
  */
-ImageInfo loadImage(void* memory, size_t size, const std::string& format);
+ImageInfo loadImage(std::span<const std::byte> memory, const std::string& format);
 
 /**
  * Loads the texture provided by the \p info data.
@@ -177,11 +175,9 @@ std::unique_ptr<opengl::Texture> loadTexture(const std::filesystem::path& filena
     int nDimensions, opengl::Texture::SamplerInit samplerSettings = {});
 
 /**
- * Loads a Texture from the memory pointed at by \p memory using the STB image library.
- * The memory block must contain at least \p size number of bytes.
+ * Loads a Texture from the provided \p memory using the STB image library.
  *
  * \param memory The memory that contains the bytes of the Texture to be loaded
- * \param size The number of bytes contained in \p memory
  * \param nDimensions The number of dimensions of the texture that are returned when using
  *        this function. This parameter is necessary as it is not always possible to
  *        automatically detect this based on the image information. For example, someone
@@ -194,13 +190,12 @@ std::unique_ptr<opengl::Texture> loadTexture(const std::filesystem::path& filena
  *
  * \throw TextureLoadException If there was an error reading the \p memory
  * \throw MissingReaderException If the extension in the \p filename is not supported
- * \pre \p memory must not be `nullptr`
- * \pre \p size must be > 0
+ * \pre \p memory must not be empty
  * \pre \p format must be among the supported file extensions
  * \pre \p nDimensions The number of texture dimension must be 1, 2, or 3
  * \pre The extension of \p filename must be among the supported file extensions
  */
-std::unique_ptr<opengl::Texture> loadTexture(void* memory, size_t size,
+std::unique_ptr<opengl::Texture> loadTexture(std::span<const std::byte> memory,
     int nDimensions, opengl::Texture::SamplerInit samplerSettings = {},
     const std::string& format = "");
 
@@ -223,7 +218,7 @@ ImageInfo imageInfo(const std::filesystem::path& filename);
  *
  * \return True if the provided \p extension is supported, false otherwise
  */
-bool isSupportedReadExtension(const std::string& extension);
+bool isSupportedReadExtension(std::string_view extension);
 
 /**
  * Returns a list of all the extensions that are supported for reading, i.e., which are

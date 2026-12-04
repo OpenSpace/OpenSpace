@@ -33,6 +33,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <scn/scan.h>
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -162,7 +163,7 @@ namespace {
         assert_msg(!path.empty(), "Path must not be empty");
         assert_msg(std::filesystem::is_regular_file(path), "Path must exist");
 
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), path);
+        auto it = std::ranges::find(_includedFiles, path);
         if (it == _includedFiles.end()) {
             _includedFiles.push_back(path);
         }
@@ -510,16 +511,16 @@ namespace {
             return resolved.substr(1, resolved.length() - 2);
         }
         else if (hasValueRecursive<bool>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<bool>(_dictionary, resolved));
+            return std::format("{:d}", valueRecursive<bool>(_dictionary, resolved));
         }
         else if (hasValueRecursive<std::string>(_dictionary, resolved)) {
             return valueRecursive<std::string>(_dictionary, resolved);
         }
         else if (hasValueRecursive<int>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<int>(_dictionary, resolved));
+            return std::format("{}", valueRecursive<int>(_dictionary, resolved));
         }
         else if (hasValueRecursive<double>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<double>(_dictionary, resolved));
+            return std::format("{:f}", valueRecursive<double>(_dictionary, resolved));
         }
         else if (hasValueRecursive<glm::ivec2>(_dictionary, resolved)) {
             glm::ivec2 vec = valueRecursive<glm::ivec2>(_dictionary, resolved);
@@ -589,7 +590,7 @@ namespace {
 
     void Env::addLineNumber() {
         const std::filesystem::path filename = _inputFiles.back().file;
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), filename);
+        auto it = std::ranges::find(_includedFiles, filename);
         assert_msg(it != _includedFiles.end(), "File not in included files");
 
         std::string_view includeSep;
@@ -676,7 +677,7 @@ void ShaderPreprocessor::addIncludePath(const std::filesystem::path& folderPath)
         "Folder path must be an existing directory"
     );
 
-    const auto it = std::find(_includePaths.begin(), _includePaths.end(), folderPath);
+    const auto it = std::ranges::find(_includePaths, folderPath);
     if (it == _includePaths.end()) {
         _includePaths.push_back(folderPath);
     }

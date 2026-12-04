@@ -31,6 +31,7 @@
 #include <openspace/logging/logmanager.h>
 #include <ccmc/Kameleon.h>
 #include <ccmc/Tracer.h>
+#include <algorithm>
 #include <numbers>
 #include <optional>
 
@@ -151,10 +152,10 @@ void FindLastClosedFieldlinesTask::perform(const Task::ProgressCallback& progres
         // rho is there before adding the key string "T = p/rho" for later calculating and
         // adding the temperature parameter in the Kameleon fieldline helper function
         // addExtraQuantities later
-        auto t = std::find(variableNames.begin(), variableNames.end(), "t");
-        auto T = std::find(variableNames.begin(), variableNames.end(), "T");
-        auto p = std::find(variableNames.begin(), variableNames.end(), "p");
-        auto rho = std::find(variableNames.begin(), variableNames.end(), "rho");
+        auto t = std::ranges::find(variableNames, "t");
+        auto T = std::ranges::find(variableNames, "T");
+        auto p = std::ranges::find(variableNames, "p");
+        auto rho = std::ranges::find(variableNames, "rho");
         if (t == variableNames.end() || T == variableNames.end() ||
             (p != variableNames.end() && rho != variableNames.end()))
         {

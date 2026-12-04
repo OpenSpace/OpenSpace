@@ -152,10 +152,9 @@ bool InstrumentTimesParser::create() {
         }
     }
 
-    std::stable_sort(_captureProgression.begin(), _captureProgression.end());
-    std::stable_sort(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    std::ranges::stable_sort(_captureProgression);
+    std::ranges::stable_sort(
+        _targetTimes,
         [](const std::pair<double, std::string>& a,
            const std::pair<double, std::string>& b)
         {

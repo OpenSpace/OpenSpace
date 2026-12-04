@@ -232,11 +232,11 @@ void TimeManager::preSynchronization(double dt) {
 TimeManager::TimeKeyframeData TimeManager::interpolate(double applicationTime) {
     const std::deque<Keyframe<TimeKeyframeData>>& keyframes = _timeline.keyframes();
 
-    auto firstFutureKeyframe = std::lower_bound(
-        keyframes.begin(),
-        keyframes.end(),
+    auto firstFutureKeyframe = std::ranges::lower_bound(
+        keyframes,
         applicationTime,
-        &compareKeyframeTimeWithTime
+        std::ranges::less{},
+        &KeyframeBase::timestamp
     );
 
     const bool hasFutureKeyframes = firstFutureKeyframe != keyframes.end();
@@ -318,16 +318,9 @@ void TimeManager::progressTime(double dt) {
     const double now = currentApplicationTimeForInterpolation();
     const std::deque<Keyframe<TimeKeyframeData>>& keyframes = _timeline.keyframes();
 
-    const std::function<bool(const KeyframeBase&, double)> comparisonFunc =
-        (isPlayingBackSessionRecording()) ?
-        &compareKeyframeTimeWithTime_playbackWithFrames : &compareKeyframeTimeWithTime;
-
-    auto firstFutureKeyframe = std::lower_bound(
-        keyframes.begin(),
-        keyframes.end(),
-        now,
-        comparisonFunc
-    );
+    auto firstFutureKeyframe = isPlayingBackSessionRecording() ?
+        std::ranges::upper_bound(keyframes, now, {}, &KeyframeBase::timestamp) :
+        std::ranges::lower_bound(keyframes, now, {}, &KeyframeBase::timestamp);
 
     const bool hasFutureKeyframes = firstFutureKeyframe != keyframes.end();
     const bool hasPastKeyframes = firstFutureKeyframe != keyframes.begin();
@@ -468,19 +461,15 @@ void TimeManager::setDeltaTimeSteps(std::vector<double> deltaTimes) {
     // Add negative versions
     std::vector<double> negatives;
     negatives.reserve(deltaTimes.size());
-    std::transform(
-        deltaTimes.begin(),
-        deltaTimes.end(),
-        std::back_inserter(negatives),
-        std::negate<>()
-    );
+    std::ranges::transform(deltaTimes, std::back_inserter(negatives), std::negate<>());
 
     deltaTimes.reserve(2 * deltaTimes.size());
     deltaTimes.insert(deltaTimes.end(), negatives.begin(), negatives.end());
 
     // Sort and remove duplicates
-    std::sort(deltaTimes.begin(), deltaTimes.end());
-    deltaTimes.erase(std::unique(deltaTimes.begin(), deltaTimes.end()), deltaTimes.end());
+    std::ranges::sort(deltaTimes);
+    auto sub = std::ranges::unique(deltaTimes);
+    deltaTimes.erase(sub.begin(), sub.end());
 
     _deltaTimeSteps = std::move(deltaTimes);
     _deltaTimeStepsChanged = true;
@@ -510,9 +499,8 @@ void TimeManager::addDeltaTimesKeybindings() {
     std::vector<double> steps;
     const int nStepsGuess = static_cast<int>(std::floor(_deltaTimeSteps.size() * 0.5f));
     steps.reserve(nStepsGuess);
-    std::copy_if(
-        _deltaTimeSteps.begin(),
-        _deltaTimeSteps.end(),
+    std::ranges::copy_if(
+        _deltaTimeSteps,
         std::back_inserter(steps),
         [](double value) { return value >= 0.0; }
     );
@@ -656,9 +644,8 @@ TimeManager::CallbackHandle TimeManager::addTimelineChangeCallback(TimeChangeCal
 }
 
 void TimeManager::removeTimeChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _timeChangeCallbacks.begin(),
-        _timeChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _timeChangeCallbacks,
         [handle](const std::pair<CallbackHandle, TimeChangeCallback>& cb) {
             return cb.first == handle;
         }
@@ -673,9 +660,8 @@ void TimeManager::removeTimeChangeCallback(CallbackHandle handle) {
 }
 
 void TimeManager::removeDeltaTimeChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _deltaTimeChangeCallbacks.begin(),
-        _deltaTimeChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _deltaTimeChangeCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -690,9 +676,8 @@ void TimeManager::removeDeltaTimeChangeCallback(CallbackHandle handle) {
 }
 
 void TimeManager::removeDeltaTimeStepsChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _deltaTimeStepsChangeCallbacks.begin(),
-        _deltaTimeStepsChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _deltaTimeStepsChangeCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -707,9 +692,8 @@ void TimeManager::removeDeltaTimeStepsChangeCallback(CallbackHandle handle) {
 }
 
 void TimeManager::removeTimeJumpCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _timeJumpCallbacks.begin(),
-        _timeJumpCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _timeJumpCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -724,9 +708,8 @@ void TimeManager::removeTimeJumpCallback(CallbackHandle handle) {
 }
 
 void TimeManager::removeTimelineChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _timelineChangeCallbacks.begin(),
-        _timelineChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _timelineChangeCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -817,9 +800,8 @@ std::optional<double> TimeManager::nextDeltaTimeStep() {
         return std::nullopt;
     }
 
-    const std::vector<double>::iterator nextStepIterator = std::upper_bound(
-        _deltaTimeSteps.begin(),
-        _deltaTimeSteps.end(),
+    const std::vector<double>::iterator nextStepIterator = std::ranges::upper_bound(
+        _deltaTimeSteps,
         _targetDeltaTime
     );
 
@@ -835,9 +817,8 @@ std::optional<double> TimeManager::previousDeltaTimeStep() {
     if (!hasPreviousDeltaTimeStep()) {
         return std::nullopt;
     }
-    const std::vector<double>::iterator lowerBoundIterator = std::lower_bound(
-        _deltaTimeSteps.begin(),
-        _deltaTimeSteps.end(),
+    const std::vector<double>::iterator lowerBoundIterator = std::ranges::lower_bound(
+        _deltaTimeSteps,
         _targetDeltaTime
     );
 

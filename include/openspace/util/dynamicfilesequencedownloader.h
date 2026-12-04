@@ -29,6 +29,7 @@
 #include <openspace/json.h>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <string>
 #include <vector>
@@ -55,7 +56,7 @@ struct File {
 
 class DynamicFileSequenceDownloader {
 public:
-    DynamicFileSequenceDownloader(int dataID, const std::string& identifier,
+    DynamicFileSequenceDownloader(int dataID, std::string_view identifier,
         std::string infoUrl, std::string dataUrl, size_t nFilesToQueue);
 
     static std::pair<double, double> parseDataInfoResponse(const nlohmann::json& json);

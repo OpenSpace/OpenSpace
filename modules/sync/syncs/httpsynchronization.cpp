@@ -127,10 +127,10 @@ void HttpSynchronization::start() {
         _identifier, _version, ApplicationVersion
     );
 
-    _syncThread = std::thread(
-        [this](const std::string& q) {
+    _syncThread = std::jthread(
+        [this](std::stop_token stopToken, const std::string& q) {
             for (const std::string& url : _syncRepositories) {
-                const SynchronizationState syncState = trySyncFromUrl(url + q);
+                const SynchronizationState syncState = trySyncFromUrl(url + q, stopToken);
 
                 // Could not get this sync repository list of files
                 if (syncState == SynchronizationState::ListDownloadFail) {
@@ -155,7 +155,7 @@ void HttpSynchronization::start() {
                 break;
             }
 
-            if (!isResolved() && !_shouldCancel) {
+            if (!isResolved() && !stopToken.stop_requested()) {
                 _state = State::Rejected;
             }
         },
@@ -164,7 +164,7 @@ void HttpSynchronization::start() {
 }
 
 void HttpSynchronization::cancel() {
-    _shouldCancel = true;
+    _syncThread.request_stop();
     _state = State::Unsynced;
 }
 
@@ -247,10 +247,10 @@ bool HttpSynchronization::isEachFileDownloaded() {
 }
 
 HttpSynchronization::SynchronizationState
-HttpSynchronization::trySyncFromUrl(std::string url) {
+HttpSynchronization::trySyncFromUrl(std::string url, std::stop_token stopToken) {
     HttpMemoryDownload fileListDownload = HttpMemoryDownload(std::move(url));
-    fileListDownload.onProgress([&c = _shouldCancel](int64_t, std::optional<int64_t>) {
-        return !c;
+    fileListDownload.onProgress([stopToken](int64_t, std::optional<int64_t>) {
+        return !stopToken.stop_requested();
     });
     fileListDownload.start();
     const bool success = fileListDownload.wait();
@@ -298,11 +298,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         }
 
         // If the file is among the stored files in ossync we ignore that download
-        auto it = std::find(
-            _existingSyncedFiles.begin(),
-            _existingSyncedFiles.end(),
-            line
-        );
+        auto it = std::ranges::find(_existingSyncedFiles, line);
 
         if (it != _existingSyncedFiles.end()) {
             // File has already been synced
@@ -320,11 +316,11 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
         sizeData[line] = SizeData();
 
         dl->onProgress(
-            [this, line, &sizeData, &mutex, &startedAllDownloads](int64_t downloadedBytes,
-                                                        std::optional<int64_t> totalBytes)
+            [this, line, &sizeData, &mutex, &startedAllDownloads, stopToken](
+                int64_t downloadedBytes, std::optional<int64_t> totalBytes)
         {
             if (!totalBytes.has_value() || !startedAllDownloads) {
-                return !_shouldCancel;
+                return !stopToken.stop_requested();
             }
 
             const std::unique_lock lock(mutex);
@@ -351,7 +347,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
             };
             global::downloadEventEngine->publish(event);
 
-            return !_shouldCancel;
+            return !stopToken.stop_requested();
         });
     }
     // All entries of `sizeData` exist at this point, so the progress callbacks can safely
@@ -363,7 +359,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
     constexpr size_t MaxConcurrentDownloads = 8;
     for (size_t i = 0; i < downloads.size(); i++) {
         HttpFileDownload& dl = *downloads[i];
-        if (_shouldCancel) {
+        if (stopToken.stop_requested()) {
             // A download that was never started has to be cancelled, as waiting for it
             // below would never return otherwise
             dl.cancel();
@@ -396,7 +392,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
             d->wait();
 
             // If the user exits the program we don't want to start new downloads
-            if (_shouldCancel) {
+            if (stopToken.stop_requested()) {
                 break;
             }
 
@@ -405,7 +401,7 @@ HttpSynchronization::trySyncFromUrl(std::string url) {
                 downloadSucceeded = false;
             }
         }
-        if (downloadSucceeded || _shouldCancel) {
+        if (downloadSucceeded || stopToken.stop_requested()) {
             break;
         }
         else {

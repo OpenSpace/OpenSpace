@@ -33,20 +33,21 @@ LRUThreadPoolWorker<KeyType>::LRUThreadPoolWorker(LRUThreadPool<KeyType>& pool)
 {}
 
 template <typename KeyType>
-void LRUThreadPoolWorker<KeyType>::operator()() {
+void LRUThreadPoolWorker<KeyType>::operator()(std::stop_token stopToken) {
     std::function<void()> task;
     while (true) {
         // Acquire lock
         {
             std::unique_lock lock(_pool._queueMutex);
 
-            // Look for a work item
-            while (!_pool._stop && _pool._queuedTasks.isEmpty()) {
-                // If there are none wait for notification
-                _pool._condition.wait(lock);
-            }
+            // Wait for a work item or until the pool is stopped
+            _pool._condition.wait(
+                lock,
+                stopToken,
+                [this]() { return !_pool._queuedTasks.isEmpty(); }
+            );
 
-            if (_pool._stop) {
+            if (stopToken.stop_requested()) {
                 // Exit if the pool is stopped
                 return;
             }
@@ -64,7 +65,7 @@ LRUThreadPool<KeyType>::LRUThreadPool(size_t numThreads, size_t queueSize)
     : _queuedTasks(queueSize)
 {
     for (size_t i = 0; i < numThreads; i++) {
-        _workers.push_back(std::thread(LRUThreadPoolWorker<KeyType>(*this)));
+        _workers.emplace_back(LRUThreadPoolWorker<KeyType>(*this));
     }
 }
 
@@ -73,18 +74,12 @@ LRUThreadPool<KeyType>::LRUThreadPool(const LRUThreadPool& toCopy)
     : LRUThreadPool(toCopy._workers.size(), toCopy._queuedTasks.maximumCacheSize())
 {}
 
-// The destructor joins all threads
 template <typename KeyType>
 LRUThreadPool<KeyType>::~LRUThreadPool() {
-    {
-        const std::unique_lock lock(_queueMutex);
-        _stop = true;
-    }
-    _condition.notify_all();
-
-    // Join them
-    for (size_t i = 0; i < _workers.size(); i++) {
-        _workers[i].join();
+    // Request all threads to stop first so that they can finish in parallel. Destroying
+    // the `std::jthread` objects afterwards joins them
+    for (std::jthread& w : _workers) {
+        w.request_stop();
     }
 }
 

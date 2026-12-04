@@ -159,7 +159,7 @@ void IswaKameleonGroup::updateFieldlineSeeds() {
     for (std::pair<const K, V>& seedPath : _fieldlineState) {
         // If this option was turned off
         std::string o = opts[seedPath.first];
-        const auto it = std::find(options.begin(), options.end(), o);
+        const auto it = std::ranges::find(options, o);
         if (it == options.end() && std::get<2>(seedPath.second)) {
             LDEBUG("Removed fieldlines: " + std::get<0>(seedPath.second));
 

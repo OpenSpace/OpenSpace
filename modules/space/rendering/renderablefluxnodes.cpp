@@ -47,6 +47,7 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -431,29 +432,31 @@ RenderableFluxNodes::RenderableFluxNodes(const Dictionary& dictionary)
             _binarySourceFiles.push_back(e.path());
         }
     }
-    std::sort(_binarySourceFiles.begin(), _binarySourceFiles.end());
+    std::ranges::sort(_binarySourceFiles);
 
     // Ensure that there are available and valid source files left
     if (_binarySourceFiles.empty()) {
         LERROR(std::format("'{}' contains no files", _binarySourceFolderPath));
     }
 
-    _goesEnergyBins.addOption(static_cast<int>(GoesEnergyBins::Emin01), "Emin01");
-    _goesEnergyBins.addOption(static_cast<int>(GoesEnergyBins::Emin03), "Emin03");
-    _colorMode.addOption(static_cast<int>(ColorMethod::ByFluxValue), "By Flux Value");
-    _colorMode.addOption(static_cast<int>(ColorMethod::Uniform), "Uniform");
+    _goesEnergyBins.addOption(std::to_underlying(GoesEnergyBins::Emin01), "Emin01");
+    _goesEnergyBins.addOption(std::to_underlying(GoesEnergyBins::Emin03), "Emin03");
+    _colorMode.addOption(std::to_underlying(ColorMethod::ByFluxValue), "By Flux Value");
+    _colorMode.addOption(std::to_underlying(ColorMethod::Uniform), "Uniform");
 
-    _scalingMethod.addOption(static_cast<int>(ScalingMethod::Flux), "Flux");
-    _scalingMethod.addOption(static_cast<int>(ScalingMethod::RFlux), "Radius * Flux");
-    _scalingMethod.addOption(static_cast<int>(ScalingMethod::R2Flux), "Radius^2 * Flux");
+    _scalingMethod.addOption(std::to_underlying(ScalingMethod::Flux), "Flux");
+    _scalingMethod.addOption(std::to_underlying(ScalingMethod::RFlux), "Radius * Flux");
     _scalingMethod.addOption(
-        static_cast<int>(ScalingMethod::Log10RFlux), "log10(r) * Flux"
+        std::to_underlying(ScalingMethod::R2Flux), "Radius^2 * Flux"
     );
-    _scalingMethod.addOption(static_cast<int>(ScalingMethod::LnRFlux), "ln(r) * Flux");
+    _scalingMethod.addOption(
+        std::to_underlying(ScalingMethod::Log10RFlux), "log10(r) * Flux"
+    );
+    _scalingMethod.addOption(std::to_underlying(ScalingMethod::LnRFlux), "ln(r) * Flux");
 
-    _nodeskipMethod.addOption(static_cast<int>(NodeSkipMethod::Uniform), "Uniform");
-    _nodeskipMethod.addOption(static_cast<int>(NodeSkipMethod::Flux), "Flux");
-    _nodeskipMethod.addOption(static_cast<int>(NodeSkipMethod::Radius), "Radius");
+    _nodeskipMethod.addOption(std::to_underlying(NodeSkipMethod::Uniform), "Uniform");
+    _nodeskipMethod.addOption(std::to_underlying(NodeSkipMethod::Flux), "Flux");
+    _nodeskipMethod.addOption(std::to_underlying(NodeSkipMethod::Radius), "Radius");
 
     if (p.energyBin.has_value()) {
         _goesEnergyBins.setValue(p.energyBin.value());
@@ -734,7 +737,7 @@ void RenderableFluxNodes::populateStartTimes() {
 }
 
 void RenderableFluxNodes::updateActiveTriggerTimeIndex(double currentTime) {
-    auto iter = std::upper_bound(_startTimes.begin(), _startTimes.end(), currentTime);
+    auto iter = std::ranges::upper_bound(_startTimes, currentTime);
     if (iter != _startTimes.end()) {
         if (iter != _startTimes.begin()) {
             const std::ptrdiff_t idx = std::distance(_startTimes.begin(), iter);
@@ -826,7 +829,7 @@ void RenderableFluxNodes::render(const RenderData& data, RendererTasks&) {
     const glm::vec3 cameraPos = data.camera.position() * data.modelTransform.rotation;
     _shaderProgram->setUniform("cameraPos", cameraPos);
 
-    if (_colorMode == static_cast<int>(ColorMethod::ByFluxValue)) {
+    if (_colorMode == std::to_underlying(ColorMethod::ByFluxValue)) {
         _transferFunction->update();
         opengl::TextureUnit textureUnit;
         textureUnit.bind(_transferFunction->texture());

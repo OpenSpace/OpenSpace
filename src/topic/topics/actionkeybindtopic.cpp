@@ -193,9 +193,8 @@ nlohmann::json ActionKeybindTopic::allActionsKeybinds() const {
     json["type"] = "combined";
 
     std::vector<openspace::Action> actions = global::actionManager->actions();
-    std::sort(
-        actions.begin(),
-        actions.end(),
+    std::ranges::sort(
+        actions,
         [](const openspace::Action& lhs, const openspace::Action& rhs) {
             if (!lhs.name.empty() && !rhs.name.empty()) {
                 return lhs.name < rhs.name;
@@ -230,9 +229,8 @@ nlohmann::json ActionKeybindTopic::allActionsKeybinds() const {
 nlohmann::json ActionKeybindTopic::action(const std::string& identifier) const {
     std::vector<openspace::Action> actions = global::actionManager->actions();
 
-    auto found = std::find_if(
-        actions.begin(),
-        actions.end(),
+    auto found = std::ranges::find_if(
+        actions,
         [&identifier](const openspace::Action& action) {
             return action.identifier == identifier;
         }

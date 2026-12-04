@@ -185,14 +185,12 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
             manager.allSynchronizations();
 
         // Filter already synchronized assets so we don't check them anymore
-        auto syncIt = std::remove_if(
-            allSyncs.begin(),
-            allSyncs.end(),
+        std::erase_if(
+            allSyncs,
             [&finishedSynchronizations](const ResourceSynchronization* sync) {
                 return finishedSynchronizations.contains(sync);
             }
         );
-        allSyncs.erase(syncIt, allSyncs.end());
 
         auto it = allSyncs.begin();
         while (it != allSyncs.end()) {
@@ -255,9 +253,8 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
             return;
         }
 
-        const bool finishedLoading = std::all_of(
-            allAssets.begin(),
-            allAssets.end(),
+        const bool finishedLoading = std::ranges::all_of(
+            allAssets,
             [](const Asset* asset) { return asset->isInitialized() || asset->isFailed(); }
         );
 
@@ -543,22 +540,17 @@ void LoadingScreen::render() {
             renderer.render(*_itemFont, item.ll, text, color);
         }
 
-        _items.erase(
-            std::remove_if(
-                _items.begin(),
-                _items.end(),
-                [now](const Item& i) {
-                    if (i.status == ItemStatus::Finished) {
-                        return (i.finishedTime + TTL) < now;
-                    }
-                    else {
-                        return false;
-                    }
+        std::erase_if(
+            _items,
+            [now](const Item& i) {
+                if (i.status == ItemStatus::Finished) {
+                    return (i.finishedTime + TTL) < now;
                 }
-            ),
-            _items.end()
+                else {
+                    return false;
+                }
+            }
         );
-
     }
 
     // Render log messages last to make them slightly more visible if a download item is
@@ -661,16 +653,7 @@ void LoadingScreen::setCatastrophicError(CatastrophicError catastrophicError) {
 }
 
 void LoadingScreen::finalize() {
-    _items.erase(
-        std::remove_if(
-            _items.begin(),
-            _items.end(),
-            [](const Item& i) {
-                return i.status != ItemStatus::Failed;
-            }
-        ),
-        _items.end()
-    );
+    std::erase_if(_items, [](const Item& i) { return i.status != ItemStatus::Failed; });
     _log->removeExpiredEntries();
     _showLog = _showLog && !_log->entries().empty();
     render();
@@ -691,12 +674,9 @@ void LoadingScreen::updateItem(const std::string& itemIdentifier,
     }
     const std::unique_lock lock(_itemsMutex);
 
-    auto it = std::find_if(
-        _items.begin(),
-        _items.end(),
-        [&itemIdentifier](const Item& i) {
-            return i.identifier == itemIdentifier;
-        }
+    auto it = std::ranges::find_if(
+        _items,
+        [&itemIdentifier](const Item& i) { return i.identifier == itemIdentifier; }
     );
     if (it != _items.end()) {
         it->status = newStatus;

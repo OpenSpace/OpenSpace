@@ -98,7 +98,7 @@ StateMachine::StateMachine(const Dictionary& dictionary) {
     setInitialState(startState);
 }
 
-void StateMachine::setInitialState(const std::string& initialState) {
+void StateMachine::setInitialState(std::string_view initialState) {
     const int stateIndex = findState(initialState);
 
     if (stateIndex == -1) {
@@ -119,7 +119,7 @@ const State* StateMachine::currentState() const {
     return &_states[_currentStateIndex];
 }
 
-void StateMachine::transitionTo(const std::string& newState) {
+void StateMachine::transitionTo(std::string_view newState) {
     if (!currentState()) {
         LERROR(
             "Cannot perform transition as the machine is in no current state. First set "
@@ -151,7 +151,7 @@ void StateMachine::transitionTo(const std::string& newState) {
     currentState()->enter();
 }
 
-bool StateMachine::canTransitionTo(const std::string& state) const {
+bool StateMachine::canTransitionTo(std::string_view state) const {
     const int transitionIndex = findTransitionTo(state);
     return transitionIndex != -1;
 }
@@ -160,7 +160,7 @@ bool StateMachine::canTransitionTo(const std::string& state) const {
  * Search if the transition from _currentState to newState exists. If yes then return the
  * index to the transition, otherwise return -1.
  */
-int StateMachine::findTransitionTo(const std::string& state) const {
+int StateMachine::findTransitionTo(std::string_view state) const {
     if (!currentState()) {
         return -1;
     }
@@ -179,7 +179,7 @@ int StateMachine::findTransitionTo(const std::string& state) const {
  * Search if the state exist. If yes then return the index to the state, otherwise return
  * -1.
  */
-int StateMachine::findState(const std::string& state) const {
+int StateMachine::findState(std::string_view state) const {
     for (size_t i = 0; i < _states.size(); i++) {
         if (_states[i].name() == state) {
             return static_cast<int>(i);

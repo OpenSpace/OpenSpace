@@ -112,7 +112,7 @@ namespace version1 {
     }
 } // namespace version1
 
-std::filesystem::path findSettings(const std::string& filename) {
+std::filesystem::path findSettings(std::string_view filename) {
     // Right now the settings file lives next to the openspace.cfg file
 
     const std::filesystem::path path = findConfiguration();

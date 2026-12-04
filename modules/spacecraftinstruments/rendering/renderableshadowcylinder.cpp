@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <iterator>
 #include <memory>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -199,8 +200,8 @@ RenderableShadowCylinder::RenderableShadowCylinder(const Dictionary& dictionary)
     addProperty(_shadowColor);
 
     _terminatorType.addOptions({
-        { static_cast<int>(SpiceManager::TerminatorType::Umbral), "Umbral" },
-        { static_cast<int>(SpiceManager::TerminatorType::Penumbral), "Penumbral" }
+        { std::to_underlying(SpiceManager::TerminatorType::Umbral), "Umbral" },
+        { std::to_underlying(SpiceManager::TerminatorType::Penumbral), "Penumbral" }
     });
     _terminatorType =
         static_cast<int>(codegen::map<SpiceManager::TerminatorType>(p.terminatorType));
@@ -221,11 +222,14 @@ RenderableShadowCylinder::RenderableShadowCylinder(const Dictionary& dictionary)
 
     using T = SpiceManager::AberrationCorrection::Type;
     _aberration.addOptions({
-        { static_cast<int>(T::None), "None" },
-        { static_cast<int>(T::ConvergedNewtonian), "Converged Newtonian" },
-        { static_cast<int>(T::ConvergedNewtonianStellar), "Converged Newtonian Stellar" },
-        { static_cast<int>(T::LightTime), "Light Time" },
-        { static_cast<int>(T::LightTimeStellar), "Light Time Stellar" }
+        { std::to_underlying(T::None), "None" },
+        { std::to_underlying(T::ConvergedNewtonian), "Converged Newtonian" },
+        {
+            std::to_underlying(T::ConvergedNewtonianStellar),
+            "Converged Newtonian Stellar"
+        },
+        { std::to_underlying(T::LightTime), "Light Time" },
+        { std::to_underlying(T::LightTimeStellar), "Light Time Stellar" }
     });
     const SpiceManager::AberrationCorrection abbcorr = SpiceManager::AberrationCorrection(
         p.aberration
@@ -331,9 +335,8 @@ void RenderableShadowCylinder::createCylinder(double time) {
     );
 
     std::vector<glm::vec3> terminatorPoints;
-    std::transform(
-        res.terminatorPoints.begin(),
-        res.terminatorPoints.end(),
+    std::ranges::transform(
+        res.terminatorPoints,
         std::back_inserter(terminatorPoints),
         [](const glm::dvec3& p) { return p * 1000.0; }
     );

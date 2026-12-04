@@ -147,9 +147,8 @@ namespace {
             }
         }
 
-        std::sort(
-            result.begin(),
-            result.end(),
+        std::ranges::sort(
+            result,
             [](const ShaderFile& lhs, const ShaderFile& rhs) {
                 return lhs.path < rhs.path;
             }

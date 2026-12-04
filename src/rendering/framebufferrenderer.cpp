@@ -48,10 +48,12 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -387,7 +389,7 @@ void FramebufferRenderer::removeShadowCaster(const std::string& shadowGroup,
     }
     ShadowInfo& shadowMap = _shadowMaps[shadowGroup];
 
-    auto it = std::find(shadowMap.targets.begin(), shadowMap.targets.end(), target);
+    auto it = std::ranges::find(shadowMap.targets, target);
     if (it == shadowMap.targets.end()) {
         throw RuntimeError(std::format(
             "Could not find shadowing target '{}'", target->identifier()
@@ -999,14 +1001,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Background")
         const GLDebugGroup group("Background");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Background);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Background);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("Opaque")
         const GLDebugGroup group("Opaque");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Opaque);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
     }
 
@@ -1049,7 +1051,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Overlay")
         const GLDebugGroup group("Overlay");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Overlay);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Overlay);
         scene->render(data, tasks);
     }
 
@@ -1447,8 +1449,8 @@ void FramebufferRenderer::updateRendererData() {
 
     Dictionary dict;
     dict.setValue("fragmentRendererPath", std::string(RenderFragmentShaderPath));
-    dict.setValue("hdrExposure", std::to_string(_hdrExposure));
-    dict.setValue("disableHDR", std::to_string(_disableHDR));
+    dict.setValue("hdrExposure", std::format("{:f}", _hdrExposure));
+    dict.setValue("disableHDR", std::format("{:d}", _disableHDR));
     _rendererData = dict;
     global::renderEngine->setRendererData(dict);
 }

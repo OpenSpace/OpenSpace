@@ -238,7 +238,8 @@ namespace {
         if (!node.isLeaf) {
             std::vector<std::thread> writeThreads(8);
             for (size_t i = 0; i < 8; i++) {
-                const std::string newOutFilePrefix = outFilePrefix + std::to_string(i);
+                const std::string newOutFilePrefix =
+                    std::format("{}{}", outFilePrefix, i);
                 if (threadWrites) {
                     // Divide writing to new threads to speed up the process
                     std::thread t(
@@ -316,7 +317,7 @@ namespace {
         // If LOD is growing too large then sort it and resize to [chunk size] to avoid
         // too much RAM usage and increase threshold for adding new stars
         if (node.magOrder.size() > maxStarsPerNode * 2) {
-            std::sort(node.magOrder.begin(), node.magOrder.end());
+            std::ranges::sort(node.magOrder);
             node.magOrder.resize(maxStarsPerNode);
         }
 
@@ -340,7 +341,7 @@ namespace {
 
         // Sort by magnitude. Inverse relation (i.e. a lower magnitude means a brighter
         // star)
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
         node.magOrder.resize(maxStarsPerNode);
 
         std::vector<float> tmpPos;
@@ -432,7 +433,7 @@ void OctreeManager::initBufferIndexStack(long long maxNodes, bool datasetFitInMe
         _freeSpotsInBuffer.push(static_cast<int>(idx));
     }
     _maxStackSize = _freeSpotsInBuffer.size();
-    LINFO("StackSize: " + std::to_string(maxNodes));
+    LINFO(std::format("StackSize: {}", maxNodes));
 }
 
 void OctreeManager::insert(const std::vector<float>& starValues) {
@@ -456,13 +457,13 @@ void OctreeManager::printStarsPerNode() const {
     std::string accumulatedString;
 
     for (int i = 0; i < 8; i++) {
-        const std::string prefix = "{" + std::to_string(i);
+        const std::string prefix = std::format("{{{}", i);
         accumulatedString += ::printStarsPerNode(*_root->children[i], prefix);
     }
     LINFO(std::format("Number of stars per node: \n{}", accumulatedString));
-    LINFO(std::format("Number of leaf nodes: {}", std::to_string(_numLeafNodes)));
-    LINFO(std::format("Number of inner nodes: {}", std::to_string(_numInnerNodes)));
-    LINFO(std::format("Depth of tree: {}", std::to_string(_totalDepth)));
+    LINFO(std::format("Number of leaf nodes: {}", _numLeafNodes));
+    LINFO(std::format("Number of inner nodes: {}", _numInnerNodes));
+    LINFO(std::format("Depth of tree: {}", _totalDepth));
 }
 
 void OctreeManager::fetchSurroundingNodes(const glm::dvec3& cameraPos,
@@ -959,7 +960,7 @@ void OctreeManager::fetchChildrenNodes(OctreeNode& parentNode,
 
 void OctreeManager::fetchNodeDataFromFile(OctreeNode& node) {
     // Remove root ID ("8") from index before loading file
-    std::string posId = std::to_string(node.octreePositionIndex);
+    std::string posId = std::format("{}", node.octreePositionIndex);
     posId.erase(posId.begin());
 
     const std::string inFilePath = std::format(
@@ -1124,7 +1125,7 @@ bool OctreeManager::insertInNode(OctreeNode& node, const std::vector<float>& sta
 
         // Sort magnitudes in inner node. The last value will be used as comparison for
         // what to store in LOD cache
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
     }
 
     // Node is an inner node, keep recursion going. This will also take care of the new

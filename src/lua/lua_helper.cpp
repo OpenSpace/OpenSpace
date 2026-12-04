@@ -30,6 +30,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/stringhelper.h>
 #include <cstring>
+#include <format>
 #include <stdexcept>
 #include <vector>
 
@@ -477,7 +478,7 @@ void luaDictionaryFromState(lua_State* state, Dictionary& dictionary,
                 break;
             }
             default:
-                throw LuaFormatException("Unknown type: " + std::to_string(valueType));
+                throw LuaFormatException(std::format("Unknown type: {}", valueType));
         }
 
         // Get back up one level

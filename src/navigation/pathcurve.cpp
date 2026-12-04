@@ -151,9 +151,8 @@ double PathCurve::curveParameter(double s) const {
 
     // Find sample indices corresponding to the selected sample
     auto findIndexOfFirstEqualOrLarger_u = [&samples = _parameterSamples](double value) {
-        auto it = std::lower_bound(
-            samples.begin(),
-            samples.end(),
+        auto it = std::ranges::lower_bound(
+            samples,
             ParameterPair{ .u = value, .s = 0.0 }, // 0.0 is a dummy value for s
             [](const ParameterPair& lhs, const ParameterPair& rhs) {
                 return lhs.u < rhs.u;
@@ -255,7 +254,7 @@ glm::dvec3 PathCurve::interpolate(double u) const {
     }
 
     const std::vector<double>::const_iterator segmentEndIt =
-        std::lower_bound(_curveParameterSteps.begin(), _curveParameterSteps.end(), u);
+        std::ranges::lower_bound(_curveParameterSteps, u);
 
     const int index =
         static_cast<int>((segmentEndIt - 1) - _curveParameterSteps.begin());

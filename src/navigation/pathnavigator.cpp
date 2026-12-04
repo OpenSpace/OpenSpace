@@ -46,6 +46,7 @@
 #include <openspace/util/timemanager.h>
 #include <algorithm>
 #include <iterator>
+#include <type_traits>
 
 #include "pathnavigator_lua.inl"
 
@@ -189,11 +190,11 @@ PathNavigator::PathNavigator()
     , _customFlyToDuration(CustomFlyToDurationInfo)
 {
     _defaultPathType.addOptions({
-        { static_cast<int>(Path::Type::AvoidCollision), "AvoidCollision" },
-        { static_cast<int>(Path::Type::ZoomOutOverview), "ZoomOutOverview" },
-        { static_cast<int>(Path::Type::Linear), "Linear" },
+        { std::to_underlying(Path::Type::AvoidCollision), "AvoidCollision" },
+        { std::to_underlying(Path::Type::ZoomOutOverview), "ZoomOutOverview" },
+        { std::to_underlying(Path::Type::Linear), "Linear" },
         {
-            static_cast<int>(Path::Type::AvoidCollisionWithLookAt),
+            std::to_underlying(Path::Type::AvoidCollisionWithLookAt),
             "AvoidCollisionWithLookAt"
         }
     });
@@ -502,7 +503,7 @@ double PathNavigator::findValidBoundingSphere(const SceneGraphNode* node) const 
     return result;
 }
 
-double PathNavigator::defaultArrivalHeight(const std::string& sgnIdentifier) const {
+double PathNavigator::defaultArrivalHeight(std::string_view sgnIdentifier) const {
     const SceneGraphNode* node = sceneGraphNode(sgnIdentifier);
     if (!node) {
         LERROR(std::format("Could not find scene graph node '{}'", sgnIdentifier));
@@ -559,12 +560,7 @@ void PathNavigator::findRelevantNodes() {
 
     auto isRelevant = [&relevantTags](const SceneGraphNode* node) {
         const std::vector<std::string>& tags = node->tags();
-        auto result = std::find_first_of(
-            relevantTags.begin(),
-            relevantTags.end(),
-            tags.begin(),
-            tags.end()
-        );
+        auto result = std::ranges::find_first_of(relevantTags, tags);
 
         // Does not match any tags => not interesting
         if (result == relevantTags.end()) {
@@ -575,12 +571,7 @@ void PathNavigator::findRelevantNodes() {
     };
 
     std::vector<SceneGraphNode*> resultingNodes;
-    std::copy_if(
-        allNodes.begin(),
-        allNodes.end(),
-        std::back_inserter(resultingNodes),
-        isRelevant
-    );
+    std::ranges::copy_if(allNodes, std::back_inserter(resultingNodes), isRelevant);
 
     _relevantNodes = resultingNodes;
 }

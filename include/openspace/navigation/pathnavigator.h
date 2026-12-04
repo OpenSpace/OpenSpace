@@ -34,6 +34,7 @@
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <memory>
+#include <string_view>
 
 namespace openspace {
 
@@ -75,7 +76,7 @@ public:
     double minValidBoundingSphere() const;
     double findValidBoundingSphere(const SceneGraphNode* node) const;
 
-    double defaultArrivalHeight(const std::string& sgnIdentifier) const;
+    double defaultArrivalHeight(std::string_view sgnIdentifier) const;
 
     const std::vector<SceneGraphNode*>& relevantNodes();
 

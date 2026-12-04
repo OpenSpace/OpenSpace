@@ -43,7 +43,7 @@
 
 namespace openspace {
 
-bool ActionManager::hasAction(const std::string& identifier) const {
+bool ActionManager::hasAction(std::string_view identifier) const {
     assert_msg(!identifier.empty(), "Identifier must not be empty");
 
     const unsigned int hash = hashCRC32(identifier);

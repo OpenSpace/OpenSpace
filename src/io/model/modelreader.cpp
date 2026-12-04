@@ -159,12 +159,12 @@ void ModelReader::addReader(std::unique_ptr<ModelReaderBase> reader) {
     _readers.push_back(std::move(reader));
 }
 
-ModelReaderBase* ModelReader::readerForExtension(const std::string& extension) {
+ModelReaderBase* ModelReader::readerForExtension(std::string_view extension) {
     const std::string lowerExtension = toLowerCase(extension);
 
     for (const std::unique_ptr<ModelReaderBase>& reader : _readers) {
         std::vector<std::string> extensions = reader->supportedExtensions();
-        auto it = std::find(extensions.cbegin(), extensions.cend(), lowerExtension);
+        auto it = std::ranges::find(extensions, lowerExtension);
         if (it != extensions.end()) {
             return reader.get();
         }

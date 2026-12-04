@@ -32,6 +32,7 @@
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace {
@@ -123,8 +124,7 @@ void ScreenSpaceImageOnline::update() {
 
         try {
             _texture = io::texture::loadTexture(
-                imageFile.buffer.data(),
-                imageFile.buffer.size(),
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     // TODO: AnisotropicMipMap crashes on ATI cards ---abock
