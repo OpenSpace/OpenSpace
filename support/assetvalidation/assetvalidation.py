@@ -356,6 +356,15 @@ async def mainLoop(files: list[Path], osDir: Path, startIndex: int = 0,
   openspace = await api.library()
   log("Connected to OpenSpace")
 
+  # Disable the embedded CEF web GUI before testing. The GUI subscribes to all
+  # events and issues getProperty calls that race with the rapid asset
+  # load/unload cycle, producing spurious "Property ... not found" errors that
+  # get misattributed to the asset under test. The GUI is not needed for asset
+  # validation, so disabling it removes this source of false positives.
+  api.setProperty("Modules.CefWebGui.Enabled", False)
+  await asyncio.sleep(2)  # Allow the browser instance to close before testing
+  log("Disabled CEF web GUI")
+
   try:
     return await internalRun(
       openspace, files, osDir, api, startIndex, totalCount, timeout
