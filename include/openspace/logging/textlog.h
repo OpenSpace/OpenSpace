@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <string_view>
 
 namespace openspace::logging {
 
@@ -115,7 +116,7 @@ protected:
      *
      * \param line The line of text that should be printed to the file
      */
-    void writeLine(const std::string& line);
+    void writeLine(std::string_view line);
 
     /// Should a line be printed at the end after the file is closed?
     const bool _printFooter;

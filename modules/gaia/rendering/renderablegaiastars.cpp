@@ -594,7 +594,7 @@ RenderableGaiaStars::RenderableGaiaStars(const Dictionary& dictionary)
         }
 
         for (const int key : intKeys) {
-            _columnNames.push_back(d.value<std::string>(std::to_string(key)));
+            _columnNames.push_back(d.value<std::string>(std::format("{}", key)));
         }
 
         if (_firstRow > _lastRow) {

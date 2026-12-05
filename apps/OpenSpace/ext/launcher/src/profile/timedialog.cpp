@@ -31,6 +31,7 @@
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QVBoxLayout>
+#include <utility>
 
 using namespace openspace;
 
@@ -149,7 +150,7 @@ void TimeDialog::createWidgets() {
 }
 
 void TimeDialog::approved() {
-    constexpr int Relative = static_cast<int>(Profile::Time::Type::Relative);
+    constexpr int Relative = std::to_underlying(Profile::Time::Type::Relative);
     if (_tabWidget->currentIndex() == Relative) {
         if (_relativeEdit->text().isEmpty()) {
             *_time = std::nullopt;

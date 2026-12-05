@@ -28,6 +28,7 @@
 #include <openspace/engine/windowdelegate.h>
 #include <openspace/interaction/touchinputstate.h>
 #include <openspace/logging/logmanager.h>
+#include <algorithm>
 
 namespace {
     using namespace openspace;
@@ -61,9 +62,8 @@ namespace {
         double rollFactor = 0.0;
         for (const TouchInputHolder& touchPoint : touchPoints) {
             // Find the last processed touch point corresponding to this one
-            const auto it = std::find_if(
-                lastProcessed.begin(),
-                lastProcessed.end(),
+            const auto it = std::ranges::find_if(
+                lastProcessed,
                 [&touchPoint](const TouchInput& input) {
                     return touchPoint.holdsInput(input);
                 }
@@ -301,9 +301,8 @@ TouchCameraStates::interpretInteraction(const std::vector<TouchInputHolder>& inp
             break;
         }
 
-        const auto it = std::find_if(
-            lastProcessed.cbegin(),
-            lastProcessed.cend(),
+        const auto it = std::ranges::find_if(
+            lastProcessed,
             [&inputHolder](const TouchInput& input) {
                 return inputHolder.holdsInput(input);
             }
@@ -331,9 +330,8 @@ TouchCameraStates::interpretInteraction(const std::vector<TouchInputHolder>& inp
     constexpr float RollAngleThreshold = 0.025f;
 
     for (const TouchInputHolder& inputHolder : inputs) {
-        const auto it = std::find_if(
-            lastProcessed.cbegin(),
-            lastProcessed.cend(),
+        const auto it = std::ranges::find_if(
+            lastProcessed,
             [&inputHolder](const TouchInput& input) {
                 return inputHolder.holdsInput(input);
             }

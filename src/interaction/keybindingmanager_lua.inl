@@ -102,7 +102,8 @@ namespace {
         }
 
         // Actions might be bound to different actions
-        res.erase(std::unique(res.begin(), res.end()), res.end());
+        auto sub = std::ranges::unique(res);
+        res.erase(sub.begin(), sub.end());
     }
     return res;
 }

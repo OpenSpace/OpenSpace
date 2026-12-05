@@ -32,6 +32,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
+#include <span>
 #include <utility>
 
 namespace {
@@ -136,8 +137,7 @@ void RenderableSphereImageOnline::update(const UpdateData& data) {
 
         try {
             _texture = io::texture::loadTexture(
-                imageFile.buffer.data(),
-                imageFile.buffer.size(),
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 { .filter = opengl::Texture::FilterMode::LinearMipMap },
                 imageFile.format

@@ -26,6 +26,7 @@
 #define __OPENSPACE_CORE___AUTHORIZATION_TOPIC___H__
 
 #include <openspace/topic/topics/topic.h>
+#include <string_view>
 
 namespace openspace {
 
@@ -41,7 +42,7 @@ public:
     static openspace::Schema Schema();
 
 private:
-    bool authorize(const std::string& key);
+    bool authorize(std::string_view key);
 
     bool _isAuthenticated = false;
 };

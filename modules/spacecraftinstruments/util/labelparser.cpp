@@ -85,7 +85,7 @@ LabelParser::LabelParser(std::filesystem::path fileName, const Dictionary& dicti
 
             _specsOfInterest.resize(specsOfInterestDict.size());
             for (size_t n = 0; n < _specsOfInterest.size(); n++) {
-                const std::string key = std::to_string(n + 1);
+                const std::string key = std::format("{}", n + 1);
                 if (specsOfInterestDict.hasValue<std::string>(key)) {
                     std::string readMe = specsOfInterestDict.value<std::string>(key);
                     _specsOfInterest[n] = std::move(readMe);
@@ -172,9 +172,9 @@ bool LabelParser::create() {
         do {
             openspace::getline(file, line);
 
-            line.erase(std::remove(line.begin(), line.end(), '"'), line.end());
-            line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
-            line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+            std::erase(line, '"');
+            std::erase(line, ' ');
+            std::erase(line, '\r');
 
             std::string read = line.substr(0, line.find_first_of('='));
 
@@ -218,26 +218,19 @@ bool LabelParser::create() {
 
             if (read == "START_TIME") {
                 std::string start = line.substr(line.find('=') + 1);
-                start.erase(std::remove(start.begin(), start.end(), ' '), start.end());
+                std::erase(start, ' ');
                 startTime = SpiceManager::ref().ephemerisTimeFromDate(start);
                 count++;
 
                 openspace::getline(file, line);
-                line.erase(std::remove(line.begin(), line.end(), '"'), line.end());
-                line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
-                line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+                std::erase(line, '"');
+                std::erase(line, ' ');
+                std::erase(line, '\r');
 
                 read = line.substr(0, line.find_first_of('='));
                 if (read == "STOP_TIME") {
                     std::string stop = line.substr(line.find('=') + 1);
-                    stop.erase(
-                        std::remove_if(
-                            stop.begin(),
-                            stop.end(),
-                            [](char c) { return c == ' ' || c == '\r'; }
-                        ),
-                        stop.end()
-                    );
+                    std::erase_if(stop, [](char c) { return c == ' ' || c == '\r'; });
                     stopTime = SpiceManager::ref().ephemerisTimeFromDate(stop);
                     count++;
                 }
@@ -277,10 +270,7 @@ bool LabelParser::create() {
                         _subsetMap[image.target]._range.include(startTime);
 
                         _captureProgression.push_back(startTime);
-                        std::stable_sort(
-                            _captureProgression.begin(),
-                            _captureProgression.end()
-                        );
+                        std::ranges::stable_sort(_captureProgression);
 
                         break;
                     }
@@ -295,9 +285,8 @@ bool LabelParser::create() {
             tmp.push_back(image);
         }
     }
-    std::sort(
-        tmp.begin(),
-        tmp.end(),
+    std::ranges::sort(
+        tmp,
         [](const Image& a, const Image& b) -> bool {
             return a.timeRange.start < b.timeRange.start;
         }
@@ -311,9 +300,8 @@ bool LabelParser::create() {
 
         previousTarget = image.target;
         _targetTimes.emplace_back(image.timeRange.start , image.target);
-        std::sort(
-            _targetTimes.begin(),
-            _targetTimes.end(),
+        std::ranges::sort(
+            _targetTimes,
             [](const std::pair<double, std::string>& a,
                const std::pair<double, std::string>& b) -> bool
             {

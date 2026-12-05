@@ -119,9 +119,8 @@ ScriptScheduler::ScheduledScript::ScheduledScript(const Dictionary& dict) {
 void ScriptScheduler::loadScripts(std::vector<ScheduledScript> scheduledScripts) {
     // Sort scripts by time; use a stable_sort as the user might have had an intention
     // specifying multiple scripts for the same time in a specific order
-    std::stable_sort(
-        scheduledScripts.begin(),
-        scheduledScripts.end(),
+    std::ranges::stable_sort(
+        scheduledScripts,
         [](const ScheduledScript& lhs, const ScheduledScript& rhs) {
             return lhs.time < rhs.time;
         }
@@ -132,9 +131,8 @@ void ScriptScheduler::loadScripts(std::vector<ScheduledScript> scheduledScripts)
     }
 
     // Re-sort so it is always in sorted order in regards to time
-    std::stable_sort(
-        _scripts.begin(),
-        _scripts.end(),
+    std::ranges::stable_sort(
+        _scripts,
         [](const ScheduledScript& lhs, const ScheduledScript& rhs) {
             return lhs.time < rhs.time;
         }

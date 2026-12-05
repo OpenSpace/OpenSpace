@@ -422,7 +422,7 @@ void ConstructOctreeTask::constructOctreeFromFolder(
     int32_t nStars = 0;
     size_t nFilteredStars = 0;
     std::vector<float> filterValues;
-    std::vector<std::thread> writeThreads = std::vector<std::thread>(8);
+    std::vector<std::jthread> writeThreads = std::vector<std::jthread>(8);
     for (size_t idx = 0; idx < allInputFiles.size(); idx++) {
         std::filesystem::path inFilePath = allInputFiles[idx];
         int nStarsInfile = 0;
@@ -480,7 +480,7 @@ void ConstructOctreeTask::constructOctreeFromFolder(
 
         // Write to 8 separate files in a separate thread. Data will be cleared after it
         // has been written. Store joinable thread for later sync
-        std::thread t = std::thread(
+        std::jthread t = std::jthread(
             &OctreeManager::writeToMultipleFiles,
             _indexOctreeManager,
             _outFileOrFolderPath,

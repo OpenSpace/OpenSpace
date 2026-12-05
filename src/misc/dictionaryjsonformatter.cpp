@@ -190,11 +190,11 @@ std::string formatJson(const Dictionary& dictionary) {
             intKeys.emplace_back(result);
         }
     }
-    std::sort(intKeys.begin(), intKeys.end());
+    std::ranges::sort(intKeys);
 
     // Check whether the dictionary contains only numerical and sequential keys
     std::vector<int> seqRef = std::vector<int>(keys.size());
-    std::iota(seqRef.begin(), seqRef.end(), 1);
+    std::ranges::iota(seqRef, 1);
     if (intKeys == seqRef) {
         auto convert = [](const std::string& key, const Dictionary& d) {
             return formatValue(d, key);

@@ -45,7 +45,7 @@ void NotificationLog::log(logging::LogLevel level, std::string_view category,
 {
     ZoneScoped;
 
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     const std::string timeStamp = timeString();
     const std::string dateStamp = dateString();
     _callbackFunction(timeStamp, dateStamp, category, level, message);

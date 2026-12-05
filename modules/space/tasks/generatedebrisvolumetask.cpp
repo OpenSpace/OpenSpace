@@ -35,8 +35,12 @@
 #include <openspace/misc/dictionaryluaformatter.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/spicemanager.h>
+#include <algorithm>
+#include <compare>
+#include <format>
 #include <fstream>
 #include <queue>
+#include <span>
 
 namespace {
     constexpr std::string_view ProgramName = "RenderableSatellites";
@@ -79,10 +83,10 @@ int countDays(int year) {
     }
 
     // Get the position of the most recent leap year
-    const auto lb = std::lower_bound(LeapYears.begin(), LeapYears.end(), year);
+    const auto lb = std::ranges::lower_bound(LeapYears, year);
 
     // Get the position of the epoch
-    const auto y2000 = std::find(LeapYears.begin(), LeapYears.end(), Epoch);
+    const auto y2000 = std::ranges::find(LeapYears, Epoch);
 
     // The distance between the two iterators gives us the number of leap years
     const int nLeapYears = static_cast<int>(std::abs(std::distance(y2000, lb)));
@@ -103,9 +107,7 @@ int countLeapSeconds(int year, int dayOfYear) {
     struct LeapSecond {
         int year;
         int dayOfYear;
-        bool operator<(const LeapSecond& rhs) const {
-            return std::tie(year, dayOfYear) < std::tie(rhs.year, rhs.dayOfYear);
-        }
+        auto operator<=>(const LeapSecond&) const = default;
     };
 
     const LeapSecond Epoch = { 2000, 1 };
@@ -144,14 +146,10 @@ int countLeapSeconds(int year, int dayOfYear) {
 
     // Get the position of the last leap second before the desired date
     LeapSecond date { year, dayOfYear };
-    const auto it = std::lower_bound(LeapSeconds.begin(), LeapSeconds.end(), date);
+    const auto it = std::ranges::lower_bound(LeapSeconds, date);
 
     // Get the position of the Epoch
-    const auto y2000 = std::lower_bound(
-        LeapSeconds.begin(),
-        LeapSeconds.end(),
-        Epoch
-    );
+    const auto y2000 = std::ranges::lower_bound(LeapSeconds, Epoch);
 
     // The distance between the two iterators gives us the number of leap years
     const int nLeapSeconds = static_cast<int>(std::abs(std::distance(y2000, it)));
@@ -213,11 +211,7 @@ double epochFromSubstring(const std::string& epochString) {
     double daysInYear = std::atof(epochString.substr(2).c_str());
 
     // 2.b
-    const bool isInLeapYear = std::find(
-        LeapYears.begin(),
-        LeapYears.end(),
-        year
-    ) != LeapYears.end();
+    const bool isInLeapYear = std::ranges::find(LeapYears, year) != LeapYears.end();
     if (isInLeapYear && daysInYear >= 60) {
         // We are in a leap year, so we have an effective day more if we are
         // beyond the end of february (= 31+29 days)
@@ -451,7 +445,9 @@ std::vector<glm::dvec3> getPositionBuffer(std::vector<KeplerParameters> tleData,
 //     return positions;
 // }
 
-float getDensityAt(glm::uvec3 cell,  double* densityArray, RawVolume<float>& raw) {
+float getDensityAt(glm::uvec3 cell, std::span<const double> densityArray,
+                   RawVolume<float>& raw)
+{
     float value;
     // return value at position cell from _densityPerVoxel
     size_t index = raw.coordsToIndex(cell);
@@ -531,9 +527,9 @@ double getVoxelVolume(int index, RawVolume<float>& raw, glm::uvec3 dim, float ma
 
 }
 
-double* mapDensityToVoxels(double* densityArray, std::vector<glm::dvec3> positions,
-                           glm::uvec3 dim, float maxApogee, std::string gridType,
-                           RawVolume<float>& raw)
+void mapDensityToVoxels(std::span<double> densityArray, std::vector<glm::dvec3> positions,
+                        glm::uvec3 dim, float maxApogee, std::string gridType,
+                        RawVolume<float>& raw)
 {
 
     for (const glm::dvec3& position : positions) {
@@ -549,8 +545,6 @@ double* mapDensityToVoxels(double* densityArray, std::vector<glm::dvec3> positio
             densityArray[index] += 1/voxelVolume;
         }
     }
-
-    return densityArray;
 }
 
 GenerateDebrisVolumeTask::GenerateDebrisVolumeTask(const Dictionary& dictionary) {
@@ -677,7 +671,7 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
         );   //+(i*timeStep)
         //LINFO(std::format("pos: {} ", startPositionBuffer[4]));
 
-        double *densityArrayp = new double[size]();
+        std::vector<double> densityArray = std::vector<double>(size);
         //densityArrayp = mapDensityToVoxels(
         //    densityArrayp,
         //    generatedPositions,
@@ -686,8 +680,8 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
         //);
         volume::RawVolume<float> rawVolume(_dimensions);
 
-        densityArrayp = mapDensityToVoxels(
-            densityArrayp,
+        mapDensityToVoxels(
+            densityArray,
             startPositionBuffer,
             _dimensions,
             _maxApogee,
@@ -719,7 +713,7 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
         rawVolume.forEachVoxel([&](glm::uvec3 cell, float) {
         //     glm::vec3 coord = _lowerDomainBound +
         //        glm::vec3(cell) / glm::vec3(_dimensions) * domainSize;
-            float value = getDensityAt(cell, densityArrayp, rawVolume);   // (coord)
+            float value = getDensityAt(cell, densityArray, rawVolume);   // (coord)
 
             rawVolume.set(cell, value);
 
@@ -729,7 +723,6 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
             LINFO(std::format("max: {} ", maxVal));*/
         });
         rawVolumeQueue.push(rawVolume);
-        delete[] densityArrayp;
     }
 
     // two loops is used to get a global min and max value for voxels.
@@ -738,11 +731,11 @@ void GenerateDebrisVolumeTask::perform(const Task::ProgressCallback& progressCal
 
         size_t lastIndex = _rawVolumeOutputPath.find_last_of(".");
         std::string rawOutputName = _rawVolumeOutputPath.substr(0, lastIndex);
-        rawOutputName += std::to_string(i) + ".rawvolume";
+        rawOutputName += std::format("{}.rawvolume", i);
 
         lastIndex = _dictionaryOutputPath.find_last_of(".");
         std::string dictionaryOutputName = _dictionaryOutputPath.substr(0, lastIndex);
-        dictionaryOutputName += std::to_string(i) + ".dictionary";
+        dictionaryOutputName += std::format("{}.dictionary", i);
 
         filesystem::File file(rawOutputName);
         const std::string directory = file.directoryName();

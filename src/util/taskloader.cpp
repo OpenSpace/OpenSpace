@@ -56,7 +56,7 @@ std::vector<std::unique_ptr<Task>> TaskLoader::tasksFromDictionary(
             const std::string taskName = dictionary.value<std::string>(key);
             const std::string path = taskName + ".task";
             std::vector<std::unique_ptr<Task>> subTasks = tasksFromFile(path);
-            std::move(subTasks.begin(), subTasks.end(), std::back_inserter(tasks));
+            std::ranges::move(subTasks, std::back_inserter(tasks));
         }
         else if (dictionary.hasValue<Dictionary>(key)) {
             const Dictionary subTask = dictionary.value<Dictionary>(key);

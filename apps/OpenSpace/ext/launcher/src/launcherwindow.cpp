@@ -548,7 +548,7 @@ void LauncherWindow::editConfiguration() {
         ));
     }
 
-    assert(cluster.generator);
+    assert_msg(cluster.generator, "Cluster generator is required for config validation");
     std::string err = sgct::validateConfigAgainstSchema(
         std::filesystem::path(path),
         _configPath / "schema/sgct.schema.json"

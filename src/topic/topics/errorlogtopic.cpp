@@ -135,7 +135,7 @@ void ErrorLogTopic::createLog() {
         }
 
         // Queue the message to be sent
-        const std::unique_lock lock(_queuedMessagesMutex);
+        const std::scoped_lock lock(_queuedMessagesMutex);
         _queuedMessages.push_back(std::move(payload));
     };
 
@@ -155,7 +155,7 @@ void ErrorLogTopic::createLog() {
 void ErrorLogTopic::flushQueuedMessages() {
     std::vector<nlohmann::json> messagesToSend;
     {
-        const std::unique_lock lock(_queuedMessagesMutex);
+        const std::scoped_lock lock(_queuedMessagesMutex);
         std::swap(messagesToSend, _queuedMessages);
     }
 

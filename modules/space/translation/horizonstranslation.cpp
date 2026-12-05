@@ -119,9 +119,8 @@ HorizonsTranslation::HorizonsTranslation(const Dictionary& dictionary)
             std::get<std::vector<std::filesystem::path>>(p.horizonsTextFile);
 
         std::vector<std::string> f;
-        std::transform(
-            files.cbegin(),
-            files.cend(),
+        std::ranges::transform(
+            files,
             std::back_inserter(f),
             [](const std::filesystem::path& path) { return path.string(); }
         );
@@ -207,9 +206,8 @@ bool HorizonsTranslation::readHorizonsTextFile(HorizonsFile& horizonsFile) {
 
     for (HorizonsKeyframe& keyframe : result.data) {
         // Search if the keyframe already exist in the timeline
-        auto it = std::find_if(
-            _timeline.keyframes().begin(),
-            _timeline.keyframes().end(),
+        auto it = std::ranges::find_if(
+            _timeline.keyframes(),
             [keyframe](const Keyframe<glm::dvec3>& kf) {
                 return kf.timestamp == keyframe.time;
             }

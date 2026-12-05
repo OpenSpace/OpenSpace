@@ -657,7 +657,7 @@ VertexXYZ convertToXYZ(const Vertex& v) {
 
 std::vector<VertexXYZ> convert(std::vector<Vertex> v) {
     std::vector<VertexXYZ> result(v.size());
-    std::transform(v.begin(), v.end(), result.begin(), convertToXYZ);
+    std::ranges::transform(v, result.begin(), convertToXYZ);
     return result;
 }
 

@@ -29,6 +29,7 @@
 #include <openspace/misc/invariants.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
+#include <algorithm>
 #include <optional>
 
 namespace {
@@ -108,7 +109,7 @@ double Shadower::shadowFrustumSize() const {
 void Shadowee::addShadower(const Shadower* shadower) {
     precondition(shadower, "Shadower must not be nullptr");
 
-    if (std::find(_shadowers.begin(), _shadowers.end(), shadower) == _shadowers.end()) {
+    if (std::ranges::find(_shadowers, shadower) == _shadowers.end()) {
         _shadowers.push_back(shadower);
         _isShadowersDirty = true;
     }
@@ -117,7 +118,7 @@ void Shadowee::addShadower(const Shadower* shadower) {
 void Shadowee::removeShadower(const Shadower* shadower) {
     precondition(shadower, "Shadower must not be nullptr");
 
-    auto it = std::find(_shadowers.begin(), _shadowers.end(), shadower);
+    auto it = std::ranges::find(_shadowers, shadower);
     if (it != _shadowers.end()) {
         _shadowers.erase(it);
         _isShadowersDirty = true;

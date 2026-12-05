@@ -29,6 +29,7 @@
 #include <modules/volume/volumesampler.h>
 #include <openspace/documentation/documentation.h>
 #include <openspace/misc/dictionary.h>
+#include <format>
 #include <vector>
 
 namespace {
@@ -70,7 +71,7 @@ void MilkywayConversionTask::perform(const Task::ProgressCallback& onProgress) {
     std::vector<std::string> filenames;
     for (size_t i = 0; i < _inNSlices; i++) {
         filenames.push_back(
-            _inFilenamePrefix + std::to_string(i + _inFirstIndex) + _inFilenameSuffix
+            std::format("{}{}{}", _inFilenamePrefix, i + _inFirstIndex, _inFilenameSuffix)
         );
     }
 

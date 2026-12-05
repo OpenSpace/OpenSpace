@@ -131,7 +131,7 @@ bool RenderablePlaneTimeVaryingImage::extractMandatoryInfoFromDictionary() {
             _sourceFiles.push_back(e.path());
         }
     }
-    std::sort(_sourceFiles.begin(), _sourceFiles.end());
+    std::ranges::sort(_sourceFiles);
     // Ensure that there are available and valid source files left
     if (_sourceFiles.empty()) {
         LERROR(std::format(
@@ -225,7 +225,7 @@ int RenderablePlaneTimeVaryingImage::updateActiveTriggerTimeIndex(
                                                                  double currentTime) const
 {
     int activeIndex = 0;
-    auto iter = std::upper_bound(_startTimes.begin(), _startTimes.end(), currentTime);
+    auto iter = std::ranges::upper_bound(_startTimes, currentTime);
     if (iter != _startTimes.end()) {
         if (iter != _startTimes.begin()) {
             const std::ptrdiff_t idx = std::distance(_startTimes.begin(), iter);

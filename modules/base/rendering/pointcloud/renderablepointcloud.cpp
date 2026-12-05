@@ -1007,7 +1007,7 @@ void RenderablePointCloud::loadDataset() {
 }
 
 void RenderablePointCloud::resolvePointColorIndices() {
-    std::fill(_pointColorIndices.begin(), _pointColorIndices.end(), -1);
+    std::ranges::fill(_pointColorIndices, -1);
 
     if (_pointColorConfigured && !_dataset.entries.empty()) {
         for (int i = 0; i < 3; i++) {
@@ -1068,11 +1068,7 @@ bool RenderablePointCloud::hasPointColorData() const {
         return false;
     }
 
-    return std::none_of(
-        _pointColorIndices.begin(),
-        _pointColorIndices.end(),
-        [](int index) { return index < 0; }
-    );
+    return std::ranges::none_of(_pointColorIndices, [](int index) { return index < 0; });
 }
 
 void RenderablePointCloud::initializeGL() {

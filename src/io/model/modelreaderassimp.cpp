@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -140,8 +141,10 @@ namespace {
                     // Load compressed embedded texture
                     try {
                         textureEntry.texture = texture::loadTexture(
-                            static_cast<void*>(texture->pcData),
-                            texture->mWidth,
+                            std::span(
+                                reinterpret_cast<const std::byte*>(texture->pcData),
+                                texture->mWidth
+                            ),
                             2,
                             opengl::Texture::SamplerInit{
                                 .filter = opengl::Texture::FilterMode::AnisotropicMipMap
@@ -153,8 +156,8 @@ namespace {
                     }
                     catch (const texture::InvalidLoadException& e) {
                         LWARNING(std::format(
-                            "Could not load unsupported texture from '{}' with size "
-                            "'{}': Replacing with flashy color", e._memory, e._size
+                            "Could not load unsupported texture from memory with size "
+                            "'{}': Replacing with flashy color", e._memory.size()
                         ));
                         ModelMesh::generateDebugTexture(meshTexture);
                         textureArray.push_back(std::move(meshTexture));

@@ -33,10 +33,7 @@ void MouseInputState::mouseButtonCallback(MouseButton button, MouseAction action
         _mouseButtonsDown.push_back(button);
     }
     else if (action == MouseAction::Release) {
-        _mouseButtonsDown.erase(
-            std::remove(_mouseButtonsDown.begin(), _mouseButtonsDown.end(), button),
-            _mouseButtonsDown.end()
-        );
+        std::erase(_mouseButtonsDown, button);
     }
 }
 
@@ -61,7 +58,7 @@ double MouseInputState::mouseScrollDelta() const {
 }
 
 bool MouseInputState::isMouseButtonPressed(MouseButton mouseButton) const {
-    auto it = std::find(_mouseButtonsDown.begin(), _mouseButtonsDown.end(), mouseButton);
+    auto it = std::ranges::find(_mouseButtonsDown, mouseButton);
     return it != _mouseButtonsDown.end();
 }
 

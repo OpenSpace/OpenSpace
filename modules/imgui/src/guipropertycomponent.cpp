@@ -54,9 +54,8 @@ namespace {
     };
 
     int nVisibleProperties(const std::vector<Property*>& props) {
-        return static_cast<int>(std::count_if(
-            props.begin(),
-            props.end(),
+        return static_cast<int>(std::ranges::count_if(
+            props,
             [](Property* p) {
                 using V = Visibility;
                 const V visFilter = global::openSpaceEngine->visibility();
@@ -108,9 +107,8 @@ namespace {
         }
 
         // Check if any of the children's paths contains the first part of the path
-        const auto it = std::find_if(
-            node.children.begin(),
-            node.children.end(),
+        const auto it = std::ranges::find_if(
+            node.children,
             [p = *path.begin()](const std::unique_ptr<TreeNode>& c) {
                 return c->path == p;
             }
@@ -273,9 +271,8 @@ void GuiPropertyComponent::render() {
     std::vector<PropertyOwner*> owners =
         _propertyOwnerFunction ? _propertyOwnerFunction() : _propertyOwners;
 
-    std::sort(
-        owners.begin(),
-        owners.end(),
+    std::ranges::sort(
+        owners,
         [](PropertyOwner* lhs, PropertyOwner* rhs) {
             return lhs->guiName() < rhs->guiName();
         }
@@ -290,9 +287,8 @@ void GuiPropertyComponent::render() {
         }
 
         // Sort: by name and shortest first
-        std::stable_sort(
-            owners.begin(),
-            owners.end(),
+        std::ranges::stable_sort(
+            owners,
             [](PropertyOwner* lhs, PropertyOwner* rhs) {
                 const std::string lhsGrp = dynamic_cast<SceneGraphNode*>(lhs)->guiPath();
                 const std::string rhsGrp = dynamic_cast<SceneGraphNode*>(rhs)->guiPath();
@@ -347,7 +343,7 @@ void GuiPropertyComponent::render() {
     };
 
     if (!_useTreeLayout || noGuiGroups) {
-        std::for_each(owners.begin(), owners.end(), renderProp);
+        std::ranges::for_each(owners, renderProp);
     }
     else {
         TreeNode root = TreeNode("");
@@ -384,7 +380,7 @@ void GuiPropertyComponent::render() {
 }
 
 void GuiPropertyComponent::renderProperty(Property* prop, PropertyOwner* owner) {
-    using Func = std::function<void(Property*, const std::string&, ShowToolTip, float)>;
+    using Func = void (*)(Property*, const std::string&, ShowToolTip, float);
     static const std::map<std::string, Func> FunctionMapping = {
         { "BoolProperty", &renderBoolProperty },
         { "DoubleProperty", &renderDoubleProperty },

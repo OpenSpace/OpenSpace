@@ -428,9 +428,8 @@ JoystickCameraStates::findOrAddJoystickMapping(const std::string& joystickName)
 }
 
 void JoystickCameraStates::unbindJoystick(const std::string& joystickName) {
-    auto it = std::find_if(
-        _joysticks.begin(),
-        _joysticks.end(),
+    auto it = std::ranges::find_if(
+        _joysticks,
         [&joystickName](const JoystickMapping& j) {
             return j.name == joystickName;
         }

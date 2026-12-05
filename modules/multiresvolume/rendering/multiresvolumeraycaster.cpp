@@ -33,6 +33,7 @@
 #include <openspace/util/updatestructures.h>
 #include <glm/gtx/std_based_type.hpp>
 #include <cstdlib>
+#include <format>
 
 namespace {
     constexpr std::string_view GlslRaycastPath =
@@ -100,16 +101,18 @@ void MultiresVolumeRaycaster::renderExitPoints(const RenderData& data,
 void MultiresVolumeRaycaster::preRaycast(const RaycastData& data,
                                          opengl::ProgramObject& program)
 {
-    std::string id = std::to_string(data.id);
-    program.setUniform("stepSizeCoefficient_" + id, _stepSizeCoefficient);
+    program.setUniform(
+        std::format("stepSizeCoefficient_{}", data.id),
+        _stepSizeCoefficient
+    );
 
     _tfUnit = std::make_unique<opengl::TextureUnit>();
     _tfUnit->bind(_transferFunction->texture());
-    program.setUniform("transferFunction_" + id, *_tfUnit);
+    program.setUniform(std::format("transferFunction_{}", data.id), *_tfUnit);
 
     _atlasUnit = std::make_unique<opengl::TextureUnit>();
     _atlasUnit->bind(_atlasManager->textureAtlas());
-    program.setUniform("textureAtlas_" + id, *_atlasUnit);
+    program.setUniform(std::format("textureAtlas_{}", data.id), *_atlasUnit);
 
     _atlasMapBinding = std::make_unique<opengl::BufferBinding<
         opengl::bufferbinding::Buffer::ShaderStorage
@@ -119,18 +122,24 @@ void MultiresVolumeRaycaster::preRaycast(const RaycastData& data,
         _atlasMapBinding->bindingNumber(),
         _atlasManager->atlasMapBuffer()
     );
-    program.setSsboBinding("atlasMapBlock_" + id, _atlasMapBinding->bindingNumber());
+    program.setSsboBinding(
+        std::format("atlasMapBlock_{}", data.id),
+        _atlasMapBinding->bindingNumber()
+    );
 
-    program.setUniform("gridType_" + id, static_cast<int>(_tsp->header().gridType));
     program.setUniform(
-        "maxNumBricksPerAxis_" + id,
+        std::format("gridType_{}", data.id),
+        static_cast<int>(_tsp->header().gridType)
+    );
+    program.setUniform(
+        std::format("maxNumBricksPerAxis_{}", data.id),
         static_cast<unsigned int>(_tsp->header().xNumBricks)
     );
-    program.setUniform("paddedBrickDim_" + id, _tsp->paddedBrickDim());
+    program.setUniform(std::format("paddedBrickDim_{}", data.id), _tsp->paddedBrickDim());
 
     glm::size3_t size = _atlasManager->textureSize();
     glm::ivec3 atlasSize(size.x, size.y, size.z);
-    program.setUniform("atlasSize_" + id, atlasSize);
+    program.setUniform(std::format("atlasSize_{}", data.id), atlasSize);
 }
 
 bool MultiresVolumeRaycaster::isCameraInside(const RenderData& data,

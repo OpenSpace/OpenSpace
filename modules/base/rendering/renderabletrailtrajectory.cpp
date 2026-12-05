@@ -363,10 +363,7 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
 
         // Calculates number of vertices for the first segment (start point to object)
         _primaryRenderInformation.count = static_cast<GLsizei>(
-            std::distance(
-                _timeVector.begin(),
-                std::lower_bound(_timeVector.begin(), _timeVector.end(), j2k)
-            )
+            std::distance(_timeVector.begin(), std::ranges::lower_bound(_timeVector, j2k))
         );
 
         if (_renderFullTrail) {
@@ -377,9 +374,7 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
             );
 
             // Calculate number of vertices in the trail
-            _nUniqueVertices = static_cast<GLsizei>(
-                std::distance(_timeVector.begin(), _timeVector.end())
-            );
+            _nUniqueVertices = static_cast<GLsizei>(_timeVector.size());
         }
         else {
             // If we don't render full, trail there's no trail after the object
@@ -433,16 +428,16 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
                 0.0 : (prePaddingDelta - i) / static_cast<double>(prePaddingDelta);
 
             newPoint += dv * std::pow(mult, 2.0);
-            _replacementPoints.push_back({
+            _replacementPoints.emplace_back(
                 static_cast<float>(newPoint.x),
                 static_cast<float>(newPoint.y),
                 static_cast<float>(newPoint.z)
-            });
+            );
         }
 
         // Mid-point (model-space position for the object)
         if (_useAccurateTrail || !_renderFullTrail) {
-            _replacementPoints.push_back({ 0.f, 0.f, 0.f });
+            _replacementPoints.emplace_back(0.f, 0.f, 0.f);
         }
 
         // Calculates all replacement points after the object
@@ -480,11 +475,11 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
             }
 
             newPoint += dv * pow(mult, 2.0);
-            _replacementPoints.push_back({
+            _replacementPoints.emplace_back(
                 static_cast<float>(newPoint.x),
                 static_cast<float>(newPoint.y),
                 static_cast<float>(newPoint.z)
-            });
+            );
         }
 
         // Set variables for floating segments

@@ -39,12 +39,12 @@ void RaycasterManager::attachRaycaster(VolumeRaycaster& raycaster) {
 }
 
 bool RaycasterManager::isAttached(VolumeRaycaster& raycaster) {
-    const auto it = std::find(_raycasters.begin(), _raycasters.end(), &raycaster);
+    const auto it = std::ranges::find(_raycasters, &raycaster);
     return it != _raycasters.end();
 }
 
 void RaycasterManager::detachRaycaster(VolumeRaycaster& raycaster) {
-    const auto it = std::find(_raycasters.begin(), _raycasters.end(), &raycaster);
+    const auto it = std::ranges::find(_raycasters, &raycaster);
     if (it != _raycasters.end()) {
         _raycasters.erase(it);
         for (RaycasterListener* listener : _listeners) {
@@ -54,14 +54,14 @@ void RaycasterManager::detachRaycaster(VolumeRaycaster& raycaster) {
 }
 
 void RaycasterManager::addListener(RaycasterListener& listener) {
-    const auto it = std::find(_listeners.begin(), _listeners.end(), &listener);
+    const auto it = std::ranges::find(_listeners, &listener);
     if (it == _listeners.end()) {
         _listeners.push_back(&listener);
     }
 }
 
 void RaycasterManager::removeListener(RaycasterListener& listener) {
-    const auto it = std::find(_listeners.begin(), _listeners.end(), &listener);
+    const auto it = std::ranges::find(_listeners, &listener);
     if (it != _listeners.end()) {
         _listeners.erase(it);
     }

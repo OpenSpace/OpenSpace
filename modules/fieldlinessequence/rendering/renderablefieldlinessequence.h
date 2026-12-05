@@ -87,10 +87,6 @@ public:
         // Assume timestamp is -1 until FileStatus is = Loaded
         double timestamp = -1.0;
         FieldlinesState state;
-
-        bool operator<(const File& other) const noexcept {
-            return timestamp < other.timestamp;
-        }
     };
 
 private:

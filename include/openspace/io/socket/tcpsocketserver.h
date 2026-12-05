@@ -68,7 +68,7 @@ private:
     std::mutex _connectionNotificationMutex;
     std::condition_variable _connectionNotifier;
 
-    std::unique_ptr<std::thread> _serverThread;
+    std::unique_ptr<std::jthread> _serverThread;
     _SOCKET _serverSocket = 0;
 };
 

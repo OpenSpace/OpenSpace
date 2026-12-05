@@ -179,9 +179,8 @@ Dataset loadSpeckFile(std::filesystem::path path, std::optional<DataMapping> spe
             // The parameter in #1 is currently being ignored
 
             std::vector<std::string> tokens = tokenizeString(line, ' ');
-            int nNonEmptyTokens = static_cast<int>(std::count_if(
-                tokens.begin(),
-                tokens.end(),
+            int nNonEmptyTokens = static_cast<int>(std::ranges::count_if(
+                tokens,
                 [](const std::string& t) { return !t.empty(); }
             ));
 
@@ -233,15 +232,15 @@ Dataset loadSpeckFile(std::filesystem::path path, std::optional<DataMapping> spe
         ));
     }
 
-    std::sort(
-        res.variables.begin(), res.variables.end(),
+    std::ranges::sort(
+        res.variables,
         [](const Dataset::Variable& lhs, const Dataset::Variable& rhs) {
             return lhs.index < rhs.index;
         }
     );
 
-    std::sort(
-        res.textures.begin(), res.textures.end(),
+    std::ranges::sort(
+        res.textures,
         [](const Dataset::Texture& lhs, const Dataset::Texture& rhs) {
             return lhs.index < rhs.index;
         }

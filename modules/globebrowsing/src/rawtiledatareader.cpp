@@ -393,7 +393,7 @@ RawTileDataReader::RawTileDataReader(std::string filePath, TileTextureInitData i
 }
 
 RawTileDataReader::~RawTileDataReader() {
-    const std::unique_lock lock(_datasetLock);
+    const std::scoped_lock lock(_datasetLock);
     if (_dataset) {
         GDALClose(_dataset);
         _dataset = nullptr;
@@ -425,7 +425,7 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
     const GlobeBrowsingModule& mod = *global::moduleEngine->module<GlobeBrowsingModule>();
 
     const std::string datasetIdentifier =
-        std::to_string(std::hash<std::string>{}(_datasetFilePath));
+        std::format("{}", std::hash<std::string>{}(_datasetFilePath));
     const std::string path = std::format("{}/{}/{}/",
         mod.mrfCacheLocation(), _cacheProperties.path, datasetIdentifier);
     const std::filesystem::path root = absPath(path);
@@ -439,7 +439,7 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
                 LWARNING(std::format(
                     "Failed to create directories for cache at: '{}'. "
                     "Error Code: '{}', message: {}",
-                    root, std::to_string(ec.value()), ec.message()
+                    root, std::format("{}", ec.value()), ec.message()
                 ));
                 return std::nullopt;
             }
@@ -476,12 +476,12 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
             createOpts = CSLSetNameValue(
                 createOpts,
                 "quality",
-                std::to_string(_cacheProperties.quality).c_str()
+                std::format("{}", _cacheProperties.quality).c_str()
             );
             createOpts = CSLSetNameValue(
                 createOpts,
                 "blocksize",
-                std::to_string(_cacheProperties.blockSize).c_str()
+                std::format("{}", _cacheProperties.blockSize).c_str()
             );
 
             GDALDataset* dst = static_cast<GDALDataset*>(
@@ -573,7 +573,7 @@ void RawTileDataReader::initialize() {
 }
 
 void RawTileDataReader::reset() {
-    const std::unique_lock lock(_datasetLock);
+    const std::scoped_lock lock(_datasetLock);
     _maxChunkLevel = -1;
     if (_dataset) {
         GDALClose(_dataset);
@@ -652,7 +652,7 @@ RawTile RawTileDataReader::readTileData(TileIndex tileIndex) const {
     const size_t numBytes = _initData.totalNumBytes;
 
     RawTile rawTile;
-    rawTile.imageData = std::unique_ptr<std::byte[]>(new std::byte[numBytes]);
+    rawTile.imageData = std::make_unique<std::byte[]>(numBytes);
     memset(rawTile.imageData.get(), 0xFF, numBytes);
 
     IODescription io = ioDescription(tileIndex);
@@ -842,9 +842,9 @@ TileMetaData RawTileDataReader::tileMetaData(RawTile& rawTile,
     assert_msg(_initData.nRasters <= 4, "Unexpected number of rasters");
     ppData.nValues = static_cast<uint8_t>(_initData.nRasters);
 
-    std::fill(ppData.maxValues.begin(), ppData.maxValues.end(), -FLT_MAX);
-    std::fill(ppData.minValues.begin(), ppData.minValues.end(), FLT_MAX);
-    std::fill(ppData.hasMissingData.begin(), ppData.hasMissingData.end(), false);
+    std::ranges::fill(ppData.maxValues, -FLT_MAX);
+    std::ranges::fill(ppData.minValues, FLT_MAX);
+    std::ranges::fill(ppData.hasMissingData, false);
 
     bool allIsMissing = true;
     for (int y = 0; y < region.numPixels.y; y++) {

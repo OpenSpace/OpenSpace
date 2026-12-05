@@ -27,6 +27,7 @@
 
 #include <openspace/misc/exception.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace::opengl { class Texture; }
@@ -79,7 +80,7 @@ void saveTexture(const opengl::Texture& texture, const std::string& filename);
  *
  * \return True if the provided \p extension is supported, false otherwise
  */
-bool isSupportedWriteExtension(const std::string& extension);
+bool isSupportedWriteExtension(std::string_view extension);
 
 /**
  * Returns the supported file extensions for texture writing.

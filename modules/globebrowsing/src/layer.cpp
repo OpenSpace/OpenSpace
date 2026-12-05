@@ -34,6 +34,7 @@
 #include <openspace/misc/stringconversion.h>
 #include <algorithm>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -273,27 +274,27 @@ Layer::Layer(layers::Group::ID id, const Dictionary& layerDict, LayerGroup& pare
     if (p.blendMode.has_value()) {
         switch (*p.blendMode) {
             case Parameters::BlendMode::Normal:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::Normal);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::Normal);
                 break;
             case Parameters::BlendMode::Multiply:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::Multiply);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::Multiply);
                 break;
             case Parameters::BlendMode::MultiplyMix:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::MultiplyMix);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::MultiplyMix);
                 break;
             case Parameters::BlendMode::Add:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::Add);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::Add);
                 break;
             case Parameters::BlendMode::Subtract:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::Subtract);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::Subtract);
                 break;
             case Parameters::BlendMode::Color:
-                _blendModeOption = static_cast<int>(layers::Blend::ID::Color);
+                _blendModeOption = std::to_underlying(layers::Blend::ID::Color);
                 break;
         }
     }
     else {
-        _blendModeOption = static_cast<int>(layers::Blend::ID::Normal);
+        _blendModeOption = std::to_underlying(layers::Blend::ID::Normal);
     }
 
     // On change callbacks definitions
@@ -404,7 +405,7 @@ ChunkTilePile Layer::chunkTilePile(const TileIndex& tileIndex, int pileSize) con
     }
     else {
         ChunkTilePile chunkTilePile;
-        std::fill(chunkTilePile.begin(), chunkTilePile.end(), std::nullopt);
+        std::ranges::fill(chunkTilePile, std::nullopt);
         for (int i = 0; i < pileSize; i++) {
             ChunkTile tile;
             tile.uvTransform = TileUvTransform {

@@ -227,9 +227,8 @@ SpiceManager::KernelHandle SpiceManager::loadKernel(std::filesystem::path filePa
         )
     );
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [filePath](const KernelInformation& info) { return info.path == filePath; }
     );
 
@@ -274,7 +273,7 @@ SpiceManager::KernelHandle SpiceManager::loadKernel(std::filesystem::path filePa
 
     const KernelHandle kernelId = ++_lastAssignedKernel;
     assert_msg(kernelId != 0, "Kernel Handle wrapped around to 0");
-    _loadedKernels.push_back({ std::move(filePath), kernelId, 1 });
+    _loadedKernels.emplace_back(std::move(filePath), kernelId, 1);
     return kernelId;
 }
 
@@ -282,9 +281,8 @@ void SpiceManager::unloadKernel(KernelHandle kernelId) {
     assert_msg(kernelId <= _lastAssignedKernel, "Invalid unassigned kernel");
     assert_msg(kernelId != KernelHandle(0), "Invalid zero handle");
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [&kernelId](const KernelInformation& info) { return info.id == kernelId; }
     );
 
@@ -319,9 +317,8 @@ void SpiceManager::unloadKernel(KernelHandle kernelId) {
 void SpiceManager::unloadKernel(std::filesystem::path filePath) {
     assert_msg(!filePath.empty(), "Empty filename");
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [&filePath](const KernelInformation& info) { return info.path == filePath; }
     );
 
