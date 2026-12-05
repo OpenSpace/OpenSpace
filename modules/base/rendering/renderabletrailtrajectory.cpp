@@ -428,16 +428,16 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
                 0.0 : (prePaddingDelta - i) / static_cast<double>(prePaddingDelta);
 
             newPoint += dv * std::pow(mult, 2.0);
-            _replacementPoints.push_back({
+            _replacementPoints.emplace_back(
                 static_cast<float>(newPoint.x),
                 static_cast<float>(newPoint.y),
                 static_cast<float>(newPoint.z)
-            });
+            );
         }
 
         // Mid-point (model-space position for the object)
         if (_useAccurateTrail || !_renderFullTrail) {
-            _replacementPoints.push_back({ 0.f, 0.f, 0.f });
+            _replacementPoints.emplace_back(0.f, 0.f, 0.f);
         }
 
         // Calculates all replacement points after the object
@@ -475,11 +475,11 @@ void RenderableTrailTrajectory::update(const UpdateData& data) {
             }
 
             newPoint += dv * pow(mult, 2.0);
-            _replacementPoints.push_back({
+            _replacementPoints.emplace_back(
                 static_cast<float>(newPoint.x),
                 static_cast<float>(newPoint.y),
                 static_cast<float>(newPoint.z)
-            });
+            );
         }
 
         // Set variables for floating segments

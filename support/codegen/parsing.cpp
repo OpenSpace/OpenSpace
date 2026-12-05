@@ -310,7 +310,7 @@ namespace {
 
         const std::string_view content = block.substr(beg, cursor - beg - 1);
         std::vector<ParseResult> res;
-        res.push_back({ name, strip(content) });
+        res.emplace_back(name, strip(content));
 
         // Skip over whitespaces
         while (cursor < block.size() && ::isspace(block[cursor])) {
@@ -1558,9 +1558,9 @@ namespace {
         std::vector<NextCode> nextCodes;
 
         // Collect all of the possible next code blocks
-        nextCodes.push_back({ Type::Struct, validStructCode(code) });
-        nextCodes.push_back({ Type::Enum, validEnumCode(code) });
-        nextCodes.push_back({ Type::Function, validFunctionCode(code) });
+        nextCodes.emplace_back(Type::Struct, validStructCode(code));
+        nextCodes.emplace_back(Type::Enum, validEnumCode(code));
+        nextCodes.emplace_back(Type::Function, validFunctionCode(code));
 
         // Sort so that we can find the one that is coming up next
         std::sort(

@@ -118,7 +118,7 @@ void RenderableTimeVaryingSphere::extractMandatoryInfoFromSourceFolder() {
         std::filesystem::path filePath = e.path();
         const double time = extractTriggerTimeFromFileName(filePath);
         std::unique_ptr<opengl::Texture> t = io::texture::loadTexture(filePath, 2);
-        _files.push_back({ std::move(filePath), time, std::move(t) });
+        _files.emplace_back(std::move(filePath), time, std::move(t));
     }
 
     std::ranges::sort(

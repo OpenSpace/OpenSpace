@@ -732,21 +732,21 @@ Documentation Configuration::Documentation() {
             continue;
         }
 
-        moduleConfiguration->documentations.push_back({
+        moduleConfiguration->documentations.emplace_back(
             name,
             new ReferencingVerifier(id),
             Optional::Yes,
             Private::No,
             mod->Documentation().description
-        });
+        );
     }
-    doc.entries.push_back({
+    doc.entries.emplace_back(
         "ModuleConfigurations",
         std::move(moduleConfiguration),
         Optional::Yes,
         Private::No,
         "Configurations for each module"
-    });
+    );
 
     return doc;
 }

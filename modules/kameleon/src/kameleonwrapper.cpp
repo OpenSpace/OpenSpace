@@ -540,7 +540,7 @@ KameleonWrapper::Fieldlines KameleonWrapper::classifiedFieldLines(const std::str
         // Write colors and convert positions to meter
         std::vector<LinePoint> line;
         for (glm::vec3& position : bLine) {
-            line.push_back({ EarthRadiiToMeters * std::move(position), color });
+            line.emplace_back(EarthRadiiToMeters * std::move(position), color);
         }
 
         fieldLines.push_back(line);
@@ -598,10 +598,7 @@ KameleonWrapper::Fieldlines KameleonWrapper::fieldLines(const std::string& xVar,
         // Write colors and convert positions to meter
         std::vector<LinePoint> line;
         for (glm::vec3& position : bLine) {
-            line.push_back({
-                .position = EarthRadiiToMeters * std::move(position),
-                .color = color
-            });
+            line.emplace_back(EarthRadiiToMeters * std::move(position), color);
         }
 
         fieldLines.push_back(line);
@@ -630,17 +627,17 @@ KameleonWrapper::Fieldlines KameleonWrapper::lorentzTrajectories(
         for (glm::vec3& position : negTraj) {
             if (trajectory.size() < posTraj.size()) {
                 // Set positive trajectory to pink
-                trajectory.push_back({
+                trajectory.emplace_back(
                     EarthRadiiToMeters * std::move(position),
                     glm::vec4(1.f, 0.f, 1.f, 1.f)
-                });
+                );
             }
             else {
                 // Set negative trajectory to cyan
-                trajectory.push_back({
+                trajectory.emplace_back(
                     EarthRadiiToMeters * std::move(position),
                     glm::vec4(0.f, 1.f, 1.f, 1.f)
-                });
+                );
             }
         }
         trajectories.push_back(trajectory);

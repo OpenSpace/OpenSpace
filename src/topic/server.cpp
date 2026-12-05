@@ -224,7 +224,7 @@ void Server::preSync() {
             if (serverInterface->clientHasAccessWithoutPassword(address)) {
                 connection->setAuthorized(true);
             }
-            _connections.push_back({ std::move(connection), false });
+            _connections.emplace_back(std::move(connection), false);
         }
     }
 
@@ -300,7 +300,7 @@ void Server::handleConnection(const std::shared_ptr<Connection>& connection) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
             lock.lock();
         }
-        _messageQueue.push_back({ connection, messageString });
+        _messageQueue.emplace_back(connection, messageString);
     }
 }
 

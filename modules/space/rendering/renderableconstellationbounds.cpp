@@ -329,11 +329,11 @@ bool RenderableConstellationBounds::loadVertexFile() {
         radrec_c(1.0, ra, dec, rectangularValues.data());
 
         // Add the new vertex to our list of vertices
-        _vertexValues.push_back({
+        _vertexValues.emplace_back(
             static_cast<float>(rectangularValues[0]),
             static_cast<float>(rectangularValues[1]),
             static_cast<float>(rectangularValues[2])
-        });
+        );
         currentLineNumber++;
     }
 

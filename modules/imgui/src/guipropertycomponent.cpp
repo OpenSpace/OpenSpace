@@ -380,7 +380,7 @@ void GuiPropertyComponent::render() {
 }
 
 void GuiPropertyComponent::renderProperty(Property* prop, PropertyOwner* owner) {
-    using Func = std::function<void(Property*, const std::string&, ShowToolTip, float)>;
+    using Func = void (*)(Property*, const std::string&, ShowToolTip, float);
     static const std::map<std::string, Func> FunctionMapping = {
         { "BoolProperty", &renderBoolProperty },
         { "DoubleProperty", &renderDoubleProperty },

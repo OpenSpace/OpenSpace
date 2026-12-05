@@ -273,7 +273,7 @@ SpiceManager::KernelHandle SpiceManager::loadKernel(std::filesystem::path filePa
 
     const KernelHandle kernelId = ++_lastAssignedKernel;
     assert_msg(kernelId != 0, "Kernel Handle wrapped around to 0");
-    _loadedKernels.push_back({ std::move(filePath), kernelId, 1 });
+    _loadedKernels.emplace_back(std::move(filePath), kernelId, 1);
     return kernelId;
 }
 

@@ -362,9 +362,9 @@ void RenderableShadowCylinder::createCylinder(double time) {
     vertices.reserve(terminatorPoints.size() * 2 + 2);
 
     for (const glm::vec3& v : terminatorPoints) {
-        vertices.push_back({ v[0], v[1], v[2], 0.f });
+        vertices.emplace_back(v[0], v[1], v[2], 0.f);
         glm::vec3 f = v + glm::vec3(vecLightSource);
-        vertices.push_back({ f[0], f[1], f[2], 0.f });
+        vertices.emplace_back(f[0], f[1], f[2], 0.f);
     }
     vertices.push_back(vertices[0]);
     vertices.push_back(vertices[1]);

@@ -36,7 +36,7 @@ void SynchronousEvent<T...>::subscribe(std::string name, std::string topic,
         _topics.insert({ std::move(topic), { { std::move(name), std::move(callback) } }});
     }
     else {
-        it->second.push_back({ std::move(name), std::move(callback) });
+        it->second.emplace_back(std::move(name), std::move(callback));
     }
 }
 

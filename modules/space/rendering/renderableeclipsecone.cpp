@@ -184,11 +184,11 @@ namespace {
 
             // The start point is the terminator point on the Moon
             const glm::vec3 p1 = dst;
-            vertices.push_back({ p1.x, p1.y, p1.z });
+            vertices.emplace_back(p1.x, p1.y, p1.z);
 
             // The end point is calculated by forward propagating the incoming direction
             const glm::vec3 p2 = dst + dir * lengthScale;
-            vertices.push_back({ p2.x, p2.y, p2.z });
+            vertices.emplace_back(p2.x, p2.y, p2.z);
         }
         return vertices;
     }

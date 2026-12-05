@@ -195,7 +195,7 @@ void MemoryPool<BucketSize, InjectDebugMemory, NoDealloc>::do_deallocate(void* p
             if (InjectDebugMemory) {
                 std::memset(ptr, ClearByte, bytes);
             }
-            _emptyList.push_back({ ptr, bytes });
+            _emptyList.emplace_back(ptr, bytes);
             return;
         }
     }

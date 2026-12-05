@@ -497,7 +497,7 @@ void RenderableTimeVaryingVolume::update(const UpdateData&) {
 
 void RenderableTimeVaryingVolume::render(const RenderData& data, RendererTasks& tasks) {
     if (_raycaster && _raycaster->volumeTexture()) {
-        tasks.raycasterTasks.push_back({ _raycaster.get(), data });
+        tasks.raycasterTasks.emplace_back(_raycaster.get(), data);
     }
 }
 

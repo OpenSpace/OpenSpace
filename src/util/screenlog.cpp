@@ -50,13 +50,13 @@ void ScreenLog::log(LogLevel level, std::string_view category, std::string_view 
 
     const std::scoped_lock lock(_mutex);
     if (level >= _logLevel) {
-        _entries.push_back({
+        _entries.emplace_back(
             level,
             std::chrono::steady_clock::now(),
             Log::timeString(),
             std::string(category),
             std::string(message)
-        });
+        );
     }
 }
 

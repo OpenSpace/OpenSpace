@@ -460,7 +460,7 @@ void RenderableKameleonVolume::update(const UpdateData&) {
 }
 
 void RenderableKameleonVolume::render(const RenderData& data, RendererTasks& tasks) {
-    tasks.raycasterTasks.push_back({ .raycaster = _raycaster.get(), .renderData = data });
+    tasks.raycasterTasks.emplace_back(_raycaster.get(), data);
 }
 
 } // namespace openspace
