@@ -317,6 +317,15 @@ namespace {
         // multiprojector setups where a launcher window would be undesired.
         std::optional<bool> bypassLauncher;
 
+        // If this value is set to 'true', the controls to select, edit, and create
+        // window configurations are hidden in the launcher and the default window
+        // configuration will be used instead. This defaults to 'false'.
+        std::optional<bool> hideWindowConfiguration;
+
+        // If this value is set to 'true', the button that opens the settings dialog is
+        // hidden in the launcher. This defaults to 'false'.
+        std::optional<bool> hideSettingsControls;
+
         // Set which layer server should be preferd to be used, the options are
         // \"All\", \"NewYork\", \"Sweden\", and \"None\".
         std::optional<std::string> layerServer [[codegen::inlist("All", "NewYork",
@@ -443,6 +452,8 @@ Dictionary Configuration::createDictionary() {
     res.setValue("MasterRotation", static_cast<glm::dvec3>(masterRotation));
     res.setValue("IsConsoleDisabled", isConsoleDisabled);
     res.setValue("BypassLauncher", bypassLauncher);
+    res.setValue("HideWindowConfiguration", isWindowConfigurationHidden);
+    res.setValue("HideSettingsControls", areSettingsControlsHidden);
     res.setValue("LayerServer", layerServerToString(layerServer));
 
     Dictionary moduleConfigurationsDict;
@@ -667,6 +678,10 @@ void parseLuaState(Configuration& configuration) {
     }
 
     c.bypassLauncher = p.bypassLauncher.value_or(c.bypassLauncher);
+    c.isWindowConfigurationHidden =
+        p.hideWindowConfiguration.value_or(c.isWindowConfigurationHidden);
+    c.areSettingsControlsHidden =
+        p.hideSettingsControls.value_or(c.areSettingsControlsHidden);
 
     if (p.layerServer.has_value()) {
         c.layerServer = stringToLayerServer(*p.layerServer);

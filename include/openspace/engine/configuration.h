@@ -123,6 +123,8 @@ struct Configuration {
     glm::vec3 masterRotation = glm::vec3(0.0);
     bool isConsoleDisabled = false;
     bool bypassLauncher = false;
+    bool isWindowConfigurationHidden = false;
+    bool areSettingsControlsHidden = false;
 
     enum LayerServer {
         All = 0,
