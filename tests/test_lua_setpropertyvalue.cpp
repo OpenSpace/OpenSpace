@@ -469,14 +469,18 @@ TEST_CASE("SetPropertyValueSingle: Bouncing", "[setpropertyvalue]") {
 
 
         global::scriptEngine->queueScript(R"(
-            openspace.stopPropertyInterpolation('base.p1',)
+            openspace.stopPropertyBouncing('base.p1')
         )");
 
         triggerScriptRun();
-        updateInterpolations(std::chrono::milliseconds(100));
+        // The first update records the point at which the bouncing was stopped
+        updateInterpolations();
+        // The property returns to its start value over the full duration
+        updateInterpolations(std::chrono::milliseconds(110));
+        // Run the post-script that was queued when the interpolation expired
         triggerScriptRun();
         CHECK(p1 == 1.f);
-        CHECK(p2 == 2.f);
+        CHECK(p2 == 0.75f);
     }
 #endif // !(defined(NDEBUG) || defined(DEBUG))
 }
