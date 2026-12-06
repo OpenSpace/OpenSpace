@@ -23,7 +23,7 @@
 ##########################################################################################
 
 if (MSVC)
-  option(OPENSPACE_OPTIMIZATION_ENABLE_OTHER_OPTIMIZATIONS "Enable other optimizations, like LTCG, intrinsics, etc")
+  option(OPENSPACE_ENABLE_EDIT_CONTINUE "Enable Edit and Continue in Debug builds" OFF)
 
   include(${CMAKE_CURRENT_LIST_DIR}/platforms/msvc.cmake)
 elseif (CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
@@ -37,10 +37,4 @@ endif ()
 function (set_openspace_compile_settings target)
   target_compile_features(${target} PRIVATE cxx_std_23)
   internal__set_compile_options(${target})
-
-  if (OPENSPACE_ENABLE_EDIT_CONTINUE)
-    target_compile_options(${target} PRIVATE
-      "/ZI"       # Edit and continue support
-    )
-  endif ()
 endfunction ()
