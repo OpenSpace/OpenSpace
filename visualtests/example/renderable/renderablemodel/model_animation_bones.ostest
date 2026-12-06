@@ -1,0 +1,31 @@
+{
+  "profile": "empty",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "examples/renderable/renderablemodel/model_animation_bones.asset"
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Root",
+        "position": [
+          -2.963418963789363,
+          0.692838341841421,
+          9.525656044447963
+        ],
+        "pitch": 0.0,
+        "up": [
+          0.10210488730774031,
+          0.9939476799791791,
+          -0.04052901987318626
+        ],
+        "yaw": 0.0,
+        "timestamp": "2024 JUL 09 12:00:00.75"
+      }
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}
