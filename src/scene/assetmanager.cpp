@@ -237,10 +237,15 @@ void AssetManager::runAddQueue() {
 
         const auto it = std::ranges::find(_rootAssets, a);
         if (it != _rootAssets.cend()) {
-            // Do nothing if the asset has already been requested on a root level. Even if
-            // another asset has already required this asset, calling `load`,
-            // `startSynchronization`, etc on it are still fine since all of those
-            // functions bail out early if they already have been called before
+            // The asset has already been requested on a root level. If any of its
+            // synchronizations have failed, adding it again retries them. Otherwise
+            // `startSynchronizations` bails out early as it has been called before
+            a->startSynchronizations();
+            const bool isQueued = std::ranges::find(_toBeInitialized, a) !=
+                                  _toBeInitialized.cend();
+            if (!a->isInitialized() && !a->isFailed() && !isQueued) {
+                _toBeInitialized.push_back(a);
+            }
             continue;
         }
 
@@ -505,6 +510,15 @@ void AssetManager::unloadAsset(Asset* asset) {
     lua_setfield(*_luaState, globalTableIndex, path.c_str());
     lua_settop(*_luaState, top);
 
+    // The asset will be deleted, so no references to it must remain that might be
+    // accessed once a synchronization finishes or when initializing queued assets
+    using K = std::string;
+    using V = std::unique_ptr<SyncItem>;
+    for (const std::pair<const K, V>& p : _synchronizations) {
+        std::erase(p.second->assets, asset);
+    }
+    std::erase(_toBeInitialized, asset);
+
 
     const auto it = std::ranges::find_if(
         _assets,
@@ -522,6 +536,32 @@ void AssetManager::unloadAsset(Asset* asset) {
             EventAssetLoading::State::Unloaded
         );
         updateAssetState(asset->path(), EventAssetLoading::State::Unloaded);
+    }
+}
+
+void AssetManager::startSynchronization(ResourceSynchronization* synchronization) {
+    precondition(synchronization, "Synchronization must not be nullptr");
+
+    using K = std::string;
+    using V = std::unique_ptr<SyncItem>;
+    const auto it = std::ranges::find_if(
+        _synchronizations,
+        [synchronization](const std::pair<const K, V>& p) {
+            return p.second->synchronization.get() == synchronization;
+        }
+    );
+    assert_msg(it != _synchronizations.end(), "Synchronization was not registered");
+
+    synchronization->start();
+
+    // A rejected synchronization was removed from the list of unfinished synchronizations
+    // so we have to add it back for the assets to be notified when the retry finishes
+    SyncItem* syncItem = it->second.get();
+    const bool isUnfinished =
+        std::ranges::find(_unfinishedSynchronizations, syncItem) !=
+        _unfinishedSynchronizations.end();
+    if (!synchronization->isResolved() && !isUnfinished) {
+        _unfinishedSynchronizations.push_back(syncItem);
     }
 }
 
