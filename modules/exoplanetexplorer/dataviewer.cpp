@@ -1862,6 +1862,7 @@ void DataViewer::renderFileMenu() {
     static bool useLoadedSettingsJson = false;
     static char csvPath[1024] = "";
     static char settingsJsonPath[1024] = "";
+    static char settingsOnlyJsonPath[1024] = "";
     static std::string openCsvError;
     static std::vector<std::filesystem::path> csvFiles;
     static std::string csvDirectoryError;
@@ -1928,67 +1929,105 @@ void DataViewer::renderFileMenu() {
                 }
             }
 
-            std::string preview = csvFiles.empty() ?
-                "No CSV files in data folder" : "Select a CSV";
+            static bool settingsOnlyTabActive = false;
+            bool settingsOnlyTabSelected = false;
 
-            for (const std::filesystem::path& file : csvFiles) {
-                if (file.string() == csvPath) {
-                    preview = file.filename().string();
-                    break;
-                }
-            }
-            ImGui::SetNextItemWidth(520.f);
-            ImGui::BeginDisabled(csvFiles.empty());
-            if (ImGui::BeginCombo("Data folder", preview.c_str())) {
-                for (const std::filesystem::path& file : csvFiles) {
-                    const std::string path = file.string();
-                    const bool selected = path == csvPath;
-                    if (ImGui::Selectable(file.filename().string().c_str(), selected)) {
-                        if (path.size() < IM_ARRAYSIZE(csvPath)) {
-                            std::copy(path.begin(), path.end(), csvPath);
-                            csvPath[path.size()] = '\0';
-                            openCsvError.clear();
-                        }
-                        else {
-                            openCsvError = "The selected path exceeds 1023 bytes.";
+            if (ImGui::BeginTabBar("OpenCsvTabs")) {
+                if (ImGui::BeginTabItem("CSV file")) {
+                    view::helper::renderDescriptiveText(
+                        "Open a dataset from a CSV file. Either select a file from the data folder or specify the path manually."
+                    );
+                    view::helper::renderDescriptiveText(
+                        "If you do not specify a settings file, you will be asked to manually configure the minimal settings in the next step."
+                    );
+                    std::string preview = csvFiles.empty() ?
+                        "No CSV files in data folder" : "Select a CSV";
+
+                    for (const std::filesystem::path& file : csvFiles) {
+                        if (file.string() == csvPath) {
+                            preview = file.filename().string();
+                            break;
                         }
                     }
-                    if (selected) {
-                        ImGui::SetItemDefaultFocus();
+                    ImGui::SetNextItemWidth(520.f);
+                    ImGui::BeginDisabled(csvFiles.empty());
+                    if (ImGui::BeginCombo("Data folder", preview.c_str())) {
+                        for (const std::filesystem::path& file : csvFiles) {
+                            const std::string path = file.string();
+                            const bool selected = path == csvPath;
+                            const std::string label = file.filename().string();
+                            if (ImGui::Selectable(label.c_str(), selected)) {
+                                if (path.size() < IM_ARRAYSIZE(csvPath)) {
+                                    std::copy(path.begin(), path.end(), csvPath);
+                                    csvPath[path.size()] = '\0';
+                                    openCsvError.clear();
+                                }
+                                else {
+                                    openCsvError =
+                                        "The selected path exceeds 1023 bytes.";
+                                }
+                            }
+                            if (selected) {
+                                ImGui::SetItemDefaultFocus();
+                            }
+                        }
+                        ImGui::EndCombo();
                     }
-                }
-                ImGui::EndCombo();
-            }
-            ImGui::EndDisabled();
-            if (!csvDirectoryError.empty()) {
-                ImGui::TextWrapped("%s", csvDirectoryError.c_str());
-            }
-            ImGui::SetNextItemWidth(520.f);
-            ImGui::InputText("CSV path", csvPath, IM_ARRAYSIZE(csvPath));
-            ImGui::SetNextItemWidth(520.f);
+                    ImGui::EndDisabled();
+                    if (!csvDirectoryError.empty()) {
+                        ImGui::TextWrapped("%s", csvDirectoryError.c_str());
+                    }
+                    ImGui::SetNextItemWidth(520.f);
+                    ImGui::InputText("CSV path", csvPath, IM_ARRAYSIZE(csvPath));
+                    ImGui::SetNextItemWidth(520.f);
 
-            if (_settingsJsonPath.empty()) {
-                useLoadedSettingsJson = false;
+                    if (_settingsJsonPath.empty()) {
+                        useLoadedSettingsJson = false;
+                    }
+                    if (useLoadedSettingsJson) {
+                        const std::string path = _settingsJsonPath.string();
+                        const size_t pathLength = std::min(
+                            path.size(),
+                            static_cast<size_t>(IM_ARRAYSIZE(settingsJsonPath) - 1)
+                        );
+                        std::copy_n(path.begin(), pathLength, settingsJsonPath);
+                        settingsJsonPath[pathLength] = '\0';
+                    }
+                    ImGui::InputText(
+                        "Settings JSON (optional)",
+                        settingsJsonPath,
+                        IM_ARRAYSIZE(settingsJsonPath),
+                        useLoadedSettingsJson ?
+                            ImGuiInputTextFlags_ReadOnly : ImGuiInputTextFlags_None
+                    );
+                    ImGui::BeginDisabled(_settingsJsonPath.empty());
+                    ImGui::Checkbox(
+                        "Use currently loaded settings JSON",
+                        &useLoadedSettingsJson
+                    );
+                    ImGui::EndDisabled();
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("Settings file")) {
+                    settingsOnlyTabSelected = true;
+                    view::helper::renderDescriptiveText(
+                        "Open a dataset from a settings JSON file. The file must "
+                        "specify which data file (.csv) to load."
+                    );
+                    ImGui::SetNextItemWidth(520.f);
+                    ImGui::InputText(
+                        "Settings JSON",
+                        settingsOnlyJsonPath,
+                        IM_ARRAYSIZE(settingsOnlyJsonPath)
+                    );
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
             }
-            if (useLoadedSettingsJson) {
-                const std::string path = _settingsJsonPath.string();
-                const size_t pathLength = std::min(
-                    path.size(),
-                    static_cast<size_t>(IM_ARRAYSIZE(settingsJsonPath) - 1)
-                );
-                std::copy_n(path.begin(), pathLength, settingsJsonPath);
-                settingsJsonPath[pathLength] = '\0';
+            if (settingsOnlyTabSelected != settingsOnlyTabActive) {
+                settingsOnlyTabActive = settingsOnlyTabSelected;
+                openCsvError.clear();
             }
-            ImGui::InputText(
-                "Settings JSON (optional)",
-                settingsJsonPath,
-                IM_ARRAYSIZE(settingsJsonPath),
-                useLoadedSettingsJson ?
-                    ImGuiInputTextFlags_ReadOnly : ImGuiInputTextFlags_None
-            );
-            ImGui::BeginDisabled(_settingsJsonPath.empty());
-            ImGui::Checkbox("Use currently loaded settings JSON", &useLoadedSettingsJson);
-            ImGui::EndDisabled();
 
             if (!openCsvError.empty()) {
                 ImGui::TextColored(
@@ -2006,24 +2045,46 @@ void DataViewer::renderFileMenu() {
             ImGui::SameLine();
             if (ImGui::Button("Open") || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
                 try {
-                    const std::string csvFilePath = stripSurroundingQuotes(csvPath);
-                    const std::string settingsFilePath =
-                        stripSurroundingQuotes(settingsJsonPath);
-
                     DataSettings settings;
                     std::filesystem::path settingsJsonSource;
-                    if (useLoadedSettingsJson) {
-                        settings = _dataSettings;
-                        settingsJsonSource = _settingsJsonPath;
-                    }
-                    else if (!settingsFilePath.empty()) {
+                    bool showMappingPrompt = false;
+                    if (settingsOnlyTabActive) {
+                        const std::string settingsFilePath =
+                            stripSurroundingQuotes(settingsOnlyJsonPath);
+                        if (settingsFilePath.empty()) {
+                            throw std::invalid_argument(
+                                "No settings file was selected"
+                            );
+                        }
                         settingsJsonSource = absPath(settingsFilePath);
                         settings = DataLoader::loadDataSettingsFromJson(
                             settingsJsonSource
                         );
+                        if (settings.dataFile.empty()) {
+                            throw std::runtime_error(
+                                "The settings file does not specify a datafile"
+                            );
+                        }
                     }
-                    settings.dataFile = std::filesystem::path(csvFilePath);
-                    const bool showMappingPrompt = settingsJsonSource.empty();
+                    else {
+                        const std::string csvFilePath =
+                            stripSurroundingQuotes(csvPath);
+                        const std::string settingsFilePath =
+                            stripSurroundingQuotes(settingsJsonPath);
+
+                        if (useLoadedSettingsJson) {
+                            settings = _dataSettings;
+                            settingsJsonSource = _settingsJsonPath;
+                        }
+                        else if (!settingsFilePath.empty()) {
+                            settingsJsonSource = absPath(settingsFilePath);
+                            settings = DataLoader::loadDataSettingsFromJson(
+                                settingsJsonSource
+                            );
+                        }
+                        settings.dataFile = std::filesystem::path(csvFilePath);
+                        showMappingPrompt = settingsJsonSource.empty();
+                    }
                     const bool prepared = prepareDataLoad(
                         std::move(settings),
                         showMappingPrompt,
@@ -2032,6 +2093,7 @@ void DataViewer::renderFileMenu() {
                     if (prepared || _pendingDataSettings.has_value()) {
                         csvPath[0] = '\0';
                         settingsJsonPath[0] = '\0';
+                        settingsOnlyJsonPath[0] = '\0';
                         ImGui::CloseCurrentPopup();
                         _showOpenCsvModal = false;
                         openCsvError.clear();

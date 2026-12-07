@@ -150,6 +150,6 @@ A single-clause `filter` may be an object; multiple clauses use an array. Each c
 
 ## Paths and Missing Columns
 
-`datafile` may use an OpenSpace path token such as `${MODULE_EXOPLANETEXPLORER}/data/example.csv`. Ordinary relative paths in a settings file are resolved relative to that JSON file. When a CSV is explicitly selected in Open CSV, that selected path is used.
+`datafile` may use an OpenSpace path token such as `${MODULE_EXOPLANETEXPLORER}/data/example.csv`. Ordinary relative paths in a settings file are resolved relative to that JSON file. When a CSV is explicitly selected in the "CSV file" tab of Open CSV, that selected path is used. The "Settings file" tab of Open CSV opens a dataset from a settings JSON alone; there the file must specify a `datafile`.
 
 Required position mappings that do not match the CSV header are presented for correction in the mapping window. Missing optional mappings and metadata are ignored, and missing optional system-view columns are omitted. A supplied settings JSON that cannot be parsed is reported as an error; it is not silently replaced with generic settings.
