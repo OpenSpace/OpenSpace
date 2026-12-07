@@ -112,6 +112,11 @@ local Vesta = {
 local VestaTrail = {
   Identifier = "VestaTrail",
   Parent = sunAsset.SolarSystemBarycenter.Identifier,
+  TimeFrame = {
+    Type = "TimeFrameInterval",
+    Start = "2007 JUL 20 12:00:00",
+    End = "2018 JAN 22 12:00:00"
+  },
   Renderable = {
     Type = "RenderableTrailOrbit",
     Translation = {
@@ -120,8 +125,6 @@ local VestaTrail = {
       Observer = coreKernels.ID.SolarSystemBarycenter
     },
     Color = { 0.7, 0.8, 0.7 },
-    StartTime = "2007 JUL 20 12:00:00",
-    EndTime = "2018 JAN 22 12:00:00",
     Period = 1325.0,
     Resolution = 3600 * 24
   },

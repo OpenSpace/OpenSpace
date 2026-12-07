@@ -54,18 +54,11 @@ public:
     static openspace::Documentation Documentation();
 
 private:
-	enum PhaseType {
-		Pre = 0,
-        Beginning,
-	    Normal,
-        Ending,
-	    Post
-	};
-
     /**
-     * Performs a full sweep of the orbit and fills the entire vertex buffer object.
+     * Performs a full sweep of the orbit, fills the entire vertex buffer object and
+     * uploads it. The index buffer is uploaded as well if the number of points changed.
      *
-     * \param time The current time up to which the full sweep should be performed
+     * \param time The time at which the swept trail should end
      */
     void fullSweep(double time);
 
@@ -81,39 +74,39 @@ private:
     void writeVertex(int slot, const glm::dvec3& position);
 
     /**
-     * Updates the trail to \p time. This might add an arbitrary number of points, drop
-     * the same number of old ones, or sweep the entire trail. The chunks that are changed
-     * are stored in `_dirtyChunks`, and a full sweep sets `_needsFullUpload`.
+     * Brings the trail to end at \p time. This might add an arbitrary number of points,
+     * drop the same number of old ones, or sweep the entire trail. The chunks that are
+     * changed are stored in `_dirtyChunks`, unless the trail was swept, which uploads
+     * everything.
      *
      * \param time The time in j2000 seconds
      */
-    void updateTrails(double time);
+    void advanceTo(double time);
 
     /**
-    * Determines which type of render phase the trail is in. Result depends is
-    * calculated based on ingame time, start time and end time.
-    *
-    * \param time The current ingame time in j2000 epoch
-    * \return Pre, Beginning, Normal, End or Post
-    */
-    PhaseType trailPhase(double time);
+     * Moves the trail \p nSteps points forward in time. For each step, the new point is
+     * stored in the floating slot and the oldest point is dropped, which makes its slot
+     * the new floating one.
+     *
+     * \param nSteps The number of points to add, which must be less than the resolution
+     * \param secondsPerPoint The time between two points
+     */
+    void stepForward(int nSteps, double secondsPerPoint);
 
-    /// Determines if trail length should be forced to be one orbital period in length
-    BoolProperty _forceFullOrbitTrail;
-    /// Only shows full trail orbit trail between StartTime and EndTime
-    BoolProperty _limitToTimeRange;
+    /**
+     * Moves the trail \p nSteps points backward in time. For each step, the new point is
+     * stored in the floating slot and the newest point is dropped, which makes its slot
+     * the new floating one.
+     *
+     * \param nSteps The number of points to add, which must be less than the resolution
+     * \param secondsPerPoint The time between two points
+     */
+    void stepBackward(int nSteps, double secondsPerPoint);
+
     /// The orbital period of the RenderableTrail in days
     DoubleProperty _period;
     /// The number of points that should be sampled between _period and now
     IntProperty _resolution;
-
-    /// A dirty flag to determine whether the index buffer needs to be reuploaded, which
-    /// is the case when the number of points has changed
-    bool _indexBufferDirty = false;
-    /// A dirty flag to determine whether the entire vertex buffer needs to be uploaded
-    bool _needsFullUpload = true;
-	/// Previous phase such that we can track transitions to other phases
-	PhaseType _previousPhase = PhaseType::Normal;
 
     /// The time stamp of the oldest point in the array
     double _firstPointTime = 0.0;
@@ -122,8 +115,8 @@ private:
     /// The time stamp of when the last valid trail was generated
     double _previousTime = 0.0;
 
-    /// Chunks whose vertices and anchor need to be uploaded in the next update, unless
-    /// everything is uploaded
+    /// Chunks whose vertices and anchor have changed and need to be uploaded in the next
+    /// update
     std::vector<int> _dirtyChunks;
     /// The chunk that was written to most recently. Its anchor is close to the newest
     /// points, so a write into any other chunk re-anchors that chunk
