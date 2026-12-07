@@ -62,7 +62,7 @@ EasingFunction easingFunctionFromName(std::string_view name) {
 }
 
 bool isValidEasingFunctionName(std::string_view name) {
-    const auto it = std::find(EaseFuncNames.begin(), EaseFuncNames.end(), name);
+    const auto it = std::ranges::find(EaseFuncNames, name);
     return it != EaseFuncNames.end();
 }
 

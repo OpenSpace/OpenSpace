@@ -27,6 +27,7 @@
 
 #include <openspace/misc/exception.h>
 
+#include <filesystem>
 #include <functional>
 #include <string>
 
@@ -191,7 +192,7 @@ public:
      * \param filename The path to the file which will hold the contents of the buffer.
      *        Any existing file at that location will be overwritten in the process
      */
-    void writeToDisk(const std::string& filename);
+    void writeToDisk(const std::filesystem::path& filename);
 
 protected:
     /**

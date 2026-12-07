@@ -38,8 +38,8 @@
 #include <Windows.h>
 #pragma comment(lib, "User32.lib")
 #pragma comment(lib, "Kernel32.lib")
-typedef void (WINAPI* PGNSI)(LPSYSTEM_INFO);
-typedef BOOL (WINAPI *PGPI)(DWORD, DWORD, DWORD, DWORD, DWORD);
+using PGNSI = void (WINAPI*)(LPSYSTEM_INFO);
+using PGPI = BOOL (WINAPI*)(DWORD, DWORD, DWORD, DWORD, DWORD);
 #else // ^^^^ WIN32 // !WIN32 vvvv
 #include <sys/types.h>
 #include <sys/sysinfo.h>
@@ -326,11 +326,12 @@ void GeneralCapabilitiesComponent::detectOS() {
     const int res = uname(&name);
     if (res != 0) {
         throw OperatingSystemError(
-            "OS detection failed. 'uname' returned non-null value", std::to_string(res)
+            "OS detection failed. 'uname' returned non-null value",
+            std::format("{}", res)
         );
     }
 
-    _operatingSystem = OperatingSystem::Unknown;
+    _operatingSystem = OperatingSystem::Linux;
     _operatingSystemExtra = std::format(
         "{} {} {} {}", name.sysname, name.release, name.version, name.machine
     );
@@ -525,16 +526,12 @@ GeneralCapabilitiesComponent::capabilities() const
     return {
         { "Operating System", operatingSystemString(), Verbosity::Minimal },
         { "CPU", _cpu, Verbosity::Default },
-        { "Cores", std::to_string(_cores), Verbosity::Default },
-        { "Cache line size", std::to_string(_cacheLineSize), Verbosity::Full },
-        { "L2 Associativity", std::to_string(_L2Associativity), Verbosity::Full },
-        { "Cache size", std::to_string(_cacheSize) + " KB", Verbosity::Full },
+        { "Cores", std::format("{}", _cores), Verbosity::Default },
+        { "Cache line size", std::format("{}", _cacheLineSize), Verbosity::Full },
+        { "L2 Associativity", std::format("{}", _L2Associativity), Verbosity::Full },
+        { "Cache size", std::format("{}", _cacheSize) + " KB", Verbosity::Full },
         { "Extensions", _extensions,Verbosity::Full },
-        {
-            "Main Memory",
-            std::to_string(_installedMainMemory) + " MB",
-            Verbosity::Default
-        }
+        { "Main Memory", std::format("{} MB", _installedMainMemory), Verbosity::Default }
     };
 }
 

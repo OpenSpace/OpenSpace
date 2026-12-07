@@ -39,7 +39,7 @@ namespace openspace {
  * \param s The string to convert to only upper case letters
  * \return The resulting string, after conversion
  */
-std::string toUpperCase(const std::string& s);
+std::string toUpperCase(std::string_view s);
 
 /**
  * Convert a string to contain only lower case letters.
@@ -47,7 +47,7 @@ std::string toUpperCase(const std::string& s);
  * \param s The string to convert to only lower case letters
  * \return The resulting string, after conversion
  */
-std::string toLowerCase(const std::string& s);
+std::string toLowerCase(std::string_view s);
 
 /**
  * Separates the provided \p input URI into separate parts. If \p input is `a.b.c.d 1.e`,
@@ -71,7 +71,7 @@ std::vector<std::string_view> tokenizeString(std::string_view input,
  * \param input The list of strings that will be joined
  * \param separator The separator that will be used in the joined string
  */
-std::string join(std::vector<std::string> input, const std::string& separator = ".");
+std::string join(std::vector<std::string> input, std::string_view separator = ".");
 
 /**
  * Removes whitespace at the beginning and the end of the string.
@@ -102,8 +102,8 @@ void trimSurroundingCharacters(std::string& valueString, const char charToRemove
  *
  * \pre \p from must not be an empty string
  */
-std::string replaceAll(std::string string, const std::string& from,
-    const std::string& to);
+std::string replaceAll(std::string string, std::string_view from,
+    std::string_view to);
 
 /**
  * Replaces all of the characters in the provided \p string that cannot be represented in

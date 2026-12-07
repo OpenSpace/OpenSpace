@@ -29,6 +29,7 @@
 #include <QGridLayout>
 #include <QIntValidator>
 #include <QLineEdit>
+#include <algorithm>
 
 namespace {
     constexpr int DecimalPrecision = 10;
@@ -109,9 +110,8 @@ void MatrixWidget::setValues(const std::vector<double>& vals) {
 }
 
 bool MatrixWidget::hasContent() const {
-    return std::any_of(
-        _fields.begin(),
-        _fields.end(),
+    return std::ranges::any_of(
+        _fields,
         [](const QLineEdit* field) { return !field->text().isEmpty(); }
     );
 }

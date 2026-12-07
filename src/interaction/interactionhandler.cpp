@@ -29,6 +29,7 @@
 #include <openspace/engine/windowdelegate.h>
 #include <openspace/rendering/helper.h>
 #include <openspace/util/mouse.h>
+#include <algorithm>
 
 namespace {
     using namespace openspace;
@@ -378,11 +379,7 @@ void InteractionHandler::markInteraction() {
 }
 
 void InteractionHandler::clearJoystickStates() {
-    std::fill(
-        _joystickInputStates.begin(),
-        _joystickInputStates.end(),
-        JoystickInputState()
-    );
+    std::ranges::fill(_joystickInputStates, JoystickInputState());
 }
 
 } // namespace openspace

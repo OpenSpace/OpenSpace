@@ -143,9 +143,7 @@ DebuggingModule::DebuggingModule()
                 global::renderEngine->fontResolution().y / 3
             );
 
-            std::string fn = std::to_string(global::renderEngine->frameNumber());
-            const WindowDelegate::Frustum frustum = del->frustumMode();
-            std::string fr = [](WindowDelegate::Frustum f) -> std::string {
+            std::string_view fr = [](WindowDelegate::Frustum f) -> std::string_view {
                 switch (f) {
                     case WindowDelegate::Frustum::Mono:     return "";
                     case WindowDelegate::Frustum::LeftEye:  return "(left)";
@@ -153,16 +151,12 @@ DebuggingModule::DebuggingModule()
                     default:                                throw MissingCaseException();
 
                 }
-            }(frustum);
-
-            std::string node = std::to_string(del->currentNode());
-            std::string sgFn = std::to_string(del->swapGroupFrameNumber());
-            std::string dt = std::to_string(del->deltaTime());
-            std::string avgDt = std::to_string(del->averageDeltaTime());
+            }(del->frustumMode());
 
             const std::string res = std::format(
                 "Node: {}\n\nFrame: {} {}\nSwap group frame: {}\nDt: {}\nAvg Dt: {}",
-                node, fn, fr, sgFn, dt, avgDt
+                del->currentNode(), global::renderEngine->frameNumber(), fr,
+                del->swapGroupFrameNumber(), del->deltaTime(), del->averageDeltaTime()
             );
             RenderFont(*_fontFrameInfo, penPosition, res);
         }

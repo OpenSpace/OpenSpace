@@ -62,7 +62,7 @@
 
 namespace openspace {
 
-typedef struct {
+struct LMstat {
     bool verbose;
     std::string data;
     std::vector<glm::dvec2> pos;
@@ -74,7 +74,7 @@ typedef struct {
     int finalIt;
     double finalErr;
     double finalDerr;
-} LMstat;
+};
 
 /**
  * Initialize parameters to good values.

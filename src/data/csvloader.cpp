@@ -186,9 +186,7 @@ Dataset loadCsvFile(std::filesystem::path filePath, std::optional<DataMapping> s
         for (size_t i = 0; i < row.size(); i++) {
             // Check if column should be excluded. Note that list of indices is sorted so
             // we can do a binary search
-            if (hasExcludeColumns &&
-                std::binary_search(skipColumns.begin(), skipColumns.end(), i))
-            {
+            if (hasExcludeColumns && std::ranges::binary_search(skipColumns, i)) {
                 continue;
             }
 
@@ -269,9 +267,8 @@ std::vector<Dataset::Texture> loadTextureMapFile(std::filesystem::path path,
         }
 
         std::vector<std::string> tokens = tokenizeString(line, ' ');
-        int nNonEmptyTokens = static_cast<int>(std::count_if(
-            tokens.begin(),
-            tokens.end(),
+        int nNonEmptyTokens = static_cast<int>(std::ranges::count_if(
+            tokens,
             [](const std::string& t) { return !t.empty(); }
         ));
 

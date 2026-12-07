@@ -33,6 +33,7 @@
 #include <openspace/util/timeconversion.h>
 #include <openspace/util/timemanager.h>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -139,7 +140,7 @@ DashboardItemElapsedTime::DashboardItemElapsedTime(const Dictionary& dictionary)
     for (const TimeUnit u : TimeUnits) {
         _lowestTimeUnit.addOption(static_cast<int>(u), std::string(nameForTimeUnit(u)));
     }
-    _lowestTimeUnit = static_cast<int>(TimeUnit::Second);
+    _lowestTimeUnit = std::to_underlying(TimeUnit::Second);
     const TimeUnit u = codegen::map<TimeUnit>(
         p.lowestTimeUnit.value_or(Parameters::TimeUnit::Second)
     );

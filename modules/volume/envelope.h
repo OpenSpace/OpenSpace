@@ -28,6 +28,7 @@
 #include <openspace/glm.h>
 #include <openspace/json.h>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -40,9 +41,9 @@ public:
     EnvelopePoint(glm::vec3 c, float x, float y);
     EnvelopePoint(std::string c, float x, float y);
 
-    int hexadecimalToDecimal(const std::string& hex) const;
+    int hexadecimalToDecimal(std::string_view hex) const;
     std::string decimalToHexadecimal(int dec) const;
-    glm::vec3 hexadecimalToRGBConversion(const std::string& hex) const;
+    glm::vec3 hexadecimalToRGBConversion(std::string_view hex) const;
     std::string hexadecimalFromVec3(const glm::vec3& vec) const;
 
     glm::vec3 color = glm::vec3(0.f);

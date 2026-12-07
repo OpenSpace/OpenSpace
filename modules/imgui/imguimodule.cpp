@@ -335,13 +335,10 @@ void ImGUIModule::internalInitializeGL() {
     std::filesystem::path file = FileSys.cacheManager()->cachedFilename("imgui.ini", "");
     LDEBUG(std::format("Using '{}' as ImGUI cache location", file));
 
-    _iniFileBuffer.resize(file.string().size() + 1);
-
-#ifdef WIN32
-    strcpy_s(_iniFileBuffer.data(), file.string().size() + 1, file.string().c_str());
-#else // ^^^^ WIN32 // !WIN32 vvvv
-    strcpy(_iniFileBuffer.data(), file.c_str());
-#endif // WIN32
+    const std::string fileStr = file.string();
+    _iniFileBuffer.resize(fileStr.size() + 1);
+    fileStr.copy(_iniFileBuffer.data(), fileStr.size());
+    _iniFileBuffer.back() = '\0';
 
     const size_t nWindows = global::windowDelegate->nWindows();
     _contexts.resize(nWindows);
@@ -745,9 +742,8 @@ bool ImGUIModule::touchUpdatedCallback(TouchInput input) {
     }
     ImGuiIO& io = ImGui::GetIO();
 
-    auto it = std::find_if(
-        _validTouchStates.cbegin(),
-        _validTouchStates.cend(),
+    auto it = std::ranges::find_if(
+        _validTouchStates,
         [&input](const TouchInput& state) {
             return state.fingerId == input.fingerId &&
                    state.touchDeviceId == input.touchDeviceId;
@@ -771,9 +767,8 @@ void ImGUIModule::touchExitCallback(TouchInput input) {
         return;
     }
 
-    const auto found = std::find_if(
-        _validTouchStates.cbegin(),
-        _validTouchStates.cend(),
+    const auto found = std::ranges::find_if(
+        _validTouchStates,
         [&input](const TouchInput& state) {
             return state.fingerId == input.fingerId &&
                    state.touchDeviceId == input.touchDeviceId;

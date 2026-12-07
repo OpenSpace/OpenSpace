@@ -33,6 +33,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <scn/scan.h>
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -42,7 +43,6 @@
 #include <utility>
 
 // #endfor
-// #version __CONTEXT__
 // #define __OS__
 // #include
 // #for <key>, <value> in <dictionary>
@@ -108,7 +108,7 @@ namespace {
 
     class Env {
     public:
-        Env(Dictionary dictionary, std::string versionDirective);
+        explicit Env(Dictionary dictionary);
 
         void processFile(const std::filesystem::path& path);
         std::vector<std::filesystem::path> includedFiles() const;
@@ -137,7 +137,6 @@ namespace {
         bool parseFor(std::string_view line);
         bool parseEndFor(std::string_view line);
         bool parseInclude(std::string_view line);
-        bool parseVersion(std::string_view line);
         bool parseOs(std::string_view line);
 
         std::string substitute(std::string_view in) const;
@@ -152,12 +151,10 @@ namespace {
 
         std::vector<std::filesystem::path> _includedFiles;
         Dictionary _dictionary;
-        std::string _versionDirective;
     };
 
-    Env::Env(Dictionary dictionary, std::string versionDirective)
+    Env::Env(Dictionary dictionary)
         : _dictionary(std::move(dictionary))
-        , _versionDirective(std::move(versionDirective))
     {}
 
     void Env::processFile(const std::filesystem::path& path) {
@@ -166,7 +163,7 @@ namespace {
         assert_msg(!path.empty(), "Path must not be empty");
         assert_msg(std::filesystem::is_regular_file(path), "Path must exist");
 
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), path);
+        auto it = std::ranges::find(_includedFiles, path);
         if (it == _includedFiles.end()) {
             _includedFiles.push_back(path);
         }
@@ -229,7 +226,6 @@ namespace {
                 line = std::format("{}{}{}", first, out, last);
             }
 
-            isLineProcessed |= parseVersion(line);
             isLineProcessed |= parseOs(line);
             isLineProcessed |= parseInclude(line);
             isLineProcessed |= parseFor(line);
@@ -315,7 +311,7 @@ namespace {
             // Create all the elements in the dictionary
             Dictionary d;
             for (int i = 0; i <= maximum - minimum; i++) {
-                d.setValue(std::to_string(i + 1), std::to_string(minimum + i));
+                d.setValue(std::format("{}", i + 1), std::format("{}", minimum + i));
             }
 
             dictionary = std::format("(Range {} to {})", minimum, maximum);
@@ -483,19 +479,6 @@ namespace {
         }
     }
 
-    bool Env::parseVersion(std::string_view line) {
-        constexpr std::string_view VersionString = "#version __CONTEXT__";
-
-        trimWhitespace(line);
-
-        if (!line.starts_with(VersionString)) {
-            return false;
-        }
-
-        _output << _versionDirective << '\n';
-        return true;
-    }
-
     bool Env::parseOs(std::string_view line) {
         constexpr std::string_view OsString = "#define __OS__";
 
@@ -528,16 +511,16 @@ namespace {
             return resolved.substr(1, resolved.length() - 2);
         }
         else if (hasValueRecursive<bool>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<bool>(_dictionary, resolved));
+            return std::format("{:d}", valueRecursive<bool>(_dictionary, resolved));
         }
         else if (hasValueRecursive<std::string>(_dictionary, resolved)) {
             return valueRecursive<std::string>(_dictionary, resolved);
         }
         else if (hasValueRecursive<int>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<int>(_dictionary, resolved));
+            return std::format("{}", valueRecursive<int>(_dictionary, resolved));
         }
         else if (hasValueRecursive<double>(_dictionary, resolved)) {
-            return std::to_string(valueRecursive<double>(_dictionary, resolved));
+            return std::format("{:f}", valueRecursive<double>(_dictionary, resolved));
         }
         else if (hasValueRecursive<glm::ivec2>(_dictionary, resolved)) {
             glm::ivec2 vec = valueRecursive<glm::ivec2>(_dictionary, resolved);
@@ -607,7 +590,7 @@ namespace {
 
     void Env::addLineNumber() {
         const std::filesystem::path filename = _inputFiles.back().file;
-        auto it = std::find(_includedFiles.begin(), _includedFiles.end(), filename);
+        auto it = std::ranges::find(_includedFiles, filename);
         assert_msg(it != _includedFiles.end(), "File not in included files");
 
         std::string_view includeSep;
@@ -658,29 +641,7 @@ const std::filesystem::path& ShaderPreprocessor::filename() const {
 }
 
 std::string ShaderPreprocessor::process() {
-    int major = 0;
-    int minor = 0;
-    int mask = 0;
-    glGetIntegerv(GL_MAJOR_VERSION, &major);
-    glGetIntegerv(GL_MINOR_VERSION, &minor);
-    glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &mask);
-
-    const ContextProfileMask cpm = ContextProfileMask(mask);
-    const bool isCore = cpm == ContextProfileMask::GL_CONTEXT_CORE_PROFILE_BIT;
-    const bool isCompatibility =
-        cpm == ContextProfileMask::GL_CONTEXT_COMPATIBILITY_PROFILE_BIT;
-
-    assert_msg(
-        isCore || isCompatibility,
-        "OpenGL context is neither core nor compatibility"
-    );
-
-    std::string_view t = isCore ? "core" : (isCompatibility ? "compatibility" : "");
-    return process(std::format("#version {}{}0 {}", major, minor, t));
-}
-
-std::string ShaderPreprocessor::process(std::string versionDirective) {
-    Env env = Env(_dictionary, std::move(versionDirective));
+    Env env = Env(_dictionary);
     env.processFile(_shaderPath);
     std::string result = env.output();
     _includedFiles.clear();
@@ -716,7 +677,7 @@ void ShaderPreprocessor::addIncludePath(const std::filesystem::path& folderPath)
         "Folder path must be an existing directory"
     );
 
-    const auto it = std::find(_includePaths.begin(), _includePaths.end(), folderPath);
+    const auto it = std::ranges::find(_includePaths, folderPath);
     if (it == _includePaths.end()) {
         _includePaths.push_back(folderPath);
     }

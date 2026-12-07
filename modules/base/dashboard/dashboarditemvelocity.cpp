@@ -35,6 +35,7 @@
 #include <openspace/scene/scene.h>
 #include <openspace/util/distanceconversion.h>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -104,7 +105,7 @@ DashboardItemVelocity::DashboardItemVelocity(const Dictionary& dictionary)
             std::string(nameForDistanceUnit(u))
         );
     }
-    _requestedUnit = static_cast<int>(DistanceUnit::Meter);
+    _requestedUnit = std::to_underlying(DistanceUnit::Meter);
     if (p.requestedUnit.has_value()) {
         const DistanceUnit unit = distanceUnitFromString(*p.requestedUnit);
         _requestedUnit = static_cast<int>(unit);

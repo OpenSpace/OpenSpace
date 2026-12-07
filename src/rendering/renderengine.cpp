@@ -915,15 +915,6 @@ void RenderEngine::render(const glm::mat4& sceneMatrix, const glm::mat4& viewMat
         _camera->invalidateCache();
     }
 
-    const int fpsLimit = _framerateLimit;
-    if (fpsLimit > 0) {
-        // Using a sleep here is not optimal, but we are not looking for perfect timing
-        std::this_thread::sleep_until(_lastFrameTime);
-        const double delta = (1.0 / fpsLimit) * 1000.0 * 1000.0;
-        auto now = std::chrono::high_resolution_clock::now();
-        _lastFrameTime = now + std::chrono::microseconds(static_cast<int>(delta));
-    }
-
     const bool renderingEnabled = delegate.isMaster() ? !_disableMasterRendering : true;
     const float trueBlackoutFactor =
         global::windowDelegate->isMaster() ?
@@ -965,9 +956,8 @@ void RenderEngine::render(const glm::mat4& sceneMatrix, const glm::mat4& viewMat
             }
         }
 
-        std::sort(
-            ssrs.begin(),
-            ssrs.end(),
+        std::ranges::sort(
+            ssrs,
             [](ScreenSpaceRenderable* lhs, ScreenSpaceRenderable* rhs) {
                 // Render back to front
                 return lhs->depth() > rhs->depth();
@@ -1125,6 +1115,17 @@ void RenderEngine::renderDashboard() const {
 void RenderEngine::postDraw() {
     ZoneScoped;
 
+    // This is done in postDraw rather than in render as the latter is called once per
+    // viewport, which would apply the limit multiple times per frame
+    const int fpsLimit = _framerateLimit;
+    if (fpsLimit > 0) {
+        // Using a sleep here is not optimal, but we are not looking for perfect timing
+        std::this_thread::sleep_until(_lastFrameTime);
+        const double delta = (1.0 / fpsLimit) * 1000.0 * 1000.0;
+        auto now = std::chrono::high_resolution_clock::now();
+        _lastFrameTime = now + std::chrono::microseconds(static_cast<int>(delta));
+    }
+
     _frameNumber++;
 }
 
@@ -1225,7 +1226,7 @@ void RenderEngine::removeRenderProgram(opengl::ProgramObject* program) {
         return;
     }
 
-    auto it = std::find(_programs.begin(), _programs.end(), program);
+    auto it = std::ranges::find(_programs, program);
     if (it != _programs.end()) {
         _programs.erase(it);
     }
@@ -1292,9 +1293,8 @@ LuaLibrary RenderEngine::luaLibrary() {
 void RenderEngine::addScreenSpaceRenderable(std::unique_ptr<ScreenSpaceRenderable> s) {
     const std::string identifier = s->identifier();
 
-    auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [&identifier](const std::unique_ptr<ScreenSpaceRenderable>& ssr) {
             return ssr->identifier() == identifier;
         }
@@ -1319,9 +1319,8 @@ void RenderEngine::addScreenSpaceRenderable(std::unique_ptr<ScreenSpaceRenderabl
 }
 
 void RenderEngine::removeScreenSpaceRenderable(ScreenSpaceRenderable* s) {
-    const auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    const auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [s](const std::unique_ptr<ScreenSpaceRenderable>& r) { return r.get() == s; }
     );
 
@@ -1341,9 +1340,8 @@ void RenderEngine::removeScreenSpaceRenderable(std::string_view identifier) {
 }
 
 ScreenSpaceRenderable* RenderEngine::screenSpaceRenderable(std::string_view identifier) {
-    const auto it = std::find_if(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    const auto it = std::ranges::find_if(
+        *global::screenSpaceRenderables,
         [&identifier](const std::unique_ptr<ScreenSpaceRenderable>& s) {
             return s->identifier() == identifier;
         }
@@ -1359,9 +1357,8 @@ ScreenSpaceRenderable* RenderEngine::screenSpaceRenderable(std::string_view iden
 
 std::vector<ScreenSpaceRenderable*> RenderEngine::screenSpaceRenderables() const {
     std::vector<ScreenSpaceRenderable*> res(global::screenSpaceRenderables->size());
-    std::transform(
-        global::screenSpaceRenderables->begin(),
-        global::screenSpaceRenderables->end(),
+    std::ranges::transform(
+        *global::screenSpaceRenderables,
         res.begin(),
         std::mem_fn(&std::unique_ptr<ScreenSpaceRenderable>::get)
     );
@@ -1580,7 +1577,7 @@ void RenderEngine::renderScreenLog() {
         }
         const std::string_view message =
             std::string_view(it.message).substr(0, MessageLength);
-        nRows += std::count(message.begin(), message.end(), '\n');
+        nRows += std::ranges::count(message, '\n');
 
         const glm::vec4 white = glm::vec4(0.9f, 0.9f, 0.9f, alpha);
 
@@ -1589,7 +1586,7 @@ void RenderEngine::renderScreenLog() {
 
         std::array<char, 15 + 1 + CategoryLength + 3> buf;
         {
-            std::fill(buf.begin(), buf.end(), char(0));
+            std::ranges::fill(buf, char(0));
             char* end = std::format_to(
                 buf.data(),
                 "{:<15} {}{}",
@@ -1611,7 +1608,7 @@ void RenderEngine::renderScreenLog() {
             color.a = alpha;
 
             const std::string_view lvl = to_string(it.level);
-            std::fill(buf.begin(), buf.end(), char(0));
+            std::ranges::fill(buf, char(0));
             char* end = std::format_to(buf.data(), "({})", lvl);
             RenderFont(
                 *_fontLog,

@@ -80,7 +80,7 @@ IswaBaseGroup::IswaBaseGroup(std::string name, std::string type)
 
 IswaBaseGroup::~IswaBaseGroup() {}
 
-bool IswaBaseGroup::isType(const std::string& type) const {
+bool IswaBaseGroup::isType(std::string_view type) const {
     return (_iswaType == type);
 }
 

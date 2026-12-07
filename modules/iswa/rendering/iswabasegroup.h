@@ -32,6 +32,7 @@
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <memory>
+#include <string_view>
 
 namespace openspace {
 
@@ -43,7 +44,7 @@ public:
     IswaBaseGroup(std::string name, std::string type);
     ~IswaBaseGroup();
 
-    bool isType(const std::string& type) const;
+    bool isType(std::string_view type) const;
 
     void updateGroup();
     virtual void clearGroup();

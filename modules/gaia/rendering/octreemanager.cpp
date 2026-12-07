@@ -236,12 +236,13 @@ namespace {
 
         // Recursively write children to file (in Morton order) if we're in an inner node
         if (!node.isLeaf) {
-            std::vector<std::thread> writeThreads(8);
+            std::vector<std::jthread> writeThreads(8);
             for (size_t i = 0; i < 8; i++) {
-                const std::string newOutFilePrefix = outFilePrefix + std::to_string(i);
+                const std::string newOutFilePrefix =
+                    std::format("{}{}", outFilePrefix, i);
                 if (threadWrites) {
                     // Divide writing to new threads to speed up the process
-                    std::thread t(
+                    std::jthread t(
                         [newOutFilePrefix, n = node.children[i]]() {
                             writeNodeToMultipleFiles(newOutFilePrefix, *n, false);
                         }
@@ -250,12 +251,6 @@ namespace {
                 }
                 else {
                     writeNodeToMultipleFiles(newOutFilePrefix, *node.children[i], false);
-                }
-            }
-            if (threadWrites) {
-                // Make sure all threads are done
-                for (int thread = 0; thread < 8; thread++) {
-                    writeThreads[thread].join();
                 }
             }
         }
@@ -316,7 +311,7 @@ namespace {
         // If LOD is growing too large then sort it and resize to [chunk size] to avoid
         // too much RAM usage and increase threshold for adding new stars
         if (node.magOrder.size() > maxStarsPerNode * 2) {
-            std::sort(node.magOrder.begin(), node.magOrder.end());
+            std::ranges::sort(node.magOrder);
             node.magOrder.resize(maxStarsPerNode);
         }
 
@@ -340,7 +335,7 @@ namespace {
 
         // Sort by magnitude. Inverse relation (i.e. a lower magnitude means a brighter
         // star)
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
         node.magOrder.resize(maxStarsPerNode);
 
         std::vector<float> tmpPos;
@@ -432,7 +427,7 @@ void OctreeManager::initBufferIndexStack(long long maxNodes, bool datasetFitInMe
         _freeSpotsInBuffer.push(static_cast<int>(idx));
     }
     _maxStackSize = _freeSpotsInBuffer.size();
-    LINFO("StackSize: " + std::to_string(maxNodes));
+    LINFO(std::format("StackSize: {}", maxNodes));
 }
 
 void OctreeManager::insert(const std::vector<float>& starValues) {
@@ -456,13 +451,13 @@ void OctreeManager::printStarsPerNode() const {
     std::string accumulatedString;
 
     for (int i = 0; i < 8; i++) {
-        const std::string prefix = "{" + std::to_string(i);
+        const std::string prefix = std::format("{{{}", i);
         accumulatedString += ::printStarsPerNode(*_root->children[i], prefix);
     }
     LINFO(std::format("Number of stars per node: \n{}", accumulatedString));
-    LINFO(std::format("Number of leaf nodes: {}", std::to_string(_numLeafNodes)));
-    LINFO(std::format("Number of inner nodes: {}", std::to_string(_numInnerNodes)));
-    LINFO(std::format("Depth of tree: {}", std::to_string(_totalDepth)));
+    LINFO(std::format("Number of leaf nodes: {}", _numLeafNodes));
+    LINFO(std::format("Number of inner nodes: {}", _numInnerNodes));
+    LINFO(std::format("Depth of tree: {}", _totalDepth));
 }
 
 void OctreeManager::fetchSurroundingNodes(const glm::dvec3& cameraPos,
@@ -938,7 +933,7 @@ void OctreeManager::fetchChildrenNodes(OctreeNode& parentNode,
                                        int additionalLevelsToFetch)
 {
     // Lock node to make sure nobody else are trying to load the same children
-    const std::unique_lock lock(parentNode.loadingLock);
+    const std::scoped_lock lock(parentNode.loadingLock);
 
     for (const std::shared_ptr<OctreeNode>& child : parentNode.children) {
         // Fetch node data if we're streaming and it doesn't exist in RAM yet. (As long as
@@ -959,7 +954,7 @@ void OctreeManager::fetchChildrenNodes(OctreeNode& parentNode,
 
 void OctreeManager::fetchNodeDataFromFile(OctreeNode& node) {
     // Remove root ID ("8") from index before loading file
-    std::string posId = std::to_string(node.octreePositionIndex);
+    std::string posId = std::format("{}", node.octreePositionIndex);
     posId.erase(posId.begin());
 
     const std::string inFilePath = std::format(
@@ -994,7 +989,7 @@ void OctreeManager::fetchNodeDataFromFile(OctreeNode& node) {
     // Keep track of nodes that are loaded and update CPU RAM budget
     node.isLoaded = true;
     if (!_datasetFitInMemory) {
-        const std::unique_lock lock(_leastRecentlyFetchedNodesMutex);
+        const std::scoped_lock lock(_leastRecentlyFetchedNodesMutex);
         _leastRecentlyFetchedNodes.push(node.octreePositionIndex);
     }
     _cpuRamBudget -= nBytes;
@@ -1027,7 +1022,7 @@ void OctreeManager::removeNodesFromRam(
 
 void OctreeManager::removeNode(OctreeNode& node) {
     // Lock node to make sure nobody else is trying to access it while removing
-    const std::unique_lock lock(node.loadingLock);
+    const std::scoped_lock lock(node.loadingLock);
 
     const int nBytes = static_cast<int>(node.numStars * _valuesPerStar * sizeof(float));
     // Keep track of which nodes that are loaded and update CPU RAM budget
@@ -1124,7 +1119,7 @@ bool OctreeManager::insertInNode(OctreeNode& node, const std::vector<float>& sta
 
         // Sort magnitudes in inner node. The last value will be used as comparison for
         // what to store in LOD cache
-        std::sort(node.magOrder.begin(), node.magOrder.end());
+        std::ranges::sort(node.magOrder);
     }
 
     // Node is an inner node, keep recursion going. This will also take care of the new
@@ -1323,7 +1318,7 @@ bool OctreeManager::updateBufferIndex(OctreeNode& node) {
     }
 
     // Make sure node isn't loading/unloading as we're checking isLoaded flag
-    const std::unique_lock lock(node.loadingLock);
+    const std::scoped_lock lock(node.loadingLock);
 
     // Return false if there are no more spots in our buffer, or if we're streaming and
     // node isn't loaded yet, or if node doesn't have any stars

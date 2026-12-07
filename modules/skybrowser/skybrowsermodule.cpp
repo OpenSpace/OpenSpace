@@ -326,8 +326,8 @@ void SkyBrowserModule::internalInitialize(const Dictionary& dict) {
     DocEng.addSchema(SkyBrowserTopic::Schema());
 }
 
-void SkyBrowserModule::addTargetBrowserPair(const std::string& targetId,
-                                            const std::string& browserId)
+void SkyBrowserModule::addTargetBrowserPair(std::string_view targetId,
+                                            std::string_view browserId)
 {
     if (!global::renderEngine->scene()) {
         return;
@@ -345,24 +345,21 @@ void SkyBrowserModule::addTargetBrowserPair(const std::string& targetId,
     _uniqueIdentifierCounter++;
 }
 
-void SkyBrowserModule::removeTargetBrowserPair(const std::string& id) {
+void SkyBrowserModule::removeTargetBrowserPair(std::string_view id) {
     TargetBrowserPair* found = pair(id);
     if (!found) {
         return;
     }
 
-    auto it = std::remove_if(
-        _targetsBrowsers.begin(),
-        _targetsBrowsers.end(),
+    std::erase_if(
+        _targetsBrowsers,
         [&found](const std::unique_ptr<TargetBrowserPair>& pair) {
             return found == pair.get();
         }
     );
-
-    _targetsBrowsers.erase(it, _targetsBrowsers.end());
 }
 
-void SkyBrowserModule::lookAtTarget(const std::string& id) {
+void SkyBrowserModule::lookAtTarget(std::string_view id) {
     TargetBrowserPair* found = pair(id);
     if (found) {
         startRotatingCamera(found->targetDirectionGalactic());
@@ -464,9 +461,8 @@ int SkyBrowserModule::nPairs() const {
 }
 
 TargetBrowserPair* SkyBrowserModule::pair(std::string_view id) const {
-    auto it = std::find_if(
-        _targetsBrowsers.begin(),
-        _targetsBrowsers.end(),
+    auto it = std::ranges::find_if(
+        _targetsBrowsers,
         [&id](const std::unique_ptr<TargetBrowserPair>& pair) {
             const bool foundBrowser = pair->browserId() == id;
             const bool foundTarget = pair->targetRenderableId() == id;

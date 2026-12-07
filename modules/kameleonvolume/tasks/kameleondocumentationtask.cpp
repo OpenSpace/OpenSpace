@@ -36,6 +36,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <ranges>
 #include <sstream>
 #include <utility>
 
@@ -100,16 +101,8 @@ void KameleonDocumentationTask::perform(const Task::ProgressCallback & progressC
     std::back_insert_iterator<std::string> jsInserter =
         std::back_insert_iterator<std::string>(jsContent);
 
-    std::copy(
-        std::istreambuf_iterator<char>{handlebarsInput},
-        std::istreambuf_iterator<char>(),
-        jsInserter
-    );
-    std::copy(
-        std::istreambuf_iterator<char>{jsInput},
-        std::istreambuf_iterator<char>(),
-        jsInserter
-    );
+    std::ranges::copy(std::views::istream<char>(handlebarsInput), jsInserter);
+    std::ranges::copy(std::views::istream<char>(jsInput), jsInserter);
 
     std::ifstream bootstrapInput = std::ifstream(absPath(BootstrapFilename));
     std::ifstream cssInput = std::ifstream(absPath(CssFilename));
@@ -118,16 +111,8 @@ void KameleonDocumentationTask::perform(const Task::ProgressCallback & progressC
     std::back_insert_iterator<std::string> cssInserter =
         std::back_insert_iterator<std::string>(cssContent);
 
-    std::copy(
-        std::istreambuf_iterator<char>{bootstrapInput},
-        std::istreambuf_iterator<char>(),
-        cssInserter
-    );
-    std::copy(
-        std::istreambuf_iterator<char>{cssInput},
-        std::istreambuf_iterator<char>(),
-        cssInserter
-    );
+    std::ranges::copy(std::views::istream<char>(bootstrapInput), cssInserter);
+    std::ranges::copy(std::views::istream<char>(cssInput), cssInserter);
 
     std::ifstream mainTemplateInput = std::ifstream(absPath(MainTemplateFilename));
     std::string mainTemplateContent{

@@ -36,7 +36,7 @@
 #include <vector>
 
 struct SPOUTLIBRARY;
-typedef SPOUTLIBRARY* SPOUTHANDLE;
+using SPOUTHANDLE = SPOUTLIBRARY*;
 
 namespace openspace {
 

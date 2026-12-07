@@ -86,9 +86,8 @@ void SystemCapabilities::addComponent(
 {
     assert_msg(component != nullptr, "Component must not be nullptr");
 
-    const auto it = std::find_if(
-        _components.cbegin(),
-        _components.cend(),
+    const auto it = std::ranges::find_if(
+        _components,
         [&component](const std::unique_ptr<SystemCapabilitiesComponent>& rhs) {
             SystemCapabilitiesComponent* l = component.get();
             SystemCapabilitiesComponent* r = rhs.get();

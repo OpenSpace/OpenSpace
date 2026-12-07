@@ -30,6 +30,7 @@
 #include <modules/exoplanets/datastructure.h>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 namespace openspace {
 
@@ -96,7 +97,7 @@ private:
      * \param sourceFile The name of the file in which to look
      * \return The resulting star position, given in galactix XYZ
      */
-    static glm::vec3 starPosition(const std::string& starName,
+    static glm::vec3 starPosition(std::string_view starName,
         const std::filesystem::path& sourceFile);
 
     /**

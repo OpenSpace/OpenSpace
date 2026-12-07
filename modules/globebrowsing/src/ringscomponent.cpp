@@ -710,7 +710,7 @@ void RingsComponent::loadTexture() {
 
 void RingsComponent::compileShadowShader() {
     Dictionary dict;
-    dict.setValue("nShadowSamples", std::to_string(_nShadowSamples - 1));
+    dict.setValue("nShadowSamples", std::format("{}", _nShadowSamples - 1));
 
     try {
         global::renderEngine->removeRenderProgram(_shader.get());

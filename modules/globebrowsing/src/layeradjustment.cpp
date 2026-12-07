@@ -27,6 +27,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/misc/dictionary.h>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -99,7 +100,7 @@ LayerAdjustment::LayerAdjustment()
     for (const layers::Adjustment& ai : layers::Adjustments) {
         _typeOption.addOption(static_cast<int>(ai.id), std::string(ai.identifier));
     }
-    _typeOption.setValue(static_cast<int>(layers::Adjustment::ID::None));
+    _typeOption.setValue(std::to_underlying(layers::Adjustment::ID::None));
 
     _typeOption.onChange([this]() {
         switch (type()) {
@@ -130,13 +131,14 @@ void LayerAdjustment::setValuesFromDictionary(const Dictionary& adjustmentDict) 
     if (p.type.has_value()) {
         switch (*p.type) {
             case Parameters::Type::None:
-                _typeOption = static_cast<int>(layers::Adjustment::ID::None);
+                _typeOption = std::to_underlying(layers::Adjustment::ID::None);
                 break;
             case Parameters::Type::ChromaKey:
-                _typeOption = static_cast<int>(layers::Adjustment::ID::ChromaKey);
+                _typeOption = std::to_underlying(layers::Adjustment::ID::ChromaKey);
                 break;
             case Parameters::Type::TransferFunction:
-                _typeOption = static_cast<int>(layers::Adjustment::ID::TransferFunction);
+                _typeOption =
+                    std::to_underlying(layers::Adjustment::ID::TransferFunction);
                 break;
         }
     }

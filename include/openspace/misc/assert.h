@@ -25,8 +25,9 @@
 #ifndef __OPENSPACE_CORE___ASSERT___H__
 #define __OPENSPACE_CORE___ASSERT___H__
 
-#include <string>
+#include <source_location>
 #include <stdexcept>
+#include <string>
 
 namespace openspace {
 
@@ -35,8 +36,8 @@ namespace openspace {
  * `AssertionException` option.
  */
 struct AssertionException final : public std::runtime_error {
-    explicit AssertionException(std::string exp, std::string msg, std::string file,
-        std::string func, int line);
+    explicit AssertionException(std::string exp, std::string msg,
+        std::source_location location = std::source_location::current());
 };
 
 /**
@@ -51,12 +52,10 @@ struct MissingCaseException final : public std::logic_error {
  *
  * \param expression The expression that caused the assertion
  * \param message The message that was provided for the assertion
- * \param file The file in which the assertion triggered
- * \param function The function in which the assertion triggered
- * \param line The line in the \p file that triggered the assertion
+ * \param location The location in the source code at which the assertion triggered
  */
-void internalAssert(std::string expression, std::string message, std::string file,
-    std::string function, int line);
+void internalAssert(std::string expression, std::string message,
+    std::source_location location = std::source_location::current());
 
 } // namespace openspace
 
@@ -66,12 +65,6 @@ void internalAssert(std::string expression, std::string message, std::string fil
 *
 * @{
 */
-
-#if defined(__GNUC__) || defined(__clang__)
-#  define OS_ASSERT_FUNCTION __PRETTY_FUNCTION__
-#else // ^^^^ GNUC || __clang__ // !(GNUC || __clang__) vvvv
-#  define OS_ASSERT_FUNCTION __FUNCTION__
-#endif // defined(__GNUC__) || defined(__clang__)
 
 /**
  * This macro asserts on the `__condition__` and prints the optional `__message__`. In
@@ -84,26 +77,14 @@ void internalAssert(std::string expression, std::string message, std::string fil
 #define assert_msg(__condition__, __message__)                                           \
     do {                                                                                 \
         if (!(__condition__)) {                                                          \
-            throw AssertionException(                                                    \
-                #__condition__,                                                          \
-                __message__,                                                             \
-                __FILE__,                                                                \
-                OS_ASSERT_FUNCTION,                                                      \
-                __LINE__                                                                 \
-            );                                                                           \
+            throw AssertionException(#__condition__, __message__);                       \
         }                                                                                \
     } while (false)
 #else // ^^^^ OPENSPACE_THROW_ON_ASSERT // !OPENSPACE_THROW_ON_ASSERT vvvv
 #define assert_msg(__condition__, __message__)                                           \
     do {                                                                                 \
         if (!(__condition__)) {                                                          \
-            openspace::internalAssert(                                                   \
-                #__condition__,                                                          \
-                __message__,                                                             \
-                __FILE__,                                                                \
-                OS_ASSERT_FUNCTION,                                                      \
-                __LINE__                                                                 \
-            );                                                                           \
+            openspace::internalAssert(#__condition__, __message__);                      \
         }                                                                                \
     } while (false)
 

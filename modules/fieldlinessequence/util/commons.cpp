@@ -26,7 +26,7 @@
 
 namespace openspace {
 
-Model stringToModel(const std::string& s) {
+Model stringToModel(std::string_view s) {
     if (s == "batsrus") { return Model::Batsrus; }
     else if (s == "enlil") { return Model::Enlil; }
     else if (s == "pfss") { return Model::Pfss; }

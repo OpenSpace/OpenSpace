@@ -121,6 +121,16 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReader::loadModel(
     std::unique_ptr<modelgeometry::ModelGeometry> model =
         reader->loadModel(filename, forceRenderInvisible, notifyInvisibleDropped);
 
+    if (model->hasTextureLoadErrors()) {
+        // The cache would not contain the textures that failed to load, and since the
+        // cache is preferred on the next run, the model would never get its textures
+        LWARNING(std::format(
+            "Not saving cache for ModelGeometry file '{}' as some textures failed to "
+            "load", filename
+        ));
+        return model;
+    }
+
     LINFO("Saving cache");
     try {
         model->saveToCacheFile(cachedFile);
@@ -149,12 +159,12 @@ void ModelReader::addReader(std::unique_ptr<ModelReaderBase> reader) {
     _readers.push_back(std::move(reader));
 }
 
-ModelReaderBase* ModelReader::readerForExtension(const std::string& extension) {
+ModelReaderBase* ModelReader::readerForExtension(std::string_view extension) {
     const std::string lowerExtension = toLowerCase(extension);
 
     for (const std::unique_ptr<ModelReaderBase>& reader : _readers) {
         std::vector<std::string> extensions = reader->supportedExtensions();
-        auto it = std::find(extensions.cbegin(), extensions.cend(), lowerExtension);
+        auto it = std::ranges::find(extensions, lowerExtension);
         if (it != extensions.end()) {
             return reader.get();
         }

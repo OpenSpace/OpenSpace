@@ -36,11 +36,11 @@ template <typename T>
 void Timeline<T>::addKeyframe(double timestamp, T&& data) {
     _nextKeyframeId++;
     Keyframe<T> keyframe(_nextKeyframeId, timestamp, std::move(data));
-    const auto iter = std::upper_bound(
-        _keyframes.cbegin(),
-        _keyframes.cend(),
-        keyframe,
-        &compareKeyframeTimes
+    const auto iter = std::ranges::upper_bound(
+        _keyframes,
+        timestamp,
+        {},
+        &KeyframeBase::timestamp
     );
     _keyframes.insert(iter, std::move(keyframe));
 }
@@ -49,11 +49,11 @@ template <typename T>
 void Timeline<T>::addKeyframe(double timestamp, const T& data) {
     _nextKeyframeId++;
     Keyframe<T> keyframe(_nextKeyframeId, timestamp, data);
-    const auto iter = std::upper_bound(
-        _keyframes.cbegin(),
-        _keyframes.cend(),
-        keyframe,
-        &compareKeyframeTimes
+    const auto iter = std::ranges::upper_bound(
+        _keyframes,
+        timestamp,
+        {},
+        &KeyframeBase::timestamp
     );
     _keyframes.insert(iter, std::move(keyframe));
 }
@@ -62,19 +62,19 @@ template <typename T>
 void Timeline<T>::removeKeyframesAfter(double timestamp, bool inclusive) {
     typename std::deque<Keyframe<T>>::const_iterator iter;
     if (inclusive) {
-        iter = std::lower_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        iter = std::ranges::lower_bound(
+            _keyframes,
             timestamp,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        iter = std::upper_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        iter = std::ranges::upper_bound(
+            _keyframes,
             timestamp,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 
@@ -85,19 +85,19 @@ template <typename T>
 void Timeline<T>::removeKeyframesBefore(double timestamp, bool inclusive) {
     typename std::deque<Keyframe<T>>::const_iterator iter;
     if (inclusive) {
-        iter = std::upper_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        iter = std::ranges::upper_bound(
+            _keyframes,
             timestamp,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        iter = std::lower_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        iter = std::ranges::lower_bound(
+            _keyframes,
             timestamp,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 
@@ -110,38 +110,40 @@ void Timeline<T>::removeKeyframesBetween(double begin, double end, bool inclusiv
 {
     typename std::deque<Keyframe<T>>::const_iterator beginIter;
     if (inclusiveBegin) {
-        beginIter = std::lower_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        beginIter = std::ranges::lower_bound(
+            _keyframes,
             begin,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        beginIter = std::upper_bound(
-            _keyframes.cbegin(),
-            _keyframes.cend(),
+        beginIter = std::ranges::upper_bound(
+            _keyframes,
             begin,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 
 
     typename std::deque<Keyframe<T>>::const_iterator endIter;
     if (inclusiveEnd) {
-        endIter = std::upper_bound(
+        endIter = std::ranges::upper_bound(
             beginIter,
             _keyframes.cend(),
             end,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        endIter = std::lower_bound(
+        endIter = std::ranges::lower_bound(
             beginIter,
             _keyframes.cend(),
             end,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 
@@ -155,13 +157,9 @@ void Timeline<T>::clearKeyframes() {
 
 template <typename T>
 void Timeline<T>::removeKeyframe(size_t id) {
-    _keyframes.erase(
-        std::remove_if(
-            _keyframes.begin(),
-            _keyframes.end(),
-            [id] (const Keyframe<T>& keyframe) { return keyframe.id == id; }
-        ),
-        _keyframes.end()
+    std::erase_if(
+        _keyframes,
+        [id] (const Keyframe<T>& keyframe) { return keyframe.id == id; }
     );
 }
 
@@ -175,19 +173,19 @@ const Keyframe<T>* Timeline<T>::firstKeyframeAfter(double timestamp, bool inclus
 {
     typename std::deque<Keyframe<T>>::const_iterator it;
     if (inclusive) {
-        it = std::lower_bound(
-            _keyframes.begin(),
-            _keyframes.end(),
+        it = std::ranges::lower_bound(
+            _keyframes,
             timestamp,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        it = std::upper_bound(
-            _keyframes.begin(),
-            _keyframes.end(),
+        it = std::ranges::upper_bound(
+            _keyframes,
             timestamp,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 
@@ -202,19 +200,19 @@ const Keyframe<T>* Timeline<T>::lastKeyframeBefore(double timestamp, bool inclus
 {
     typename std::deque<Keyframe<T>>::const_iterator it;
     if (inclusive) {
-        it = std::upper_bound(
-            _keyframes.begin(),
-            _keyframes.end(),
+        it = std::ranges::upper_bound(
+            _keyframes,
             timestamp,
-            &compareTimeWithKeyframeTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
     else {
-        it = std::lower_bound(
-            _keyframes.begin(),
-            _keyframes.end(),
+        it = std::ranges::lower_bound(
+            _keyframes,
             timestamp,
-            &compareKeyframeTimeWithTime
+            {},
+            &KeyframeBase::timestamp
         );
     }
 

@@ -43,9 +43,10 @@
 #include <openspace/scene/scene.h>
 #include <openspace/scripting/lualibrary.h>
 #include <chrono>
-#include <functional>
 #include <limits>
 #include <optional>
+#include <type_traits>
+#include <utility>
 
 namespace {
     using namespace openspace;
@@ -151,13 +152,13 @@ TelemetryModule::TelemetryModule()
 
     // Add options to the drop down menu
     _modeOptions.addOptions({
-        { static_cast<int>(AngleCalculationMode::Horizontal), "Horizontal" },
-        { static_cast<int>(AngleCalculationMode::Circular), "Circular" }
+        { std::to_underlying(AngleCalculationMode::Horizontal), "Horizontal" },
+        { std::to_underlying(AngleCalculationMode::Circular), "Circular" }
     });
     _modeOptions.onChange([this]() { guiOnChangeAngleCalculationMode(); });
 
     // Select Horizontal angle calculation mode as the default
-    _modeOptions.setValue(static_cast<int>(AngleCalculationMode::Horizontal));
+    _modeOptions.setValue(std::to_underlying(AngleCalculationMode::Horizontal));
     addProperty(_modeOptions);
 
     addProperty(_includeElevationAngle);
@@ -232,12 +233,17 @@ void TelemetryModule::internalInitialize(const Dictionary& dictionary) {
 
     // Only the master runs the TelemetryModule update thread
     if (global::windowDelegate->isMaster()) {
-        _isRunning = true;
-        _updateThread = std::thread([this]() { update(std::ref(_isRunning)); });
+        _updateThread = std::jthread([this](std::stop_token stopToken) {
+            update(std::move(stopToken));
+        });
 
         // Make sure the telemetry thread is synced with the main thread
         global::callback::postSyncPreDraw->emplace_back([this]() {
             // Tell the telemetry thread that a new frame is starting
+            {
+                const std::scoped_lock lock(mutexLock);
+                _hasNewFrame = true;
+            }
             syncToMain.notify_one();
         });
 
@@ -250,11 +256,11 @@ void TelemetryModule::internalInitialize(const Dictionary& dictionary) {
 }
 
 void TelemetryModule::internalDeinitialize() {
-    // Stop the loop and tell the thread it is ok to run the last iteration
-    _isRunning = false;
-    syncToMain.notify_one();
-
-    _updateThread.join();
+    // The thread only exists on the master node
+    if (_updateThread.joinable()) {
+        _updateThread.request_stop();
+        _updateThread.join();
+    }
 }
 
 std::vector<TelemetryBase*> TelemetryModule::telemetries() const {
@@ -292,15 +298,21 @@ bool TelemetryModule::includeElevationAngle() const {
     return _includeElevationAngle;
 }
 
-void TelemetryModule::update(std::atomic<bool>& isRunning) {
+void TelemetryModule::update(std::stop_token stopToken) {
     Scene* scene = nullptr;
     Camera* camera = nullptr;
     bool isInitialized = false;
 
-    while (isRunning) {
-        // Wait for the main thread
-        std::unique_lock lock(mutexLock);
-        syncToMain.wait(lock);
+    while (true) {
+        // Wait for the main thread to start a new frame
+        {
+            std::unique_lock lock(mutexLock);
+            syncToMain.wait(lock, stopToken, [this]() { return _hasNewFrame; });
+            if (stopToken.stop_requested()) {
+                return;
+            }
+            _hasNewFrame = false;
+        }
 
         // No need to update if the module isn't currently enabled
         if (!_enabled) {

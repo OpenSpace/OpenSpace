@@ -390,7 +390,7 @@ namespace {
                 );
             }
         }
-        std::reverse(tilesAndSettings.begin(), tilesAndSettings.end());
+        std::ranges::reverse(tilesAndSettings);
         return tilesAndSettings;
     }
 
@@ -1956,7 +1956,7 @@ void RenderableGlobe::recompileShaders() {
     pairs.emplace_back("showChunkEdges", std::to_string(_debugProperties.showChunkEdges));
     pairs.emplace_back("showHeightResolution", "0");
     pairs.emplace_back("showHeightIntensities", "0");
-    pairs.emplace_back("defaultHeight", std::to_string(DefaultHeight));
+    pairs.emplace_back("defaultHeight", std::format("{}", DefaultHeight));
 
     //
     // Create dictionary from layerpreprocessing data
@@ -2033,7 +2033,7 @@ void RenderableGlobe::recompileShaders() {
     Dictionary layerGroupNames;
     for (size_t i = 0; i < layers::Groups.size(); i++) {
         layerGroupNames.setValue(
-            std::to_string(i),
+            std::format("{}", i),
             std::string(layers::Groups[i].identifier)
         );
     }
@@ -2288,11 +2288,16 @@ float RenderableGlobe::getHeight(const glm::dvec3& position) const {
             std::isnan(sample00) || std::isnan(sample01) ||
             std::isnan(sample10) || std::isnan(sample11);
 
-        const bool anySampleIsNoData =
+        // Integer tiles never contain missing values, as those tiles are converted to
+        // floating point tiles. Their normalized samples can therefore not be compared
+        // against the no-data value
+        const bool isFloatTile = tileTexture->dataType() == GL_FLOAT;
+        const bool anySampleIsNoData = isFloatTile && (
             sample00 == tileProvider->noDataValueAsFloat() ||
             sample01 == tileProvider->noDataValueAsFloat() ||
             sample10 == tileProvider->noDataValueAsFloat() ||
-            sample11 == tileProvider->noDataValueAsFloat();
+            sample11 == tileProvider->noDataValueAsFloat()
+        );
 
         if (anySampleIsNaN || anySampleIsNoData) {
             continue;
@@ -2446,7 +2451,6 @@ void RenderableGlobe::calculateEclipseShadows(opengl::ProgramObject& programObje
         shadowDataArray.push_back(shadowData);
     }
 
-    const std::string uniformVarName("shadowDataArray[");
     unsigned int counter = 0;
     for (const ShadowRenderingStruct& sd : shadowDataArray) {
         constexpr std::string_view NameIsShadowing = "shadowDataArray[{}].isShadowing";

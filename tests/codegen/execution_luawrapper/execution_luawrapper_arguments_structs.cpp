@@ -28,6 +28,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/documentation/verifier.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/scripting/lualibrary.h>
 #include <optional>
@@ -93,7 +94,7 @@ namespace {
     }
 
     [[codegen::luawrap]] void funcVectorArguments(int n, std::vector<Parameter> ps) {
-        assert(n == 0 || n == 1 || n == 3);
+        assert_msg(n == 0 || n == 1 || n == 3, "n must be 0, 1, or 3");
 
         if (n == 0) {
             CHECK(ps.empty());
@@ -124,7 +125,7 @@ namespace {
     {
         if (hasValue) {
             REQUIRE(n.has_value());
-            assert(n == 0 || n == 1 || n == 3);
+            assert_msg(n == 0 || n == 1 || n == 3, "n must be 0, 1, or 3");
 
             REQUIRE(ps.has_value());
             if (n == 0) {

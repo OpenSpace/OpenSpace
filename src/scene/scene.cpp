@@ -50,7 +50,6 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
-#include <limits>
 #include <source_location>
 #include <stack>
 #include <utility>
@@ -118,9 +117,11 @@ namespace {
     PropertyValueType propertyValueType(const std::string& value) {
         auto isFloatValue = [](const std::string& s) {
             try {
-                float converted = std::numeric_limits<float>::min();
-                converted = std::stof(s);
-                return (converted != std::numeric_limits<float>::min());
+                // Only accept the value if the entire string is a finite number, so that
+                // strings such as "3 apples", "nan", or "inf" are not treated as numbers
+                size_t nProcessed = 0;
+                const float converted = std::stof(s, &nProcessed);
+                return nProcessed == s.size() && std::isfinite(converted);
             }
             catch (...) {
                 return false;
@@ -136,7 +137,7 @@ namespace {
         else if (value == "nil") {
             return PropertyValueType::Nil;
         }
-        else if ((value.front() == '{') && (value.back() == '}')) {
+        else if (!value.empty() && value.front() == '{' && value.back() == '}') {
             return PropertyValueType::Table;
         }
         else {
@@ -363,14 +364,7 @@ void Scene::registerNode(SceneGraphNode* node) {
 }
 
 void Scene::unregisterNode(SceneGraphNode* node) {
-    _topologicallySortedNodes.erase(
-        std::remove(
-            _topologicallySortedNodes.begin(),
-            _topologicallySortedNodes.end(),
-            node
-        ),
-        _topologicallySortedNodes.end()
-    );
+    std::erase(_topologicallySortedNodes, node);
     _nodesByIdentifier.erase(node->identifier());
     // Just try to remove all properties; if the property doesn't exist, the
     // removeInterpolation will not do anything
@@ -520,19 +514,6 @@ void Scene::render(const RenderData& data, RendererTasks& tasks) {
             (*global::callback::webBrowserPerformanceHotfix)();
         }
     }
-
-    {
-        ZoneScopedN("Get Error Hack");
-
-        // @TODO(abock 2019-08-19) This glGetError call is a hack to prevent the GPU
-        // thread and the CPU thread from diverging too much, particularly the uploading
-        // of a lot of textures for the globebrowsing planets can cause a hard stuttering
-        // effect. Asking for a glGetError after every rendering call will force the
-        // threads to implicitly synchronize and thus prevent the stuttering.  The better
-        // solution would be to reduce the number of uploads per frame, use a staggered
-        // buffer, or something else like that preventing a large spike in uploads
-        glGetError();
-    }
 }
 
 SceneGraphNode* Scene::root() {
@@ -645,9 +626,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
     precondition(prop != nullptr, "prop must not be nullptr");
     precondition(durationSeconds > 0.f, "durationSeconds must be positive");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop && !info.isExpired;
             }
@@ -692,9 +672,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
 void Scene::removePropertyInterpolation(Property* prop) {
     precondition(prop != nullptr, "prop must not be nullptr");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop;
             }
@@ -702,13 +681,9 @@ void Scene::removePropertyInterpolation(Property* prop) {
         "No interpolation record exists for prop"
     );
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 }
 
@@ -788,22 +763,17 @@ void Scene::updateInterpolations() {
         }
     }
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            std::mem_fn(&PropertyInterpolationInfo::isExpired)
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        std::mem_fn(&PropertyInterpolationInfo::isExpired)
     );
 }
 
 void Scene::stopBouncing(Property* prop) {
     assert_msg(prop, "No property provided");
 
-    auto it = std::find_if(
-        _propertyInterpolationInfos.begin(),
-        _propertyInterpolationInfos.end(),
+    auto it = std::ranges::find_if(
+        _propertyInterpolationInfos,
         [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 
@@ -1131,14 +1101,13 @@ std::string makeIdentifier(std::string str) {
     // Note that we want to preserve '-' and '_', but replace any other punctuation
     // marks. Hence, we first convert '_' to whitespaces to avoid them being replaced
     // in the punctuation check
-    std::replace(str.begin(), str.end(), '_', ' ');
-    std::replace_if(
-        str.begin(),
-        str.end(),
+    std::ranges::replace(str, '_', ' ');
+    std::ranges::replace_if(
+        str,
         [](unsigned char c) { return std::ispunct(c) != 0; },
         '-'
     );
-    std::replace(str.begin(), str.end(), ' ', '_');
+    std::ranges::replace(str, ' ', '_');
     return str;
 }
 

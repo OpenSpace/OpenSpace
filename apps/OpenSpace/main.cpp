@@ -480,7 +480,7 @@ void mainInitFunc(GLFWwindow*) {
                 };
             task.perform(onProgress);
         }
-        std::cout << "Done performing tasks" << std::endl;
+        std::cout << "Done performing tasks\n";
 
         // Done with the tasks, so we can terminate
         Engine::instance().terminate();
@@ -941,7 +941,7 @@ void setSgctDelegateFunctions() {
     sgctDelegate.isMaster = []() {
         ZoneScoped;
 
-        return Engine::instance().isMaster();
+        return Engine::instance().isServer();
     };
     sgctDelegate.modelMatrix = []() {
         ZoneScoped;

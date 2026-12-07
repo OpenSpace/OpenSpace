@@ -31,6 +31,9 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/distanceconstants.h>
 #include <scn/scan.h>
+#include <algorithm>
+#include <charconv>
+#include <compare>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -67,10 +70,10 @@ namespace {
         }
 
         // Get the position of the most recent leap year
-        const auto lb = std::lower_bound(LeapYears.begin(), LeapYears.end(), year);
+        const auto lb = std::ranges::lower_bound(LeapYears, year);
 
         // Get the position of the epoch
-        const auto y2000 = std::find(LeapYears.begin(), LeapYears.end(), Epoch);
+        const auto y2000 = std::ranges::find(LeapYears, Epoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapYears = static_cast<int>(std::abs(std::distance(y2000, lb)));
@@ -91,9 +94,7 @@ namespace {
         struct LeapSecond {
             int year;
             int dayOfYear;
-            bool operator<(const LeapSecond& rhs) const {
-                return std::tie(year, dayOfYear) < std::tie(rhs.year, rhs.dayOfYear);
-            }
+            auto operator<=>(const LeapSecond&) const = default;
         };
 
         constexpr const LeapSecond LeapEpoch = { .year = 2000, .dayOfYear = 1 };
@@ -131,14 +132,10 @@ namespace {
         };
         // Get the position of the last leap second before the desired date
         const LeapSecond date = { year, dayOfYear };
-        const auto it = std::lower_bound(LeapSeconds.begin(), LeapSeconds.end(), date);
+        const auto it = std::ranges::lower_bound(LeapSeconds, date);
 
         // Get the position of the Epoch
-        const auto y2000 = std::lower_bound(
-            LeapSeconds.begin(),
-            LeapSeconds.end(),
-            LeapEpoch
-        );
+        const auto y2000 = std::ranges::lower_bound(LeapSeconds, LeapEpoch);
 
         // The distance between the two iterators gives us the number of leap years
         const int nLeapSeconds = static_cast<int>(std::abs(std::distance(y2000, it)));
@@ -150,8 +147,7 @@ namespace {
         month -= 1;
         int dayCount = dayOfMonth - 1;
         constexpr int February = 1;
-        const bool isInLeapYear =
-            std::find(LeapYears.begin(), LeapYears.end(), year) != LeapYears.end();
+        const bool isInLeapYear = std::ranges::find(LeapYears, year) != LeapYears.end();
 
         for (int m = 0; m < month; m++) {
             dayCount += DaysOfMonths[m];
@@ -277,9 +273,8 @@ namespace {
             e += ".0";
         }
         // 1, 2
-        const size_t nDashes = std::count_if(
-            epoch.begin(),
-            epoch.end(),
+        const size_t nDashes = std::ranges::count_if(
+            epoch,
             [](char c) { return c == '-'; }
         );
         if (nDashes == 0) {
@@ -562,10 +557,15 @@ std::vector<Parameters> readTleFile(const std::filesystem::path& file) {
         // patch it to the full year
         {
             const std::string id = firstLine.substr(9, 6);
-            const std::string prefix = [y = id.substr(0, 2)]() {
-                const int year = std::atoi(y.c_str());
-                return year >= 57 ? "19" : "20";
-            }();
+            int year = 0;
+            const char* end = id.data() + std::min<size_t>(id.size(), 2);
+            const auto [ptr, ec] = std::from_chars(id.data(), end, year);
+            if (id.size() < 2 || ec != std::errc() || ptr != end) {
+                throw RuntimeError(std::format(
+                    "Malformed TLE file '{}' at line {}", file, lineNum + 1
+                ));
+            }
+            const std::string_view prefix = year >= 57 ? "19" : "20";
             p.id = std::format("{}{}-{}", prefix, id.substr(0, 2), id.substr(3));
         }
         p.epoch = epochFromSubstring(firstLine.substr(18, 14)); // should be 13?

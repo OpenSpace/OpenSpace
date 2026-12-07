@@ -52,18 +52,18 @@ void TuioEar::updateTuioObject(TuioObject*) {}
 void TuioEar::removeTuioObject(TuioObject*) {}
 
 void TuioEar::addTuioCursor(TuioCursor* tcur) {
-    const std::unique_lock lock(_mx);
+    const std::scoped_lock lock(_mx);
     _inputList.push_back(touchInput(tcur));
 }
 
 void TuioEar::updateTuioCursor(TuioCursor* tcur) {
-    const std::unique_lock lock(_mx);
+    const std::scoped_lock lock(_mx);
     _inputList.push_back(touchInput(tcur));
 }
 
 void TuioEar::removeTuioCursor(TuioCursor* tcur) {
     // Save id to be removed and remove it in clearInput
-    const std::unique_lock lock(_mx);
+    const std::scoped_lock lock(_mx);
     _removalList.push_back(touchInput(tcur));
 }
 
@@ -77,14 +77,14 @@ void TuioEar::refresh(TuioTime) {} // About every 15ms
 
 std::vector<TouchInput> TuioEar::takeInputs() {
     std::vector<TouchInput> outputList;
-    const std::unique_lock lock(_mx);
+    const std::scoped_lock lock(_mx);
     outputList.swap(_inputList);
     return outputList;
 }
 
 std::vector<TouchInput> TuioEar::takeRemovals() {
     std::vector<TouchInput> outputList;
-    const std::unique_lock lock(_mx);
+    const std::scoped_lock lock(_mx);
     outputList.swap(_removalList);
     return outputList;
 }

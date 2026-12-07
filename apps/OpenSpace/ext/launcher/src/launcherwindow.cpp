@@ -41,18 +41,23 @@
 #include <sgct/config.h>
 #include <QComboBox>
 #include <QFile>
+#include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPushButton>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
+#include <array>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <set>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 using namespace openspace;
 
@@ -77,6 +82,7 @@ namespace {
         constexpr QRect BackgroundImage(0, 0, MainScreenWidth, MainScreenHeight);
         constexpr QRect LogoImage(LeftRuler, TopRuler, ItemWidth, ItemHeight);
         constexpr QRect ChooseLabel(LeftRuler + 10, TopRuler + 80, 151, 24);
+        constexpr QRect ChooseLabelBackground(LeftRuler, TopRuler + 77, 107, 33);
         constexpr QRect ProfileBox(LeftRuler, TopRuler + 110, ItemWidth, ItemHeight);
         constexpr QRect NewProfileButton(
             LeftRuler + 160, TopRuler + 180, SmallItemWidth, SmallItemHeight
@@ -86,6 +92,7 @@ namespace {
         );
         constexpr QRect AddonBox(LeftRuler, TopRuler + 210, ItemWidth, SmallItemHeight);
         constexpr QRect OptionsLabel(LeftRuler + 10, TopRuler + 255, 151, 24);
+        constexpr QRect OptionsLabelBackground(LeftRuler, TopRuler + 252, 119, 33);
         constexpr QRect WindowConfigBox(LeftRuler, TopRuler + 285, ItemWidth, ItemHeight);
         constexpr QRect NewWindowButton(
             LeftRuler + 160, TopRuler + 355, SmallItemWidth, SmallItemHeight
@@ -122,6 +129,78 @@ namespace {
         msgBox.setDetailedText(QString::fromStdString(detailedText));
         msgBox.setIcon(QMessageBox::Warning);
         msgBox.exec();
+    }
+
+    // Creates the half-transparent background that is placed behind a section title to
+    // increase its contrast against the background image. The background is a black
+    // rounded rectangle whose edges are softened with a triangle filter, which is the
+    // same as applying a 5x5 box blur twice
+    QLabel* createTitleBackground(QRect rect, QWidget* parent) {
+        constexpr int Margin = 4;
+        constexpr std::array<int, 2 * Margin + 1> Kernel = { 1, 2, 3, 4, 5, 4, 3, 2, 1 };
+        constexpr int KernelSum = 25;
+        constexpr double Radius = 10.5;
+        constexpr double Opacity = 0.7;
+
+        const int w = rect.width();
+        const int h = rect.height();
+
+        // The rectangle is inset by the size of the filter so that the blurred edges
+        // still fit inside the image
+        QImage shape = QImage(rect.size(), QImage::Format_ARGB32_Premultiplied);
+        shape.fill(Qt::transparent);
+        {
+            QPainter painter = QPainter(&shape);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(Qt::black);
+            painter.drawRoundedRect(
+                QRectF(shape.rect()).adjusted(Margin, Margin, -Margin, -Margin),
+                Radius,
+                Radius
+            );
+        }
+
+        // Filter the alpha channel horizontally...
+        std::vector<int> horizontal = std::vector<int>(static_cast<size_t>(w * h), 0);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int k = -Margin; k <= Margin; k++) {
+                    if (x + k >= 0 && x + k < w) {
+                        const int weight = Kernel[static_cast<size_t>(k + Margin)];
+                        sum += weight * qAlpha(shape.pixel(x + k, y));
+                    }
+                }
+                horizontal[static_cast<size_t>(y * w + x)] = sum;
+            }
+        }
+
+        // ... and then vertically
+        QImage background = QImage(rect.size(), QImage::Format_ARGB32_Premultiplied);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int k = -Margin; k <= Margin; k++) {
+                    if (y + k >= 0 && y + k < h) {
+                        const int weight = Kernel[static_cast<size_t>(k + Margin)];
+                        sum += weight * horizontal[static_cast<size_t>((y + k) * w + x)];
+                    }
+                }
+                const double alpha = Opacity * sum / (KernelSum * KernelSum);
+                background.setPixel(
+                    x,
+                    y,
+                    qRgba(0, 0, 0, static_cast<int>(std::round(alpha)))
+                );
+            }
+        }
+
+        QLabel* label = new QLabel(parent);
+        label->setObjectName("clear");
+        label->setGeometry(rect);
+        label->setPixmap(QPixmap::fromImage(background));
+        return label;
     }
 
     bool versionCheck(const sgct::config::GeneratorVersion& v) {
@@ -206,6 +285,8 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
     //
 
     {
+        createTitleBackground(geometry::ChooseLabelBackground, centralWidget);
+
         QLabel* labelChoose = new QLabel("Choose Profile", centralWidget);
         labelChoose->setGeometry(geometry::ChooseLabel);
         labelChoose->setObjectName("label_choose");
@@ -330,9 +411,14 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
     // Window configuration chooser
     //
     {
+        QLabel* optionsBackground =
+            createTitleBackground(geometry::OptionsLabelBackground, centralWidget);
+        optionsBackground->setVisible(!globalConfig.isWindowConfigurationHidden);
+
         QLabel* optionsLabel = new QLabel("Window Options", centralWidget);
         optionsLabel->setGeometry(geometry::OptionsLabel);
         optionsLabel->setObjectName("label_options");
+        optionsLabel->setVisible(!globalConfig.isWindowConfigurationHidden);
     }
 
     _windowConfigBox = new SplitComboBox(
@@ -362,6 +448,7 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
     _windowConfigBox->setGeometry(geometry::WindowConfigBox);
     _windowConfigBox->setAccessibleName("Select window configuration");
     _windowConfigBox->setEnabled(sgctConfigEnabled);
+    _windowConfigBox->setVisible(!globalConfig.isWindowConfigurationHidden);
     _windowConfigBox->populateList(sgctConfigName);
     connect(
         _windowConfigBox, &SplitComboBox::selectionChanged,
@@ -376,7 +463,7 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
 
     _editWindowButton = new QPushButton("Edit", centralWidget);
     _editWindowButton->setObjectName("small");
-    _editWindowButton->setVisible(true);
+    _editWindowButton->setVisible(!globalConfig.isWindowConfigurationHidden);
     _editWindowButton->setGeometry(geometry::EditWindowButton);
     _editWindowButton->setCursor(Qt::PointingHandCursor);
     _editWindowButton->setAutoDefault(true);
@@ -400,6 +487,7 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
         newWindowButton->setCursor(Qt::PointingHandCursor);
         newWindowButton->setAutoDefault(true);
         newWindowButton->setAccessibleName("New window configuration");
+        newWindowButton->setVisible(!globalConfig.isWindowConfigurationHidden);
         connect(
             newWindowButton, &QPushButton::released,
             this, &LauncherWindow::newConfiguration
@@ -446,6 +534,7 @@ LauncherWindow::LauncherWindow(bool profileEnabled, const Configuration& globalC
         settingsButton->setIconSize(QSize(SettingsIconSize, SettingsIconSize));
         settingsButton->setAutoDefault(true);
         settingsButton->setAccessibleName("Settings");
+        settingsButton->setVisible(!globalConfig.areSettingsControlsHidden);
         connect(
             settingsButton, &QPushButton::released,
             this, &LauncherWindow::openSettings
@@ -548,7 +637,7 @@ void LauncherWindow::editConfiguration() {
         ));
     }
 
-    assert(cluster.generator);
+    assert_msg(cluster.generator, "Cluster generator is required for config validation");
     std::string err = sgct::validateConfigAgainstSchema(
         std::filesystem::path(path),
         _configPath / "schema/sgct.schema.json"

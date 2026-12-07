@@ -41,6 +41,7 @@
 #include <fstream>
 #include <optional>
 #include <sstream>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -172,20 +173,20 @@ RenderableFieldlines::RenderableFieldlines(const Dictionary& dictionary)
     // @TODO a non-magic number perhaps ---abock
     setBoundingSphere(250.f * 6371000.f);
 
-    _seedPointSource.addOption(static_cast<int>(SeedPointSource::File), "File");
-    _seedPointSource.addOption(static_cast<int>(SeedPointSource::Table), "Lua Table");
+    _seedPointSource.addOption(std::to_underlying(SeedPointSource::File), "File");
+    _seedPointSource.addOption(std::to_underlying(SeedPointSource::Table), "Lua Table");
 
     if (p.seedPoints.type.has_value()) {
         switch (*p.seedPoints.type) {
             case Parameters::SeedPoints::SourceType::File:
-                _seedPointSource = static_cast<int>(SeedPointSource::File);
+                _seedPointSource = std::to_underlying(SeedPointSource::File);
                 if (!p.seedPoints.file.has_value()) {
                     throw RuntimeError("Missing key 'File'");
                 }
                 _seedPointSourceFile = p.seedPoints.file->string();
                 break;
             case Parameters::SeedPoints::SourceType::Table:
-                _seedPointSource = static_cast<int>(SeedPointSource::Table);
+                _seedPointSource = std::to_underlying(SeedPointSource::Table);
                 break;
         }
     }
@@ -286,10 +287,10 @@ void RenderableFieldlines::update(const UpdateData&) {
     if (_seedPointsAreDirty) {
         _seedPoints.clear();
         switch (_seedPointSource.value()) {
-            case static_cast<int>(SeedPointSource::File):
+            case std::to_underlying(SeedPointSource::File):
                 loadSeedPointsFromFile();
                 break;
-            case static_cast<int>(SeedPointSource::Table):
+            case std::to_underlying(SeedPointSource::Table):
                 _seedPoints = _seedPointsTable.value_or(_seedPoints);
                 break;
         }

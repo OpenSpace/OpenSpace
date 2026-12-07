@@ -118,15 +118,12 @@ void RenderableTimeVaryingSphere::extractMandatoryInfoFromSourceFolder() {
         std::filesystem::path filePath = e.path();
         const double time = extractTriggerTimeFromFileName(filePath);
         std::unique_ptr<opengl::Texture> t = io::texture::loadTexture(filePath, 2);
-        _files.push_back({ std::move(filePath), time, std::move(t) });
+        _files.emplace_back(std::move(filePath), time, std::move(t));
     }
 
-    std::sort(
-        _files.begin(),
-        _files.end(),
-        [](const FileData& a, const FileData& b) {
-            return a.time < b.time;
-        }
+    std::ranges::sort(
+        _files,
+        [](const FileData& a, const FileData& b) { return a.time < b.time; }
     );
     // Ensure that there are available and valid source files left
     if (_files.empty()) {
@@ -177,15 +174,15 @@ void RenderableTimeVaryingSphere::bindTexture(opengl::TextureUnit& unit) {
 }
 
 void RenderableTimeVaryingSphere::updateActiveTriggerTimeIndex(double currentTime) {
-    auto iter = std::upper_bound(
-        _files.cbegin(),
-        _files.cend(),
+    auto iter = std::ranges::upper_bound(
+        _files,
         currentTime,
-        [](double value, const FileData& f) { return value < f.time; }
+        std::ranges::less{},
+        &FileData::time
     );
     if (iter != _files.cend()) {
         if (iter != _files.cbegin()) {
-            const ptrdiff_t idx = std::distance(_files.cbegin(), iter);
+            const ptrdiff_t idx = std::distance(_files.begin(), iter);
             _activeTriggerTimeIndex = static_cast<int>(idx - 1);
         }
         else {

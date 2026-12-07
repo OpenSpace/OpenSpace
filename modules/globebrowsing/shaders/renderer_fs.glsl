@@ -205,14 +205,6 @@ Fragment getFragment() {
   Fragment frag;
   frag.color = vec4(0.3, 0.3, 0.3, 1.0);
 
-  // Skirts are vertical walls that hide gaps between neighboring tiles. They sit below
-  // the surface and are occluded while the globe is opaque, but once the globe is faded
-  // they become visible as stretched edges. Drop the skirt fragments when the globe is
-  // transparent
-  if (opacity < 1.0 && in_data.isSkirt > 0.0) {
-    discard;
-  }
-
   vec3 normal = normalize(in_data.ellipsoidNormalCameraSpace);
 
 #if USE_ACCURATE_NORMALS
@@ -324,9 +316,7 @@ Fragment getFragment() {
   vec3 p = in_data.posObjSpace;
   const vec3 RingPlaneNormal = vec3(0.0, 0.0, 1.0);
 
-  if (abs(surfaceToSun.y) > 1e-8 &&
-      dot(in_data.normalObjSpace, lightDirectionObjSpace) < 0.0)
-  {
+  if (abs(surfaceToSun.y) > 1e-8) {
     float t = rayPlaneIntersection(p, surfaceToSun, vec3(0.0), RingPlaneNormal);
 
     vec3 ringIntersection = p + t * surfaceToSun;
@@ -336,16 +326,28 @@ Fragment getFragment() {
     // See advanced_rings_fs.glsl for explanation of textureOffset
     float texCoord = (tx - textureOffset.x) / (textureOffset.y - textureOffset.x);
 
-    if (texCoord >= 0.0 && texCoord <= 1.0) {
+    // The ring textures are sampled inside branches that depend on the fragment, where
+    // implicit derivatives are undefined, so they are calculated before the branches
+    float texCoordDx = dFdx(texCoord);
+    float texCoordDy = dFdy(texCoord);
+
+    if (dot(in_data.normalObjSpace, lightDirectionObjSpace) < 0.0 &&
+        texCoord >= 0.0 && texCoord <= 1.0)
+    {
       // Sample ring transparency texture
-      float ringOpacity = texture(ringTextureTransparency, texCoord).r;
+      float ringOpacity = textureGrad(
+        ringTextureTransparency,
+        texCoord,
+        texCoordDx,
+        texCoordDy
+      ).r;
 
       // Increase the shadow darkness factor with low angle to simulate the light having
       // to pass through more material
       float angleFactor = clamp(abs(-dot(RingPlaneNormal, surfaceToSun)) / 2.0, 0.0, 0.3);
       // Calculate shadow factor based on ring opacity
       shadow = clamp(ringOpacity + angleFactor, 0.05, 1.0);
-      lightColor = texture(ringTextureColor, texCoord).rgb;
+      lightColor = textureGrad(ringTextureColor, texCoord, texCoordDx, texCoordDy).rgb;
     }
   }
 
@@ -363,18 +365,20 @@ Fragment getFragment() {
   for (int idx = 0; idx < nDepthMaps; idx++) {
     vec2 ssz = 1.0 / textureSize(lightDepthMaps[idx], 0);
     vec4 pls = in_data.positionsLightspace[idx];
-    vec3 coords = 0.5 + 0.5 * pls.xyz / pls.w;
+    // The depth maps use reversed depth, so z is already in [0, 1] with 1 at the near
+    // plane of the light
+    vec3 coords = vec3(0.5 + 0.5 * pls.xy / pls.w, pls.z / pls.w);
     for (int x = -Size; x <= Size; x++) {
       for (int y = -Size; y <= Size; y++) {
         float depth = texture(lightDepthMaps[idx], coords.xy + vec2(x, y) * ssz).r;
         // inside of the far plane of the frustum
-        if (coords.z < 1.0) {
-          accum -= float(depth < coords.z - Bias) / Norm;
+        if (coords.z > 0.0) {
+          accum -= float(depth > coords.z + Bias) / Norm;
         }
         else {
           // outside of the far plane of the frustum, typically happens with long shadows
           // cast on the surface of a globe
-          accum -= float(depth < 1.0) / Norm;
+          accum -= float(depth > 0.0) / Norm;
         }
       }
     }
@@ -385,6 +389,16 @@ Fragment getFragment() {
   const float Ambience = 0.2;
   frag.color.xyz *= mix(max(0.0, accum), 1.0, Ambience);
 #endif // USE_DEPTHMAP_SHADOWS && nDepthMaps > 0
+
+  // Skirts are vertical walls that hide gaps between neighboring tiles. They sit below
+  // the surface and are occluded while the globe is opaque, but once the globe is faded
+  // they become visible as stretched edges. Drop the skirt fragments when the globe is
+  // transparent. This happens at the end as implicit derivatives, which are needed for
+  // the texture lookups above, are undefined after a `discard` that only applies to
+  // some of the fragments
+  if (opacity < 1.0 && in_data.isSkirt > 0.0) {
+    discard;
+  }
 
   frag.color.a *= opacity;
   frag.color = clamp(frag.color, 0.0, 1.0);

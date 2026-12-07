@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <iterator>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -616,8 +617,8 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
         );
     }
     _colorUniform = p.color.value_or(_colorUniform);
-    _colorMethod.addOption(static_cast<int>(ColorMethod::Uniform), "Uniform");
-    _colorMethod.addOption(static_cast<int>(ColorMethod::ByQuantity), "By Quantity");
+    _colorMethod.addOption(std::to_underlying(ColorMethod::Uniform), "Uniform");
+    _colorMethod.addOption(std::to_underlying(ColorMethod::ByQuantity), "By Quantity");
     if (p.colorMethod.has_value()) {
         _colorMethod = static_cast<int>(
             codegen::map<openspace::RenderableFieldlinesSequence::ColorMethod>(
@@ -626,7 +627,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
         );
     }
     else {
-        _colorMethod = static_cast<int>(ColorMethod::Uniform);
+        _colorMethod = std::to_underlying(ColorMethod::Uniform);
     }
     _colorQuantityTemp = p.colorQuantity.value_or(_colorQuantityTemp);
 
@@ -790,7 +791,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
             _atLeastOneFileLoaded = true;
         }
     }
-    std::sort(_files.begin(), _files.end());
+    std::ranges::sort(_files, std::ranges::less{}, &File::timestamp);
 }
 
 void RenderableFieldlinesSequence::initialize() {
@@ -967,8 +968,7 @@ void RenderableFieldlinesSequence::loadFile(File& file) {
 
 void RenderableFieldlinesSequence::trackOldest(File& file) {
     if (file.status == File::FileStatus::Loaded) {
-        std::deque<File*>::iterator it =
-            std::find(_loadedFiles.begin(), _loadedFiles.end(), &file);
+        std::deque<File*>::iterator it = std::ranges::find(_loadedFiles, &file);
         if (it == _loadedFiles.end()) {
             _loadedFiles.push_back(&file);
         }
@@ -1002,13 +1002,11 @@ int RenderableFieldlinesSequence::updateActiveIndex(double currentTime) {
         return 0;
     }
 
-    const std::deque<File>::const_iterator iter = std::upper_bound(
-        _files.begin(),
-        _files.end(),
+    const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
+        _files,
         currentTime,
-        [](double timeRef, const File& fileRef) {
-            return timeRef < fileRef.timestamp;
-        }
+        std::ranges::less{},
+        &File::timestamp
     );
 
     if (iter == _files.begin()) {
@@ -1034,13 +1032,11 @@ void RenderableFieldlinesSequence::updateDynamicDownloading(double currentTime,
             .path = filePath,
             .timestamp = extractTriggerTimeFromFilename(filePath.filename())
         };
-        const std::deque<File>::const_iterator iter = std::upper_bound(
-            _files.begin(),
-            _files.end(),
+        const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
+            _files,
             newFile.timestamp,
-            [](double timeRef, const File& fileRef) {
-                return timeRef < fileRef.timestamp;
-            }
+            std::ranges::less{},
+            &File::timestamp
         );
         std::deque<File>::iterator it = _files.insert(iter, std::move(newFile));
         trackOldest(*it);
@@ -1052,9 +1048,8 @@ void RenderableFieldlinesSequence::updateDynamicDownloading(double currentTime,
 }
 
 void RenderableFieldlinesSequence::firstUpdate() {
-    std::deque<File>::iterator file = std::find_if(
-        _files.begin(),
-        _files.end(),
+    std::deque<File>::iterator file = std::ranges::find_if(
+        _files,
         [](File& f) { return f.status == File::FileStatus::Loaded; }
     );
     if (file == _files.end()) {
@@ -1273,7 +1268,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     _shaderProgram->setUniform("usingDomain", _domainEnabled);
     _shaderProgram->setUniform("usingMasking", _maskingEnabled);
 
-    if (_colorMethod == static_cast<int>(ColorMethod::ByQuantity)) {
+    if (_colorMethod == std::to_underlying(ColorMethod::ByQuantity)) {
         _transferFunction->update();
         opengl::TextureUnit textureUnit;
         textureUnit.bind(_transferFunction->texture());

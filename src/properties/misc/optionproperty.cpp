@@ -27,6 +27,8 @@
 #include <openspace/logging/logmanager.h>
 #include <openspace/lua/lua_helper.h>
 #include <openspace/properties/scalar/intproperty.h>
+#include <algorithm>
+#include <format>
 
 namespace {
     using namespace openspace;
@@ -144,35 +146,26 @@ void OptionProperty::setValue(int value) {
 }
 
 bool OptionProperty::hasOption() const {
-    auto it = std::find_if(
-        _options.begin(),
-        _options.end(),
-        [setValue = value()](const Option& option) {
-            return option.value == setValue;
-        }
+    auto it = std::ranges::find_if(
+        _options,
+        [setValue = value()](const Option& option) { return option.value == setValue; }
     );
     return it !=_options.end();
 }
 
 
 const OptionProperty::Option& OptionProperty::option() const {
-    auto it = std::find_if(
-        _options.begin(),
-        _options.end(),
-        [setValue = value()](const Option& option) {
-            return option.value == setValue;
-        }
+    auto it = std::ranges::find_if(
+        _options,
+        [setValue = value()](const Option& option) { return option.value == setValue; }
     );
     return *it;
 }
 
 std::string OptionProperty::getDescriptionByValue(int value) {
-    auto it = std::find_if(
-        _options.begin(),
-        _options.end(),
-        [value](const Option& option) {
-            return option.value == value;
-        }
+    auto it = std::ranges::find_if(
+        _options,
+        [value](const Option& option) { return option.value == value; }
     );
 
     return it != _options.end() ? it->description : "";
@@ -193,9 +186,8 @@ void OptionProperty::setLuaValue(lua_State* state) {
     }
     else if (lua::hasValue<std::string>(state)) {
         std::string value = lua::value<std::string>(state);
-        const auto it = std::find_if(
-            _options.cbegin(),
-            _options.cend(),
+        const auto it = std::ranges::find_if(
+            _options,
             [&value](const Option& option) { return option.description == value; }
         );
         if (it == _options.cend()) {
@@ -263,7 +255,7 @@ nlohmann::json OptionProperty::generateAdditionalJsonDescription() const {
     nlohmann::json data;
 
     for (const Option& option : _options) {
-        data[std::to_string(option.value)] = option.description;
+        data[std::format("{}", option.value)] = option.description;
     }
 
     return { { OptionsKey, data } };

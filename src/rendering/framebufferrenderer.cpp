@@ -48,10 +48,12 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace {
@@ -75,6 +77,36 @@ namespace {
        GL_COLOR_ATTACHMENT2,
        GL_COLOR_ATTACHMENT3
     };
+
+    // The distance in world space, in meters, to the near plane of the reversed depth.
+    // The view space distance is this times the stereoscopic depth scaling of the camera
+    constexpr double DepthNearWorld = 1e-3;
+
+    // Deletes the provided `texture` (if it exists) and replaces it with a new texture
+    // that has immutable storage with the provided format and size. Immutable storage
+    // cannot be resized, so this is needed whenever the resolution changes
+    void recreateTexture(GLuint& texture, GLenum internalFormat, const glm::ivec2& size,
+                         std::string_view label)
+    {
+        const int width = std::max(size.x, 1);
+        const int height = std::max(size.y, 1);
+
+        glDeleteTextures(1, &texture);
+        glCreateTextures(GL_TEXTURE_2D, 1, &texture);
+        glTextureStorage2D(texture, 1, internalFormat, width, height);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glObjectLabel(GL_TEXTURE, texture, label);
+    }
+
+    void checkFramebufferStatus(GLuint framebuffer, std::string_view name) {
+        const GLenum status = glCheckNamedFramebufferStatus(framebuffer, GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            LERROR(std::format("{} framebuffer is not complete", name));
+        }
+    }
 } // namespace
 
 namespace openspace {
@@ -134,6 +166,27 @@ void FramebufferRenderer::initialize() {
     glCreateBuffers(1, &_vbo);
     glNamedBufferStorage(_vbo, 6 * sizeof(Vertex), VertexData.data(), GL_NONE_BIT);
 
+    // std140 pads a single float to 16 bytes. The buffer is initialized with the near
+    // plane of an unscaled camera, so that shaders never read an undefined block
+    const std::array<float, 4> depthData = { static_cast<float>(DepthNearWorld) };
+    glCreateBuffers(1, &_depthDataBuffer);
+    glNamedBufferStorage(
+        _depthDataBuffer,
+        sizeof(depthData),
+        depthData.data(),
+        GL_DYNAMIC_STORAGE_BIT
+    );
+    _depthDataBinding = std::make_unique<
+        opengl::BufferBinding<opengl::bufferbinding::Buffer::Uniform>
+    >();
+    const GLuint depthDataBinding =
+        static_cast<GLuint>(_depthDataBinding->bindingNumber());
+    glBindBufferBase(GL_UNIFORM_BUFFER, depthDataBinding, _depthDataBuffer);
+    // The `DepthData` block from shaders/depth.glsl is bound to this binding in every
+    // program that is linked from now on, so this has to happen before any program that
+    // includes it is built
+    opengl::ProgramObject::addSharedUniformBlock("DepthData", depthDataBinding);
+
     glCreateVertexArrays(1, &_vao);
     glVertexArrayVertexBuffer(_vao, 0, _vbo, 0, sizeof(Vertex));
 
@@ -143,41 +196,23 @@ void FramebufferRenderer::initialize() {
 
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_defaultFBO);
 
-    // GBuffers
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.colorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.depthTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.positionTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_gBuffers.normalTexture);
+    // Framebuffers. Their textures are created and attached in `updateResolution`
     glCreateFramebuffers(1, &_gBuffers.framebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _gBuffers.framebuffer, -1, "G-Buffer Main");
+    glObjectLabel(GL_FRAMEBUFFER, _gBuffers.framebuffer, "G-Buffer Main");
 
-
-    // PingPong Buffers
-    // The first pingpong buffer shares the color texture with the renderbuffer:
-    _pingPongBuffers.colorTexture[0] = _gBuffers.colorTexture;
-    glCreateTextures(GL_TEXTURE_2D, 1, &_pingPongBuffers.colorTexture[1]);
     glCreateFramebuffers(1, &_pingPongBuffers.framebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _pingPongBuffers.framebuffer, -1, "G-Buffer Ping-Pong");
+    glObjectLabel(GL_FRAMEBUFFER, _pingPongBuffers.framebuffer, "G-Buffer Ping-Pong");
 
-    // Exit framebuffer
-    glCreateTextures(GL_TEXTURE_2D, 1, &_exitColorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_exitDepthTexture);
     glCreateFramebuffers(1, &_exitFramebuffer);
-    glObjectLabel(GL_FRAMEBUFFER, _exitFramebuffer, -1, "Exit");
+    glObjectLabel(GL_FRAMEBUFFER, _exitFramebuffer, "Exit");
 
-    // FXAA Buffers
     glCreateFramebuffers(1, &_fxaaBuffers.fxaaFramebuffer);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_fxaaBuffers.fxaaTexture);
-    glObjectLabel(GL_FRAMEBUFFER, _fxaaBuffers.fxaaFramebuffer, -1, "FXAA");
+    glObjectLabel(GL_FRAMEBUFFER, _fxaaBuffers.fxaaFramebuffer, "FXAA");
 
-    // DownscaleVolumeRendering
     glCreateFramebuffers(1, &_downscaleVolumeRendering.framebuffer);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_downscaleVolumeRendering.colorTexture);
-    glCreateTextures(GL_TEXTURE_2D, 1, &_downscaleVolumeRendering.depthbuffer);
     glObjectLabel(
         GL_FRAMEBUFFER,
         _downscaleVolumeRendering.framebuffer,
-        -1,
         "Downscaled Volume"
     );
 
@@ -186,114 +221,6 @@ void FramebufferRenderer::initialize() {
 
     updateRendererData();
     updateRaycastData();
-
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _gBuffers.colorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT1,
-        _gBuffers.positionTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT2,
-        _gBuffers.normalTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _gBuffers.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _gBuffers.depthTexture,
-        0
-    );
-
-    GLenum status = glCheckNamedFramebufferStatus(_gBuffers.framebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Main framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _pingPongBuffers.colorTexture[0],
-        0
-    );
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_COLOR_ATTACHMENT1,
-        _pingPongBuffers.colorTexture[1],
-        0
-    );
-    glNamedFramebufferTexture(
-        _pingPongBuffers.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _gBuffers.depthTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_pingPongBuffers.framebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Ping pong buffer is not complete");
-    }
-
-    // Builds Exit Framebuffer
-    glNamedFramebufferTexture(
-        _exitFramebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _exitColorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _exitFramebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _exitDepthTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_exitFramebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Exit framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _fxaaBuffers.fxaaFramebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _fxaaBuffers.fxaaTexture,
-        0
-    );
-
-    status = glCheckNamedFramebufferStatus(_fxaaBuffers.fxaaFramebuffer, GL_FRAMEBUFFER);
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("FXAA framebuffer is not complete");
-    }
-
-    glNamedFramebufferTexture(
-        _downscaleVolumeRendering.framebuffer,
-        GL_COLOR_ATTACHMENT0,
-        _downscaleVolumeRendering.colorTexture,
-        0
-    );
-    glNamedFramebufferTexture(
-        _downscaleVolumeRendering.framebuffer,
-        GL_DEPTH_ATTACHMENT,
-        _downscaleVolumeRendering.depthbuffer,
-        0
-    );
-
-
-    status = glCheckNamedFramebufferStatus(
-        _downscaleVolumeRendering.framebuffer,
-        GL_FRAMEBUFFER
-    );
-    if (status != GL_FRAMEBUFFER_COMPLETE) {
-        LERROR("Downscale Volume Rendering framebuffer is not complete");
-    }
-
 
     // JCC: Moved to here to avoid NVidia: "Program/shader state performance warning"
     // Building programs
@@ -366,6 +293,9 @@ void FramebufferRenderer::deinitialize() {
     glDeleteTextures(1, &_exitDepthTexture);
 
     glDeleteBuffers(1, &_vbo);
+    glDeleteBuffers(1, &_depthDataBuffer);
+    opengl::ProgramObject::removeSharedUniformBlock("DepthData");
+    _depthDataBinding = nullptr;
     glDeleteVertexArrays(1, &_vao);
 
     global::raycasterManager->removeListener(*this);
@@ -417,7 +347,7 @@ void FramebufferRenderer::registerShadowCaster(const std::string& shadowGroup,
         glTextureParameteri(info.depthMap.texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTextureParameteri(info.depthMap.texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
         glTextureParameteri(info.depthMap.texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        constexpr glm::vec4 borderColor = glm::vec4(1.f);
+        constexpr glm::vec4 borderColor = glm::vec4(0.f);
         glTextureParameterfv(
             info.depthMap.texture,
             GL_TEXTURE_BORDER_COLOR,
@@ -459,7 +389,7 @@ void FramebufferRenderer::removeShadowCaster(const std::string& shadowGroup,
     }
     ShadowInfo& shadowMap = _shadowMaps[shadowGroup];
 
-    auto it = std::find(shadowMap.targets.begin(), shadowMap.targets.end(), target);
+    auto it = std::ranges::find(shadowMap.targets, target);
     if (it == shadowMap.targets.end()) {
         throw RuntimeError(std::format(
             "Could not find shadowing target '{}'", target->identifier()
@@ -568,60 +498,39 @@ void FramebufferRenderer::applyFXAA(const glm::ivec4& viewport) {
     _fxaaProgram->deactivate();
 }
 
-void FramebufferRenderer::updateDownscaleTextures() const {
-    const float cdf = _downscaleVolumeRendering.currentDownscaleFactor;
+void FramebufferRenderer::updateDownscaleTextures() {
+    const glm::ivec2 size = glm::ivec2(
+        glm::vec2(_resolution) * _downscaleVolumeRendering.currentDownscaleFactor
+    );
 
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // The color stays at 32 bit as the raycaster divides by the accumulated alpha, which
+    // can produce values outside of the half-float range
+    recreateTexture(
+        _downscaleVolumeRendering.colorTexture,
         GL_RGBA32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
+        size,
+        "Downscaled Volume Color"
     );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    constexpr glm::vec4 VolumeBorderColor = glm::vec4(0.f, 0.f, 0.f, 1.f);
-    glTextureParameterfv(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_BORDER_COLOR,
-        glm::value_ptr(VolumeBorderColor)
+    recreateTexture(
+        _downscaleVolumeRendering.depthbuffer,
+        GL_DEPTH_COMPONENT32F,
+        size,
+        "Downscaled Volume Depth"
     );
 
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.depthbuffer);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        static_cast<GLsizei>(std::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(std::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
+    glNamedFramebufferTexture(
+        _downscaleVolumeRendering.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _downscaleVolumeRendering.colorTexture,
+        0
     );
-    glTextureParameteri(
+    glNamedFramebufferTexture(
+        _downscaleVolumeRendering.framebuffer,
+        GL_DEPTH_ATTACHMENT,
         _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
+        0
     );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
+    checkFramebufferStatus(_downscaleVolumeRendering.framebuffer, "Downscaled volume");
 }
 
 void FramebufferRenderer::writeDownscaledVolume(const glm::ivec4& viewport) {
@@ -767,260 +676,113 @@ void FramebufferRenderer::updateResolution() {
     ZoneScoped;
     TracyGpuZone("Renderer updateResolution");
 
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // G-Buffer
+    recreateTexture(_gBuffers.colorTexture, GL_RGBA32F, _resolution, "G-Buffer Color");
+    recreateTexture(
+        _gBuffers.positionTexture,
         GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
+        _resolution,
+        "G-Buffer Position"
     );
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.colorTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.colorTexture, -1, "G-Buffer Color");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.positionTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.positionTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.positionTexture, -1, "G-Buffer Position");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.normalTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.normalTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.normalTexture, -1, "G-Buffer Normal");
-
-    glBindTexture(GL_TEXTURE_2D, _gBuffers.depthTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    // The normal buffer only contains a unit vector and the water reflectance in [0, 1],
+    // for which half-float precision is sufficient
+    recreateTexture(_gBuffers.normalTexture, GL_RGBA16F, _resolution, "G-Buffer Normal");
+    recreateTexture(
+        _gBuffers.depthTexture,
         GL_DEPTH_COMPONENT32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
+        _resolution,
+        "G-Buffer Depth"
     );
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_gBuffers.depthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _gBuffers.depthTexture, -1, "G-Buffer Depth");
 
-    glBindTexture(GL_TEXTURE_2D, _pingPongBuffers.colorTexture[1]);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _gBuffers.colorTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT1,
+        _gBuffers.positionTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT2,
+        _gBuffers.normalTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _gBuffers.framebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _gBuffers.depthTexture,
+        0
+    );
+    checkFramebufferStatus(_gBuffers.framebuffer, "Main");
+
+    // Ping-Pong buffers. The first one shares the color texture with the G-Buffer
+    _pingPongBuffers.colorTexture[0] = _gBuffers.colorTexture;
+    recreateTexture(
+        _pingPongBuffers.colorTexture[1],
         GL_RGBA32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _pingPongBuffers.colorTexture[1],
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _pingPongBuffers.colorTexture[1],
-        -1,
+        _resolution,
         "G-Buffer Color Ping-Pong"
     );
 
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _pingPongBuffers.colorTexture[0],
+        0
+    );
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_COLOR_ATTACHMENT1,
+        _pingPongBuffers.colorTexture[1],
+        0
+    );
+    glNamedFramebufferTexture(
+        _pingPongBuffers.framebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _gBuffers.depthTexture,
+        0
+    );
+    checkFramebufferStatus(_pingPongBuffers.framebuffer, "Ping-pong");
+
+    // Volume rendering exit points
+    recreateTexture(_exitColorTexture, GL_RGBA16F, _resolution, "Exit color");
+    recreateTexture(_exitDepthTexture, GL_DEPTH_COMPONENT32F, _resolution, "Exit depth");
+
+    glNamedFramebufferTexture(
+        _exitFramebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _exitColorTexture,
+        0
+    );
+    glNamedFramebufferTexture(
+        _exitFramebuffer,
+        GL_DEPTH_ATTACHMENT,
+        _exitDepthTexture,
+        0
+    );
+    checkFramebufferStatus(_exitFramebuffer, "Exit");
+
     // FXAA
-    glBindTexture(GL_TEXTURE_2D, _fxaaBuffers.fxaaTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_BYTE,
-        nullptr
-    );
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_fxaaBuffers.fxaaTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _fxaaBuffers.fxaaTexture, -1, "FXAA");
+    recreateTexture(_fxaaBuffers.fxaaTexture, GL_RGBA8, _resolution, "FXAA");
 
-    const float cdf = _downscaleVolumeRendering.currentDownscaleFactor;
+    glNamedFramebufferTexture(
+        _fxaaBuffers.fxaaFramebuffer,
+        GL_COLOR_ATTACHMENT0,
+        _fxaaBuffers.fxaaTexture,
+        0
+    );
+    checkFramebufferStatus(_fxaaBuffers.fxaaFramebuffer, "FXAA");
 
-    // Downscale Volume Rendering
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.colorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_RGBA,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-
-    constexpr glm::vec4 VolumeBorderColor = glm::vec4(0.f, 0.f, 0.f, 1.f);
-    glTextureParameterfv(
-        _downscaleVolumeRendering.colorTexture,
-        GL_TEXTURE_BORDER_COLOR,
-        glm::value_ptr(VolumeBorderColor)
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _downscaleVolumeRendering.colorTexture,
-        -1,
-        "Downscaled Volume Color"
-    );
-
-    glBindTexture(GL_TEXTURE_2D, _downscaleVolumeRendering.depthbuffer);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        static_cast<GLsizei>(glm::max(_resolution.x * cdf, 1.f)),
-        static_cast<GLsizei>(glm::max(_resolution.y * cdf, 1.f)),
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_WRAP_S,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_WRAP_T,
-        GL_CLAMP_TO_EDGE
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MAG_FILTER,
-        GL_LINEAR
-    );
-    glTextureParameteri(
-        _downscaleVolumeRendering.depthbuffer,
-        GL_TEXTURE_MIN_FILTER,
-        GL_LINEAR
-    );
-    glObjectLabel(
-        GL_TEXTURE,
-        _downscaleVolumeRendering.depthbuffer,
-        -1,
-        "Downscaled Volume Depth"
-    );
-
-    // Volume Rendering Textures
-    glBindTexture(GL_TEXTURE_2D, _exitColorTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA16F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_SHORT,
-        nullptr
-    );
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_exitColorTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _exitColorTexture, -1, "Exit color");
-
-    glBindTexture(GL_TEXTURE_2D, _exitDepthTexture);
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_DEPTH_COMPONENT32F,
-        _resolution.x,
-        _resolution.y,
-        0,
-        GL_DEPTH_COMPONENT,
-        GL_FLOAT,
-        nullptr
-    );
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_exitDepthTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glObjectLabel(GL_TEXTURE, _exitDepthTexture, -1, "Exit depth");
+    // The downscaled volume textures are only needed while a raycaster is rendering at
+    // a reduced resolution. They are created on demand in `performRaycasterTasks`
+    if (_downscaleVolumeRendering.currentDownscaleFactor < 1.f) {
+        updateDownscaleTextures();
+    }
 
     _dirtyResolution = false;
 }
@@ -1200,6 +962,21 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
         return;
     }
 
+    // The near plane of the reversed depth is a fixed distance in world space, which in
+    // view space depends on the scaling of the camera
+    const float depthNear = static_cast<float>(DepthNearWorld * camera->scaling());
+    glNamedBufferSubData(_depthDataBuffer, 0, sizeof(float), &depthNear);
+    glBindBufferBase(
+        GL_UNIFORM_BUFFER,
+        static_cast<GLuint>(_depthDataBinding->bindingNumber()),
+        _depthDataBuffer
+    );
+
+    // Reversed depth is only used for the scene, sgct and the GUI use the standard one
+    const opengl::DepthConventionScope reversedDepth = opengl::DepthConventionScope(
+        opengl::DepthConvention::Reversed
+    );
+
     glNamedFramebufferDrawBuffers(_gBuffers.framebuffer, 3, ColorAttachmentArray.data());
     glBindFramebuffer(GL_FRAMEBUFFER, _gBuffers.framebuffer);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -1224,14 +1001,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Background")
         const GLDebugGroup group("Background");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Background);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Background);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("Opaque")
         const GLDebugGroup group("Opaque");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Opaque);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
     }
 
@@ -1274,7 +1051,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Overlay")
         const GLDebugGroup group("Overlay");
-        data.renderBinMask = static_cast<int>(Renderable::RenderBin::Overlay);
+        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Overlay);
         scene->render(data, tasks);
     }
 
@@ -1294,6 +1071,21 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
             Renderable::RenderBin::Sticker
         );
         scene->render(data, tasks);
+    }
+
+    {
+        ZoneScopedN("Get Error Hack");
+
+        // @TODO(abock 2019-08-19) This glGetError call is a hack to prevent the GPU
+        // thread and the CPU thread from diverging too much, particularly the uploading
+        // of a lot of textures for the globebrowsing planets can cause a hard stuttering
+        // effect. Asking for a glGetError after the scene has been rendered will force
+        // the threads to implicitly synchronize and thus prevent the stuttering. This
+        // used to be done after every render bin, but once per draw is sufficient. The
+        // better solution would be to reduce the number of uploads per frame, use a
+        // staggered buffer, or something else like that preventing a large spike in
+        // uploads
+        glGetError();
     }
 
     glDrawBuffer(GL_COLOR_ATTACHMENT0);
@@ -1345,6 +1137,10 @@ void FramebufferRenderer::renderDepthMaps() {
     GLint prevVp[4];
     glGetIntegerv(GL_VIEWPORT, prevVp);
 
+    // The shadow maps use the reversed depth, where the near plane of the light is 1 and
+    // the far plane is 0
+    const opengl::DepthConventionScope reversedDepth(opengl::DepthConvention::Reversed);
+
     for (std::pair<const std::string, ShadowInfo>& shadowMap : _shadowMaps) {
         glm::dvec3 vmin = glm::dvec3(std::numeric_limits<double>::max());
         glm::dvec3 vmax = glm::dvec3(-std::numeric_limits<double>::max());
@@ -1385,7 +1181,9 @@ void FramebufferRenderer::renderDepthMaps() {
         const glm::dvec3 up = glm::cross(right, lightDir);
 
         const glm::dmat4 view = glm::lookAt(eye, center, up);
-        const glm::dmat4 projection = glm::ortho(-sz, sz, -sz, sz, d - sz, d + sz);
+        // Swapping the near and far planes gives the reversed depth in the [0, 1] range
+        // of the clip control
+        const glm::dmat4 projection = glm::orthoRH_ZO(-sz, sz, -sz, sz, d + sz, d - sz);
         shadowMap.second.viewProjectionMatrix = projection * view;
 
         glBindFramebuffer(GL_FRAMEBUFFER, shadowMap.second.fbo);
@@ -1651,8 +1449,8 @@ void FramebufferRenderer::updateRendererData() {
 
     Dictionary dict;
     dict.setValue("fragmentRendererPath", std::string(RenderFragmentShaderPath));
-    dict.setValue("hdrExposure", std::to_string(_hdrExposure));
-    dict.setValue("disableHDR", std::to_string(_disableHDR));
+    dict.setValue("hdrExposure", std::format("{:f}", _hdrExposure));
+    dict.setValue("disableHDR", std::format("{:d}", _disableHDR));
     _rendererData = dict;
     global::renderEngine->setRendererData(dict);
 }

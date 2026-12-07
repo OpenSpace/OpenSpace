@@ -274,9 +274,8 @@ void SplitComboBox::addSection(const std::string& header,
 
         entries.push_back({ .path = p, .relative = std::move(relative) });
     }
-    std::sort(
-        entries.begin(),
-        entries.end(),
+    std::ranges::sort(
+        entries,
         [](const Entry& lhs, const Entry& rhs) {
             return isPathLess(lhs.relative, rhs.relative);
         }

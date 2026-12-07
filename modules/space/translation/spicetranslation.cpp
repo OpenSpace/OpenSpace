@@ -30,6 +30,7 @@
 #include <openspace/util/time.h>
 #include <openspace/util/updatestructures.h>
 #include <filesystem>
+#include <format>
 #include <variant>
 
 namespace {
@@ -170,14 +171,14 @@ SpiceTranslation::SpiceTranslation(const Dictionary& dictionary)
         _target = std::get<std::string>(p.target);
     }
     else {
-        _target = std::to_string(std::get<int>(p.target));
+        _target = std::format("{}", std::get<int>(p.target));
     }
 
     if (std::holds_alternative<std::string>(p.observer)) {
         _observer = std::get<std::string>(p.observer);
     }
     else {
-        _observer = std::to_string(std::get<int>(p.observer));
+        _observer = std::format("{}", std::get<int>(p.observer));
     }
 
     _frame = p.frame.value_or(_frame);

@@ -36,12 +36,13 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 namespace {
     using namespace openspace;
 
-    enum BlendMode {
+    enum class BlendMode {
         Normal = 0,
         Additive
     };
@@ -267,9 +268,11 @@ void RenderableSkyTarget::render(const RenderData& data, RendererTasks&) {
     );
 
     _shader->setUniform("modelViewTransform", glm::mat4(modelViewTransform));
+    // Moves the near plane out for the huge plane, see z_normalization
+    _shader->setUniform("nearClipW", nearClipW(modelViewTransform));
     _shader->setUniform("multiplyColor", _multiplyColor);
 
-    const bool additiveBlending = _blendMode == static_cast<int>(BlendMode::Additive);
+    const bool additiveBlending = _blendMode == std::to_underlying(BlendMode::Additive);
     if (additiveBlending) {
         glDepthMask(false);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);

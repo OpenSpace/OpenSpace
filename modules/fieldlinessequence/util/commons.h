@@ -25,7 +25,7 @@
 #ifndef __OPENSPACE_MODULE_FIELDLINESSEQUENCE___COMMONS___H__
 #define __OPENSPACE_MODULE_FIELDLINESSEQUENCE___COMMONS___H__
 
-#include <string>
+#include <string_view>
 
 namespace openspace {
 
@@ -37,7 +37,7 @@ enum class Model : int {
     Invalid
 };
 
-Model stringToModel(const std::string& s);
+Model stringToModel(std::string_view s);
 
 constexpr float AuToMeter = 149597870700.f; // Astronomical Units
 constexpr float ReToMeter = 6371000.f; // Earth radius

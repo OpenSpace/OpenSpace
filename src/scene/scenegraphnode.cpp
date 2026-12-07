@@ -52,6 +52,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -948,7 +949,7 @@ void SceneGraphNode::render(const RenderData& data, RendererTasks& tasks) {
     }
 
     const bool isInStickerBin =
-        data.renderBinMask & static_cast<int>(Renderable::RenderBin::Sticker);
+        data.renderBinMask & std::to_underlying(Renderable::RenderBin::Sticker);
     if (_showDebugSphere && isInStickerBin) [[unlikely]] {
         if (const double bs = boundingSphere();  bs > 0.0) {
             renderDebugSphere(data.camera, bs, glm::vec4(0.5f, 0.15f, 0.5f, 0.75f));
@@ -1001,9 +1002,8 @@ void SceneGraphNode::setParent(SceneGraphNode& parent) {
     assert_msg(_parent != nullptr, "Node must be attached to a parent");
 
     // 1. Remove `this` from its currents parent's children
-    auto iter = std::find_if(
-        _parent->_children.begin(),
-        _parent->_children.end(),
+    auto iter = std::ranges::find_if(
+        _parent->_children,
         [this](const mm_unique_ptr<SceneGraphNode>& node) {
             return node.get() == this;
         }
@@ -1039,9 +1039,8 @@ mm_unique_ptr<SceneGraphNode> SceneGraphNode::detachChild(SceneGraphNode& child)
     );
     assert_msg(child._parent != nullptr, "Node must be attached to a parent");
 
-    const auto iter = std::find_if(
-        _children.begin(),
-        _children.end(),
+    const auto iter = std::ranges::find_if(
+        _children,
         [&child] (const mm_unique_ptr<SceneGraphNode>& c) {
             return &child == c.get();
         }
@@ -1049,9 +1048,10 @@ mm_unique_ptr<SceneGraphNode> SceneGraphNode::detachChild(SceneGraphNode& child)
 
     if (iter == _children.end()) {
         LERROR("Trying to detach a non-existing child");
+        return nullptr;
     }
 
-    traversePreOrder([](SceneGraphNode* node) {
+    child.traversePreOrder([](SceneGraphNode* node) {
         node->clearDependencies();
     });
 
@@ -1088,18 +1088,8 @@ void SceneGraphNode::addDependency(SceneGraphNode& dependency) {
 }
 
 void SceneGraphNode::removeDependency(SceneGraphNode& dependency) {
-    dependency._dependentNodes.erase(
-        std::remove(
-            dependency._dependentNodes.begin(),
-            dependency._dependentNodes.end(),
-            this
-        ),
-        dependency._dependentNodes.end()
-    );
-    _dependencies.erase(
-        std::remove(_dependencies.begin(), _dependencies.end(), &dependency),
-        _dependencies.end()
-    );
+    std::erase(dependency._dependentNodes, this);
+    std::erase(_dependencies, &dependency);
 
     if (_scene) {
         _scene->markNodeRegistryDirty();
@@ -1108,14 +1098,7 @@ void SceneGraphNode::removeDependency(SceneGraphNode& dependency) {
 
 void SceneGraphNode::clearDependencies() {
     for (SceneGraphNode* dependency : _dependencies) {
-        dependency->_dependentNodes.erase(
-            std::remove(
-                dependency->_dependentNodes.begin(),
-                dependency->_dependentNodes.end(),
-                this
-            ),
-            dependency->_dependentNodes.end()
-        );
+        std::erase(dependency->_dependentNodes, this);
     }
     _dependencies.clear();
 
@@ -1150,7 +1133,7 @@ void SceneGraphNode::computeScreenSpaceData(const RenderData& newData) {
     const Camera& cam = newData.camera;
     const glm::dvec3& worldPos = _worldPositionCached;
     const glm::dvec4 clipSpace = glm::dmat4(cam.projectionMatrix()) *
-                                 cam.combinedViewMatrix() * glm::vec4(worldPos, 1.0);
+                                 cam.combinedViewMatrix() * glm::dvec4(worldPos, 1.0);
     const glm::dvec2 worldPosNDC = glm::dvec2(clipSpace / clipSpace.w);
 
     const bool visible = worldPosNDC.x >= -1.0 && worldPosNDC.x <= 1.0 &&
@@ -1182,7 +1165,7 @@ void SceneGraphNode::computeScreenSpaceData(const RenderData& newData) {
     const glm::dvec3 lookUp = glm::normalize(cam.lookUpVectorWorldSpace());
     const glm::dvec3 radiusPos = worldPos + (nodeRadius * lookUp);
     const glm::dvec4 clipSpaceRadius = glm::dmat4(cam.projectionMatrix()) *
-                                    cam.combinedViewMatrix() * glm::vec4(radiusPos, 1.0);
+                                    cam.combinedViewMatrix() * glm::dvec4(radiusPos, 1.0);
     const glm::dvec3 radiusNDC = clipSpaceRadius / clipSpaceRadius.w;
 
     const glm::ivec2 centerScreenSpace = glm::ivec2(
@@ -1447,7 +1430,7 @@ Renderable* SceneGraphNode::renderable() {
     return _renderable.get();
 }
 
-SceneGraphNode* SceneGraphNode::childNode(const std::string& id) {
+SceneGraphNode* SceneGraphNode::childNode(std::string_view id) {
     if (identifier() == id) {
         return this;
     }
