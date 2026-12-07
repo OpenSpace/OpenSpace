@@ -448,12 +448,7 @@ void RenderableTrail::render(const RenderData& data, RendererTasks&) {
     // (as used in RenderableTrailOrbit) to keep the first vertex at its brightest
     _programObject->setUniform(_uniformCache.idOffset, ringOffset);
 
-    // The number of vertices is used to convert the vertex id to a [0,1] range for the
-    // fading. The last vertex is not counted, so that the last segment ends at 1
-    _programObject->setUniform(
-        _uniformCache.nVertices,
-        std::max(1, _renderInformation.count - 1)
-    );
+    _programObject->setUniform(_uniformCache.nVertices, _renderInformation.count);
     _programObject->setUniform(_uniformCache.chunkSize, ChunkSize);
     _programObject->setUniform(_uniformCache.headVertex, _headVertex);
     _programObject->setUniform(_uniformCache.headPosition, _headPosition);

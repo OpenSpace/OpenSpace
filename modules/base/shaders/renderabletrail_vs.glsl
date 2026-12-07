@@ -73,7 +73,8 @@ void main() {
     }
 
     // Convert the index to a [0,1] range
-    float id = float(modId) / float(nVertices);
+    // The last vertex is not counted, so that the last segment ends at 1
+    float id = float(modId) / float(max(1, nVertices - 1));
 
     if (vertexSortingMethod == VertexSortingNewestFirst) {
       id = 1.0 - id;
