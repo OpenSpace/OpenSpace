@@ -102,6 +102,8 @@ public:
 protected:
     explicit RenderableTrail(const Dictionary& dictionary);
 
+    static openspace::Documentation Documentation();
+
     /**
      * Get the trail position for a given time from the Translation object. The position
      * will be in the local coordinate system of the renderable.
@@ -110,8 +112,6 @@ protected:
      * \return The position of the trail at the given time, in the local coordinate system
      */
     glm::dvec3 translationPosition(Time time) const;
-
-    static openspace::Documentation Documentation();
 
     /// The number of consecutive vertices that share one anchor position
     static constexpr int ChunkSize = 32;

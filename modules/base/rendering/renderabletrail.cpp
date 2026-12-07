@@ -347,11 +347,14 @@ void RenderableTrail::rebaseChunk(int chunk, const glm::dvec3& anchor) {
 void RenderableTrail::rebaseAllChunks() {
     const int nPositions = static_cast<int>(_positions.size());
     _vertexArray.resize(nPositions);
+    // Round the n of anchors upwards (ceil) so we can fit all vertices
     _anchors.resize((nPositions + ChunkSize - 1) / ChunkSize);
 
     for (int chunk = 0; chunk < static_cast<int>(_anchors.size()); chunk++) {
-        const int mid = std::min(chunk * ChunkSize + ChunkSize / 2, nPositions - 1);
-        rebaseChunk(chunk, _positions[mid]);
+        const int midPosition = chunk * ChunkSize + ChunkSize / 2;
+        // Adjust the middle position for the last chunk in case it isn't full
+        const int midAdjusted = std::min(midPosition, nPositions - 1);
+        rebaseChunk(chunk, _positions[midAdjusted]);
     }
 }
 
@@ -503,13 +506,14 @@ void RenderableTrail::render(const RenderData& data, RendererTasks&) {
     _programObject->setSsboBinding("ChunkAnchors", anchorBinding.bindingNumber());
 
     // Subclasses of this renderer might be using the index array or might not be so we
-    // check if there is data available and if there isn't, we use the glDrawArrays draw
-    // call; otherwise the glDrawElements
+    // check if the ibo exists, we use the glDrawArrays draw call; otherwise the
+    // glDrawElements
     const auto draw = [this](GLenum mode) {
+        // Trajectory; glDrawArrays
         if (_renderInformation._ibo == 0) {
             glDrawArrays(mode, _renderInformation.first, _renderInformation.count);
         }
-        else {
+        else { // Orbit; glDrawElements as array can't wrap around a buffer
             glDrawElements(
                 mode,
                 _renderInformation.count,
