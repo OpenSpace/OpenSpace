@@ -229,8 +229,6 @@ RenderableTrail::Appearance::Appearance()
 
 RenderableTrail::RenderableTrail(const Dictionary& dictionary)
     : Renderable(dictionary)
-    , _startTime(StartTimeInfo)
-    , _endTime(EndTimeInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -240,9 +238,6 @@ RenderableTrail::RenderableTrail(const Dictionary& dictionary)
     _translation = Translation::createFromDictionary(p.translation);
     addPropertySubOwner(_translation.get());
     _translation->onParameterChange([this]() { _needsFullSweep = true; });
-
-    _startTime.onChange([this]() { _needsFullSweep = true; });
-    _endTime.onChange([this]() { _needsFullSweep = true; });
 
     _appearance.lineColor = p.color;
     _appearance.lineWidth = p.lineWidth.value_or(_appearance.lineWidth);
@@ -358,11 +353,6 @@ void RenderableTrail::rebaseAllChunks() {
         const int mid = std::min(chunk * ChunkSize + ChunkSize / 2, nPositions - 1);
         rebaseChunk(chunk, _positions[mid]);
     }
-}
-
-void RenderableTrail::updateTimeRange() {
-    _startJ2000 = _startTime.value().empty() ? 0.0 : Time::convertTime(_startTime);
-    _endJ2000 = _endTime.value().empty() ? 0.0 : Time::convertTime(_endTime);
 }
 
 void RenderableTrail::updateBoundingSphere() {

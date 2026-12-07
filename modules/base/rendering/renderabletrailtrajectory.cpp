@@ -40,6 +40,22 @@ namespace {
 
     constexpr std::string_view _loggerCat = "RenderableTrailTrajectory";
 
+    constexpr StringPropertyInfo StartTimeInfo = {
+        .identifier = "StartTime",
+        .name = "Start time",
+        .description = "The start time for the range of this trail. The date must be in "
+            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
+        .visibility = Visibility::AdvancedUser
+    };
+
+    constexpr StringPropertyInfo EndTimeInfo = {
+        .identifier = "EndTime",
+        .name = "End time",
+        .description = "The end time for the range of this trail. The date must be in "
+            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
+        .visibility = Visibility::AdvancedUser
+    };
+
     constexpr DoublePropertyInfo SampleIntervalInfo = {
         .identifier = "SampleInterval",
         .name = "Sample interval",
@@ -80,10 +96,10 @@ namespace {
     };
 
     struct [[codegen::Dictionary(RenderableTrailTrajectory)]] Parameters {
-        std::string startTime [[codegen::Info(RenderableTrail::StartTimeInfo),
+        std::string startTime [[codegen::Info(StartTimeInfo),
             codegen::annotation("A valid date in ISO 8601 format")]];
 
-        std::string endTime [[codegen::Info(RenderableTrail::EndTimeInfo),
+        std::string endTime [[codegen::Info(EndTimeInfo),
             codegen::annotation("A valid date in ISO 8601 format")]];
 
         // The final interval is calculated as SampleInterval/TimeStampSubsampleFactor. If
@@ -123,6 +139,8 @@ Documentation RenderableTrailTrajectory::Documentation() {
 
 RenderableTrailTrajectory::RenderableTrailTrajectory(const Dictionary& dictionary)
     : RenderableTrail(dictionary)
+    , _startTime(StartTimeInfo)
+    , _endTime(EndTimeInfo)
     , _sampleInterval(SampleIntervalInfo)
     , _timeStampSubsamplingFactor(TimeSubSampleInfo)
     , _renderFullTrail(RenderFullPathInfo)
@@ -133,9 +151,11 @@ RenderableTrailTrajectory::RenderableTrailTrajectory(const Dictionary& dictionar
     addProperty(_renderFullTrail);
 
     _startTime = p.startTime;
+    _startTime.onChange([this]() { _needsFullSweep = true; });
     addProperty(_startTime);
 
     _endTime = p.endTime;
+    _endTime.onChange([this]() { _needsFullSweep = true; });
     addProperty(_endTime);
 
     _sampleInterval = p.sampleInterval.value_or(_sampleInterval);
@@ -164,7 +184,8 @@ void RenderableTrailTrajectory::deinitializeGL() {
 }
 
 void RenderableTrailTrajectory::fullSweep() {
-    updateTimeRange();
+    _startJ2000 = Time::convertTime(_startTime);
+    _endJ2000 = Time::convertTime(_endTime);
 
     if (_endJ2000 < _startJ2000) {
         LWARNING(std::format(

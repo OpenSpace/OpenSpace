@@ -31,7 +31,6 @@
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/misc/optionproperty.h>
-#include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
@@ -83,24 +82,6 @@ public:
         FloatProperty lineLength;
         /// Specifies how much of the trail should be faded
         FloatProperty lineFadeAmount;
-    };
-
-    /// The start and end time of the range that the trail is computed for. These are
-    /// shared by the subclasses, which differ in whether the range is required or not
-    static constexpr StringPropertyInfo StartTimeInfo = {
-        .identifier = "StartTime",
-        .name = "Start time",
-        .description = "The start time for the range of this trail. The date must be in "
-            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
-        .visibility = Visibility::AdvancedUser
-    };
-
-    static constexpr StringPropertyInfo EndTimeInfo = {
-        .identifier = "EndTime",
-        .name = "End time",
-        .description = "The end time for the range of this trail. The date must be in "
-            "ISO 8601 format: YYYY MM DD HH:mm:ss.xxx.",
-        .visibility = Visibility::AdvancedUser
     };
 
     ~RenderableTrail() override = default;
@@ -155,19 +136,8 @@ protected:
     /// The Translation object that provides the position of the individual trail points
     mm_unique_ptr<Translation> _translation;
 
-    /// The start time of the trail
-    StringProperty _startTime;
-    /// The end time of the trail
-    StringProperty _endTime;
-
-    /// The start and end time in j2000 seconds, or 0 if the time is not set. These are
-    /// converted from the properties by `updateTimeRange`, which has to be called when
-    /// the trail is resampled
-    double _startJ2000 = 0.0;
-    double _endJ2000 = 0.0;
-
     /// Dirty flag that determines whether the trail needs to be resampled. Set when the
-    /// translation, the start time or the end time changes
+    /// translation or any property that affects the sampling changes
     bool _needsFullSweep = true;
 
     /**
@@ -229,12 +199,6 @@ protected:
      * at its mid-point.
      */
     void rebaseAllChunks();
-
-    /**
-     * Converts `_startTime` and `_endTime` to j2000 seconds, each one if it is set. This
-     * is done when the trail is resampled, as the conversion is not needed more often.
-     */
-    void updateTimeRange();
 
     /**
      * Sets the bounding sphere to the extent of `_positions`.

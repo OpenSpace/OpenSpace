@@ -27,6 +27,7 @@
 
 #include <modules/base/rendering/renderabletrail.h>
 
+#include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
@@ -60,6 +61,15 @@ private:
      * Samples the entire trail between the start and end time, and uploads the vertices.
      */
     void fullSweep();
+
+    /// The start and end time of the range that the trail is sampled for
+    StringProperty _startTime;
+    StringProperty _endTime;
+
+    /// The start and end time in j2000 seconds, converted from the properties when the
+    /// trail is resampled
+    double _startJ2000 = 0.0;
+    double _endJ2000 = 0.0;
 
     /// The interval (in seconds) between sample points
     DoubleProperty _sampleInterval;
