@@ -159,9 +159,9 @@ void J2kCodec::decodeIntoBuffer(const std::filesystem::path& path, unsigned char
     createInfileStream(path);
     setupDecoder(downsamplingLevel);
 
-    // @TODO (mnoven): It's a waste of resources having to decode into the image object and
-    // then copy over the data to our buffer. Would be better if we could decode directly
-    // into the buffer
+    // @TODO (mnoven): It's a waste of resources having to decode into the image object
+    // and then copy over the data to our buffer. Would be better if we could decode
+    // directly into the buffer
     // See: https://github.com/uclouvain/openjpeg/issues/837
     if (!opj_decode(_decoder, _infileStream, _image)) {
         LERROR("Could not decode image");
@@ -200,7 +200,8 @@ void J2kCodec::destroy() {
 
 void J2kCodec::createInfileStream(const std::filesystem::path& path) {
     _filePath = path;
-    _infileStream = opj_stream_create_default_file_stream(path.string().c_str(), OPJ_TRUE);
+    _infileStream =
+        opj_stream_create_default_file_stream(path.string().c_str(), OPJ_TRUE);
     if (!_infileStream) {
         LERROR(std::format("Failed to create stream from file '{}'", _filePath));
     }

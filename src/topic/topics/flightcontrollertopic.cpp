@@ -110,8 +110,6 @@ void FlightControllerTopic::handleJson(const nlohmann::json& json) {
 void FlightControllerTopic::disconnect() {
     // Reset global websocketInputStates
     global::interactionHandler->websocketInputStates().erase(_topicId);
-    // @TODO (emmbr, 2026-04-02): This assumes only one state. Remove?
-    //global::interactionHandler->websocketInputStates() = interaction::WebsocketInputStates();
     _isDone = true;
 }
 

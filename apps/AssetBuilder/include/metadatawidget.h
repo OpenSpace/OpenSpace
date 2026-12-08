@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___METADATAWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___METADATAWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___METADATAWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___METADATAWIDGET___H__
 
 #include <QWidget>
 
@@ -61,4 +61,4 @@ private:
     QComboBox* _licenseCombo = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___METADATAWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___METADATAWIDGET___H__

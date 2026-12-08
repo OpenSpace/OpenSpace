@@ -340,9 +340,12 @@ TestResult DateTimeVerifier::operator()(const Dictionary& dict,
     }
 
     const std::string dateTime = dict.value<std::string>(key);
-    const std::string format = "%Y %b %d %H:%M:%S"; // YYYY MMM DD hh:mm:ss
-    const std::string format2 = "%Y %m %d %H:%M:%S"; // YYYY MM DD hh:mm:ss
-    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}"; // YYYY-MM-DDThh:mm:ss.xxx
+    // YYYY MMM DD hh:mm:ss
+    const std::string format = "%Y %b %d %H:%M:%S";
+    // YYYY MM DD hh:mm:ss
+    const std::string format2 = "%Y %m %d %H:%M:%S";
+    // YYYY-MM-DDThh:mm:ss.xxx
+    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}";
 
     // It fails if it is neither of the formats
     bool valid = false;

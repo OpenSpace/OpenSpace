@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___ASSETEDITORWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___ASSETEDITORWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___ASSETEDITORWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___ASSETEDITORWIDGET___H__
 
 #include <QWidget>
 
@@ -126,4 +126,4 @@ private:
     IdentifierRegistry* _identifierRegistry = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___ASSETEDITORWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___ASSETEDITORWIDGET___H__

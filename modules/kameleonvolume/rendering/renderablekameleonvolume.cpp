@@ -187,7 +187,7 @@ namespace {
 #include "renderablekameleonvolume_codegen.cpp"
 
 namespace openspace {
-    
+
 Documentation RenderableKameleonVolume::Documentation() {
     return codegen::doc<Parameters>(
         "kameleonvolume_renderable_kameleonvolume",

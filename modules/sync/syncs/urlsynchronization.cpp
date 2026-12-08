@@ -462,33 +462,35 @@ bool UrlSynchronization::trySyncUrls(std::stop_token stopToken) {
         LDEBUG(std::format("Finished downloading '{}'", d->url()));
 
         if (_shouldUnzipFiles && originalName.extension() == ".zip") {
-            std::string source = originalName.string();
+            std::string src = originalName.string();
             const std::filesystem::path dest =
                 _unzipFilesDestination.has_value() ?
                 (originalName.parent_path() / *_unzipFilesDestination) :
                 originalName.parent_path();
 
-            std::error_code ec;
-            std::filesystem::create_directories(dest, ec);
+            std::error_code ecDir;
+            std::filesystem::create_directories(dest, ecDir);
 
-            struct zip_t* z = zip_open(source.c_str(), 0, 'r');
+            struct zip_t* z = zip_open(src.c_str(), 0, 'r');
             const bool is64 = zip_is64(z) == 1;
             zip_close(z);
 
             if (is64) {
-                LERROR(std::format("Error while unzipping '{}': Zip64 archives are not supported", source));
+                LERROR(std::format(
+                    "Error while unzipping '{}': Zip64 archives are not supported", src
+                ));
                 failed = true;
                 continue;
             }
 
-            int ret = zip_extract(source.c_str(), dest.string().c_str(), nullptr, nullptr);
+            int ret = zip_extract(src.c_str(), dest.string().c_str(), nullptr, nullptr);
             if (ret != 0) {
-                LERROR(std::format("Error '{}' while unzipping '{}'", ret, source));
+                LERROR(std::format("Error '{}' while unzipping '{}'", ret, src));
                 failed = true;
                 continue;
             }
 
-            std::filesystem::remove(source);
+            std::filesystem::remove(src);
         }
     }
 

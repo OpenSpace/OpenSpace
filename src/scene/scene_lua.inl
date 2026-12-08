@@ -1473,7 +1473,7 @@ enum class [[codegen::enum]] CustomPropertyType {
         guiName->c_str() :
         identifier.c_str();
 
-    
+
     auto toType = []<typename T>(PropertyInfo info) -> T {
         return {
             .identifier = info.identifier,

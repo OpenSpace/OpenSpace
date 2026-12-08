@@ -2134,9 +2134,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix2x3fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix2x3fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2149,9 +2149,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix2x4fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix2x4fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2164,9 +2164,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3x2fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3x2fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2179,9 +2179,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2194,9 +2194,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3x4fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3x4fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2209,9 +2209,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4x2fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4x2fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2224,9 +2224,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4x3fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4x3fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2239,9 +2239,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4fv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4fv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2404,9 +2404,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix2x3dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix2x3dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2419,9 +2419,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix2x4dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix2x4dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2434,9 +2434,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3x2dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3x2dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2449,9 +2449,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2464,9 +2464,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix3x4dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix3x4dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2479,9 +2479,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4x2dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4x2dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2494,9 +2494,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4x3dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4x3dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to
@@ -2509,9 +2509,9 @@ public:
         Transpose transpose = Transpose::No) const;
 
     /**
-     * Sets the uniform(s) located at \p location with the passed values \p values. Returns
-     * `true` if the initial uniform could be found; `false` otherwise. Will call the
-     * OpenGL function `glProgramUniformMatrix4dv`.
+     * Sets the uniform(s) located at \p location with the passed values \p values.
+     * Returns `true` if the initial uniform could be found; `false` otherwise. Will call
+     * the OpenGL function `glProgramUniformMatrix4dv`.
      *
      * \param location The location of the uniform retrieved from #uniformLocation
      * \param values The values the uniform(s) should be set to

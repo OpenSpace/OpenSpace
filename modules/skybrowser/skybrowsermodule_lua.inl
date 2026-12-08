@@ -71,8 +71,8 @@ std::string prunedIdentifier(std::string identifier) {
  * sent in, it will reload all display copies on that node.
  *
  * \param nodeIndex The index of the node to reload the display copy on
- * \param id An optional browser ID to only reload the display copy for a specific browser.
- *        If "all" or no ID is provided, all display copies will be reloaded
+ * \param id An optional browser ID to only reload the display copy for a specific
+ *        browser. If "all" or no ID is provided, all display copies will be reloaded
  */
 [[codegen::luawrap]] void reloadDisplayCopyOnNode(int nodeIndex, std::string id = "all") {
     if (global::windowDelegate->currentNode() != nodeIndex) {

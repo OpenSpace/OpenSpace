@@ -93,7 +93,8 @@ namespace {
      * \param root The root directory to check \p path against
      * \return True if a \p path is belonging to a subdirectory \p root, false otherwise
      */
-    bool isSameRoot(const std::filesystem::path& path, const std::filesystem::path& root) {
+    bool isSameRoot(const std::filesystem::path& path, const std::filesystem::path& root)
+    {
         if (path.root_name() != root.root_name()) {
             return false;
         }

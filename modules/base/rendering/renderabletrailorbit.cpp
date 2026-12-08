@@ -562,7 +562,7 @@ RenderableTrailOrbit::UpdateReport RenderableTrailOrbit::updateTrails(
         else {
             // See how many new points needs to be generated and check if we require
             // fullsweep or not. Delta is negative, so we need to invert the ratio
-            const bool needsFullSweep = 
+            const bool needsFullSweep =
                 std::abs(static_cast<long long>(floor(delta / secondsPerPoint)))
                 >= static_cast<long long>(_resolution);
 

@@ -146,9 +146,9 @@ namespace {
                 // Current character is upper; previous character is lower.
                 // This is a camelCase space (e.g. "Time|Frame" -> "Time Frame")
                 const bool camelCaseBoundary = previousLower;
-                // previousUpper && nextLower: end of acronym run, split before the new word
-                // (e.g. "GUI|Name" -> "GUI Name"), but keep consecutive uppercase together
-                // (e.g. "GUI" stays as "GUI")
+                // previousUpper && nextLower: end of acronym run, split before the new
+                // word (e.g. "GUI|Name" -> "GUI Name"), but keep consecutive uppercase
+                // together (e.g. "GUI" stays as "GUI")
                 const bool endOfAcronym = previousUpper && nextLower;
                 if (camelCaseBoundary|| endOfAcronym) {
                     result += ' ';
@@ -260,9 +260,9 @@ namespace {
         else if (auto* matrix = qobject_cast<MatrixWidget*>(widget);  matrix) {
             matrix->blockSignals(true);
             if (propertyValue.isList()) {
-                PropertyList list = propertyValue.toList();
+                const PropertyList& lst = propertyValue.toList();
                 std::vector<double> param;
-                for (const PropertyValue& value : list) {
+                for (const PropertyValue& value : lst) {
                     param.push_back(value.toDouble());
                 }
                 matrix->setValues(param);

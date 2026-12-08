@@ -212,7 +212,7 @@ namespace {
 #include "renderablemultiresvolume_codegen.cpp"
 
 namespace openspace {
-    
+
 Documentation RenderableMultiresVolume::Documentation() {
     return codegen::doc<Parameters>(
         "multiresvolume_renderable_multiresvolume",

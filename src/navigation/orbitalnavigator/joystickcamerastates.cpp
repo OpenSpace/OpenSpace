@@ -48,7 +48,8 @@ void JoystickCameraStates::updateVelocitiesFromInput(
                                            const JoystickInputStates& joystickInputStates,
                                                                          double deltaTime)
 {
-    // TODO: Move this. The joystick camera state thing should not have to care about this mode
+    // TODO: Move this. The joystick camera state thing should not have to care about this
+    // mode
     const OpenSpaceEngine::Mode mode = global::openSpaceEngine->currentMode();
     if (mode == OpenSpaceEngine::Mode::CameraPath ||
         mode == OpenSpaceEngine::Mode::SessionRecordingPlayback)
@@ -181,8 +182,10 @@ void JoystickCameraStates::updateVelocitiesFromInput(
 
                     global::scriptEngine->queueScript({
                         .code = script,
-                        .synchronized = ScriptEngine::Script::ShouldBeSynchronized(axis.isRemote),
-                        .sendToRemote = ScriptEngine::Script::ShouldSendToRemote(axis.isRemote)
+                        .synchronized =
+                            ScriptEngine::Script::ShouldBeSynchronized(axis.isRemote),
+                        .sendToRemote =
+                            ScriptEngine::Script::ShouldSendToRemote(axis.isRemote)
                     });
                     break;
             }
@@ -192,11 +195,12 @@ void JoystickCameraStates::updateVelocitiesFromInput(
         for (int i = 0; i < nButtons; i++) {
             auto itRange = joystick->buttonMapping.equal_range(i);
             for (auto it = itRange.first; it != itRange.second; it++) {
-                const bool active = global::interactionHandler->joystickInputStates().button(
-                    joystickInputState.name,
-                    i,
-                    it->second.action
-                );
+                const bool active =
+                    global::interactionHandler->joystickInputStates().button(
+                        joystickInputState.name,
+                        i,
+                        it->second.action
+                    );
 
                 if (active) {
                     using Script = ScriptEngine::Script;

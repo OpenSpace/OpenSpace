@@ -98,8 +98,9 @@ namespace {
         );
     }
 
-    // Constructor for factory objects, e.g. `Renderable.RenderableGlobe()`. The registered
-    // class name is the first upvalue. Returns a new table with only the `Type` key set
+    // Constructor for factory objects, e.g. `Renderable.RenderableGlobe()`. The
+    // registered class name is the first upvalue. Returns a new table with only the
+    // `Type` key set
     int createFactoryObject(lua_State* L) {
         const char* type = lua_tostring(L, lua_upvalueindex(1));
         if (lua_gettop(L) != 0) {
@@ -119,7 +120,8 @@ namespace {
             return;
         }
 
-        for (const FactoryManager::FactoryInfo& info : FactoryManager::ref().factories()) {
+        for (const FactoryManager::FactoryInfo& info : FactoryManager::ref().factories())
+        {
             if (!isLuaIdentifier(info.name)) {
                 continue;
             }

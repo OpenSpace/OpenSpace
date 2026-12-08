@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___CONTENTSLISTWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___CONTENTSLISTWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___CONTENTSLISTWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___CONTENTSLISTWIDGET___H__
 
 #include <QWidget>
 
@@ -79,4 +79,4 @@ private:
     QListWidget* _contentsList = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___CONTENTSLISTWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___CONTENTSLISTWIDGET___H__

@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___PATH___H__
-#define __OPENSPACE_ASSETBUILDER___PATH___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___PATH___H__
+#define __OPENSPACE_APP_ASSETBUILDER___PATH___H__
 
 #include <filesystem>
 #include <string_view>
@@ -61,4 +61,4 @@ PathType detectPathType(std::string_view path);
 std::filesystem::path resolvePath(std::string_view dependency,
     const std::filesystem::path& dataRoot, const std::filesystem::path& assetDirectory);
 
-#endif // __OPENSPACE_ASSETBUILDER___PATH___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___PATH___H__

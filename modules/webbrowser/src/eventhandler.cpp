@@ -400,17 +400,17 @@ bool EventHandler::mouseButtonCallback(MouseButton button, MouseAction action,
         state.lastClickPosition = _mousePosition;
     }
 
-    CefBrowserHost::MouseButtonType cefButton = [this, button]() {
+    CefBrowserHost::MouseButtonType cefButton = [](MouseButton button) {
         switch (button) {
-        case MouseButton::Left:
-            return MBT_LEFT;
-        case MouseButton::Middle:
-            return MBT_MIDDLE;
-        case MouseButton::Right:
-        default:
-            return MBT_RIGHT;
+            case MouseButton::Left:
+                return MBT_LEFT;
+            case MouseButton::Middle:
+                return MBT_MIDDLE;
+            case MouseButton::Right:
+            default:
+                return MBT_RIGHT;
         }
-    }();
+    }(button);
 
     return _browserInstance->sendMouseClickEvent(
         mouseEvent(mods),

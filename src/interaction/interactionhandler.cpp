@@ -161,7 +161,8 @@ InteractionHandler::InteractionHandler()
     addProperty(_disableJoystickInputs);
 
     // TODO: This settings behaves pretty weirdly, as touch interaction will still sort of
-    // work through injected mouse events. Consider changing this property (Is it really needed?)
+    // work through injected mouse events. Consider changing this property (Is it really
+    // needed?)
     _disableTouchInputs.onChange([this]() {
         _touchInputState.clearInputs();
     });

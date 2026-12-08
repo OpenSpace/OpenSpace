@@ -1001,14 +1001,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Background")
         const GLDebugGroup group("Background");
-        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Background);
+        data.renderBinMask = static_cast<int8_t>(Renderable::RenderBin::Background);
         scene->render(data, tasks);
     }
 
     {
         TracyGpuZone("Opaque")
         const GLDebugGroup group("Opaque");
-        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Opaque);
+        data.renderBinMask = static_cast<int8_t>(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
     }
 
@@ -1051,7 +1051,7 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
     {
         TracyGpuZone("Overlay")
         const GLDebugGroup group("Overlay");
-        data.renderBinMask = std::to_underlying(Renderable::RenderBin::Overlay);
+        data.renderBinMask = static_cast<int8_t>(Renderable::RenderBin::Overlay);
         scene->render(data, tasks);
     }
 

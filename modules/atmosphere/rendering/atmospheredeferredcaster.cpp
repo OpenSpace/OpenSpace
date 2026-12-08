@@ -392,7 +392,7 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
         // earlier. Ignoring the light time would place the shadow behind its actual
         // position. The light time between the source and the caster only has a
         // negligible effect and is ignored
-        
+
         double lt = 0.0;
         const glm::dvec3 currentCasterPos = SpiceManager::ref().targetPosition(
             shadowConf.caster.first,

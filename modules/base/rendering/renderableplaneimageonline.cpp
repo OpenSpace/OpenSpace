@@ -61,7 +61,7 @@ namespace {
     };
 
     // Creates a textured 3D plane, where the texture image is loaded from the internet
-    // through a web URL. 
+    // through a web URL.
     //
     // For stereo rendering, a second image can be specified using the `RightURL`
     // property. This image will be used for the right eye.

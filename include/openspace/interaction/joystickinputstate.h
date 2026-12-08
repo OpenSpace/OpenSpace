@@ -89,8 +89,8 @@ struct JoystickInputState {
 
     /**
      * Reset the axes and buttons to their default values. This function is called when a
-     * controller is disconnected, to ensure that any ongoing input is not considered valid
-     * anymore.
+     * controller is disconnected, to ensure that any ongoing input is not considered
+     * valid anymore.
      */
     void resetInputs();
 };

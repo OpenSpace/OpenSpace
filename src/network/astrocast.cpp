@@ -895,7 +895,8 @@ bool Astrocast::isConnectedOrConnecting() const {
 
 Astrocast::Message Astrocast::receiveMessage() {
     // (anden88 2026-08-12): Must match the header protocol in the Wormhole server
-    // https://github.com/OpenSpace/Wormhole/blob/6de7100157755111d938a6cbfacfe3be9cefbe85/src/wormhole.ts#L220-L224
+    // https://github.com/OpenSpace/Wormhole/blob/6de7100157755111d938a6cbfacfe3be9cefbe85
+    // /src/wormhole.ts#L220-L224
     constexpr size_t HeaderSize =
         2 * sizeof(char) + // OS
         sizeof(uint8_t) +  // Protocol version

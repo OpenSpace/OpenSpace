@@ -212,7 +212,8 @@ TouchCameraStates::interpretInteraction(const std::vector<TouchInputHolder>& inp
 {
     assert_msg(!inputs.empty(), "Cannot interpret interaction of no input");
 
-    if (inputs.size() != lastProcessed.size() || inputs.empty() || lastProcessed.empty()) {
+    if (inputs.size() != lastProcessed.size() || inputs.empty() || lastProcessed.empty())
+    {
         // Not a valid gesture. Probably just a tap.
         return InteractionType::None;
     }
