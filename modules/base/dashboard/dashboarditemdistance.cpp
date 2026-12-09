@@ -39,6 +39,7 @@
 #include <openspace/util/distanceconversion.h>
 #include <algorithm>
 #include <optional>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -244,7 +245,7 @@ DashboardItemDistance::DashboardItemDistance(const Dictionary& dictionary)
             std::string(nameForDistanceUnit(u))
         );
     }
-    _requestedUnit = static_cast<int>(DistanceUnit::Meter);
+    _requestedUnit = std::to_underlying(DistanceUnit::Meter);
     if (p.requestedUnit.has_value()) {
         const DistanceUnit unit = distanceUnitFromString(*p.requestedUnit);
         _requestedUnit = static_cast<int>(unit);
@@ -338,7 +339,7 @@ void DashboardItemDistance::update() {
         dist = std::pair(convertedD, nameForDistanceUnit(unit, convertedD != 1.0));
     }
 
-    std::fill(_localBuffer.begin(), _localBuffer.end(), char(0));
+    std::ranges::fill(_localBuffer, char(0));
     try {
         // @CPP26(abock): This can be replaced with std::runtime_format
         char* end = std::vformat_to(

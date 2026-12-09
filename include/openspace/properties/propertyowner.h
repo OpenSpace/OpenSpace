@@ -234,7 +234,7 @@ public:
      * \return `true` if this PropertyOwner owns a sub-owner with the provided
      *         \p identifier; returns `false` otherwise
      */
-    bool hasPropertySubOwner(const std::string& identifier) const;
+    bool hasPropertySubOwner(std::string_view identifier) const;
 
     /**
      * This method converts a provided \p groupID, used by the Propertys, into a
@@ -333,7 +333,7 @@ public:
      *
      * \param tag The tag is that is to be removed from this PropertyOwner
      */
-    void removeTag(const std::string& tag);
+    void removeTag(std::string_view tag);
 
 protected:
     /// The unique identifier of this PropertyOwner

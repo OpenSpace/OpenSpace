@@ -62,7 +62,7 @@ WebSocket::WebSocket(std::unique_ptr<TcpSocket> socket,
                 // Guards _socketConnection/_outputStream against putMessage() on other
                 // threads. onOpen/onMessage/onClose run nested inside read_some(), so
                 // they must not lock _outputStreamMutex themselves
-                const std::unique_lock lock(_outputStreamMutex);
+                const std::scoped_lock lock(_outputStreamMutex);
                 _socketConnection->read_some(data, nBytes);
 
                 // `read_some` can cause the websocketpp to generate protocol-level output
@@ -138,7 +138,7 @@ bool WebSocket::putMessage(const std::string& message) {
     std::string output;
 
     {
-        const std::unique_lock lock(_outputStreamMutex);
+        const std::scoped_lock lock(_outputStreamMutex);
         _socketConnection->send(message);
         output = _outputStream.str();
         if (!output.empty()) {
@@ -170,7 +170,7 @@ void WebSocket::onMessage(const websocketpp::connection_hdl&,
                    const websocketpp::server<websocketpp::config::core>::message_ptr& msg)
 {
     const std::string msgContent = msg->get_payload();
-    const std::unique_lock lock(_inputMessageQueueMutex);
+    const std::scoped_lock lock(_inputMessageQueueMutex);
     _inputMessageQueue.push_back(msgContent);
     _inputNotifier.notify_one();
 }
@@ -180,7 +180,7 @@ void WebSocket::onOpen(const websocketpp::connection_hdl& hdl) {
         "onOpen: WebSocket opened. Client: {}:{}",
         _tcpSocket->address(), _tcpSocket->port()
     ));
-    const std::unique_lock lock(_connectionHandlesMutex);
+    const std::scoped_lock lock(_connectionHandlesMutex);
     _connectionHandles.insert(hdl);
 }
 
@@ -190,7 +190,7 @@ void WebSocket::onClose(const websocketpp::connection_hdl& hdl) {
         _tcpSocket->address(), _tcpSocket->port()
     ));
 
-    const std::unique_lock lock(_connectionHandlesMutex);
+    const std::scoped_lock lock(_connectionHandlesMutex);
     _connectionHandles.erase(hdl);
     _inputNotifier.notify_one();
     _isMarkedForClosing = true;

@@ -610,31 +610,27 @@ void RenderableVectorField::applyLuaFilter() {
         return;
     }
 
-    _instances.erase(
-        std::remove_if(
-            _instances.begin(),
-            _instances.end(),
-            [&state = _state](const ArrowInstance& i) {
-                // Get the filter function
-                lua_getglobal(state, "filter");
-                // First argument (x,y,z) is the averaged position of the arrow
-                lua::push(state, i.position);
-                // Second argument (vx, vy, vz) is the averaged direction vector
-                lua::push(state, i.direction);
+    std::erase_if(
+        _instances,
+        [&state = _state](const ArrowInstance& i) {
+            // Get the filter function
+            lua_getglobal(state, "filter");
+            // First argument (x,y,z) is the averaged position of the arrow
+            lua::push(state, i.position);
+            // Second argument (vx, vy, vz) is the averaged direction vector
+            lua::push(state, i.direction);
 
-                const int success = lua_pcall(state, 2, 1, 0);
+            const int success = lua_pcall(state, 2, 1, 0);
 
-                if (success != 0) {
-                    LERROR(std::format(
-                        "Error executing 'filter': {}", lua_tostring(state, -1)
-                    ));
-                }
-
-                const bool shouldBeKept = lua::value<bool>(state);
-                return !shouldBeKept;
+            if (success != 0) {
+                LERROR(std::format(
+                    "Error executing 'filter': {}", lua_tostring(state, -1)
+                ));
             }
-        ),
-        _instances.end()
+
+            const bool shouldBeKept = lua::value<bool>(state);
+            return !shouldBeKept;
+        }
     );
 }
 
@@ -716,7 +712,7 @@ void RenderableVectorField::computeVolumeFieldLines() {
     };
 
     std::vector<size_t> blockIndices(totalBlocks);
-    std::iota(blockIndices.begin(), blockIndices.end(), 0);
+    std::ranges::iota(blockIndices, 0);
 
     std::for_each(
         std::execution::par,
@@ -746,7 +742,7 @@ void RenderableVectorField::computeSparseFieldLines() {
     _instances.resize(totalInstances);
 
     std::vector<size_t> indices = std::vector<size_t>(totalInstances);
-    std::iota(indices.begin(), indices.end(), 0);
+    std::ranges::iota(indices, 0);
 
     auto computeArrowInstance = [this](size_t instanceIdx) {
         const size_t dataIdx = instanceIdx * _stride;

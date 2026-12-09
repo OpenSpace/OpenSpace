@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <utility>
 
 namespace {
@@ -182,7 +183,7 @@ void ScreenSpaceTimeVaryingImageOnline::loadJsonData(const std::filesystem::path
         _urls[j2000] = entry["url"].get<std::string>();
     }
 
-    std::sort(_timestamps.begin(), _timestamps.end());
+    std::ranges::sort(_timestamps);
     computeSequenceEndTime();
 }
 
@@ -232,7 +233,7 @@ void ScreenSpaceTimeVaryingImageOnline::update() {
     }
 
     if (_imageFuture.valid() && DownloadManager::futureReady(_imageFuture)) {
-        const DownloadManager::MemoryFile imageFile = _imageFuture.get();
+        DownloadManager::MemoryFile imageFile = _imageFuture.get();
         _imageFuture = std::future<DownloadManager::MemoryFile>();
         if (imageFile.corrupted) {
             LERROR(std::format("Error loading image from URL '{}'", _currentUrl));
@@ -241,8 +242,7 @@ void ScreenSpaceTimeVaryingImageOnline::update() {
 
         try {
             _texture = io::texture::loadTexture(
-                reinterpret_cast<void*>(imageFile.buffer),
-                imageFile.size,
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     // TODO: AnisotropicMipMap crashes on ATI cards ---abock
@@ -265,7 +265,7 @@ int ScreenSpaceTimeVaryingImageOnline::activeIndex(double currentTime) const {
         return -1;
     }
 
-    auto it = std::upper_bound(_timestamps.begin(), _timestamps.end(), currentTime);
+    auto it = std::ranges::upper_bound(_timestamps, currentTime);
     if (it == _timestamps.begin()) {
         return 0;
     }

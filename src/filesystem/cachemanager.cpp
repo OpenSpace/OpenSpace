@@ -88,7 +88,7 @@ namespace {
                 error,
                 MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                 buffer.data(),
-                0,
+                static_cast<DWORD>(buffer.size()),
                 nullptr
             );
             std::string msg = std::string(buffer.data());
@@ -108,7 +108,7 @@ namespace {
                     error,
                     MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                     buffer.data(),
-                    0,
+                    static_cast<DWORD>(buffer.size()),
                     nullptr
                 );
                 std::string msg = std::string(buffer.data());
@@ -178,7 +178,7 @@ CacheManager::CacheManager(std::filesystem::path directory)
     if (file.good()) {
         std::string line;
         getline(file, line);
-        if (line != std::to_string(CacheVersion)) {
+        if (line != std::format("{}", CacheVersion)) {
             LINFO(std::format(
                 "Cache version has changed. Current: {}; New: {}", line, CacheVersion
             ));

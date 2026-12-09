@@ -28,6 +28,7 @@
 #include <openspace/lua/lua_helper.h>
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace openspace {
 
@@ -131,7 +132,7 @@ glm::vec4 Envelope::valueAtPosition(float pos) const {
     }
 }
 
-int EnvelopePoint::hexadecimalToDecimal(const std::string& hex) const {
+int EnvelopePoint::hexadecimalToDecimal(std::string_view hex) const {
     const size_t hexLength = hex.length();
     double dec = 0;
     for (size_t i = 0; i < hexLength; i++) {
@@ -171,7 +172,7 @@ std::string EnvelopePoint::decimalToHexadecimal(int dec) const {
     return hexStr;
 }
 
-glm::vec3 EnvelopePoint::hexadecimalToRGBConversion(const std::string& hex) const {
+glm::vec3 EnvelopePoint::hexadecimalToRGBConversion(std::string_view hex) const {
     const float r = static_cast<float>(hexadecimalToDecimal(hex.substr(1, 2)));
     const float g = static_cast<float>(hexadecimalToDecimal(hex.substr(3, 2)));
     const float b = static_cast<float>(hexadecimalToDecimal(hex.substr(5, 2)));
@@ -225,7 +226,7 @@ void Envelope::setEnvelopeLuaTable(lua_State* state) const {
         lua_setfield(
             state,
             -2,
-            ("[\"" + std::to_string(iter - _points.begin() + 1) + "\"]").c_str()
+            std::format("[\"{}\"]", iter - _points.begin() + 1).c_str()
         );
     }
 }

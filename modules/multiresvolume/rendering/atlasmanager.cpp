@@ -31,6 +31,7 @@
 #include <glm/gtx/std_based_type.hpp>
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace openspace {
 
@@ -159,13 +160,14 @@ void AtlasManager::addToAtlas(int firstBrickIndex, int lastBrickIndex,
     }
 
     int sequenceLength = lastBrickIndex - firstBrickIndex + 1;
-    float* sequenceBuffer = new float[sequenceLength*_nBrickVals];
+    std::vector<float> sequenceBuffer =
+        std::vector<float>(sequenceLength * _nBrickVals);
     size_t bufferSize = sequenceLength * _brickSize;
 
     long long offset = TSP::dataPosition() + static_cast<long long>(firstBrickIndex) *
                        static_cast<long long>(_brickSize);
     _tsp->file().seekg(offset);
-    _tsp->file().read(reinterpret_cast<char*>(sequenceBuffer), bufferSize);
+    _tsp->file().read(reinterpret_cast<char*>(sequenceBuffer.data()), bufferSize);
     _nDiskReads++;
 
     for (int brickIndex = firstBrickIndex; brickIndex <= lastBrickIndex; brickIndex++) {
@@ -186,8 +188,6 @@ void AtlasManager::addToAtlas(int firstBrickIndex, int lastBrickIndex,
             );
         }
     }
-
-    delete[] sequenceBuffer;
 }
 
 void AtlasManager::removeFromAtlas(int brickIndex) {

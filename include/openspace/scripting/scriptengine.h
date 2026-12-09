@@ -31,6 +31,7 @@
 #include <openspace/misc/boolean.h>
 #include <openspace/scripting/lualibrary.h>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <mutex>
 #include <queue>
@@ -163,7 +164,7 @@ private:
     /// Client scripts are mutex protected since decode and rendering may happen
     /// asynchronously
     std::mutex _clientScriptsMutex;
-    std::queue<std::string> _clientScriptQueue;
+    std::queue<Script> _clientScriptQueue;
     std::queue<Script> _masterScriptQueue;
 
     std::vector<std::string> _scriptsToSync;
@@ -196,6 +197,7 @@ private:
     bool _logFileExists = false;
     bool _logScripts = true;
     std::filesystem::path _logFilename;
+    std::ofstream _logFile;
 };
 
 } // namespace openspace

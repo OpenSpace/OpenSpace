@@ -28,6 +28,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/io/socket/tcpsocketserver.h>
 #include <openspace/io/socket/websocketserver.h>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -140,9 +141,8 @@ Documentation ServerInterface::Documentation() {
 std::unique_ptr<ServerInterface> ServerInterface::createFromDictionary(
                                                              const Dictionary& dictionary)
 {
-    // TODO: Use documentation to verify dictionary
-    auto si = std::make_unique<ServerInterface>(dictionary);
-    return si;
+    // The dictionary is verified against the documentation in the constructor
+    return std::make_unique<ServerInterface>(dictionary);
 }
 
 ServerInterface::ServerInterface(const Dictionary& dictionary)
@@ -158,26 +158,26 @@ ServerInterface::ServerInterface(const Dictionary& dictionary)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    _socketType.addOption(static_cast<int>(InterfaceType::TcpSocket), "TcpSocket");
-    _socketType.addOption(static_cast<int>(InterfaceType::WebSocket), "WebSocket");
+    _socketType.addOption(std::to_underlying(InterfaceType::TcpSocket), "TcpSocket");
+    _socketType.addOption(std::to_underlying(InterfaceType::WebSocket), "WebSocket");
 
-    _defaultAccess.addOption(static_cast<int>(Access::Deny), "Deny");
+    _defaultAccess.addOption(std::to_underlying(Access::Deny), "Deny");
     _defaultAccess.addOption(
-        static_cast<int>(Access::RequirePassword),
+        std::to_underlying(Access::RequirePassword),
         "RequirePassword"
     );
-    _defaultAccess.addOption(static_cast<int>(Access::Allow), "Allow");
+    _defaultAccess.addOption(std::to_underlying(Access::Allow), "Allow");
 
     if (p.defaultAccess.has_value()) {
         switch (*p.defaultAccess) {
             case Parameters::Access::Allow:
-                _defaultAccess.setValue(static_cast<int>(Access::Allow));
+                _defaultAccess.setValue(std::to_underlying(Access::Allow));
                 break;
             case Parameters::Access::Deny:
-                _defaultAccess.setValue(static_cast<int>(Access::Deny));
+                _defaultAccess.setValue(std::to_underlying(Access::Deny));
                 break;
             case Parameters::Access::RequirePassword:
-                _defaultAccess.setValue(static_cast<int>(Access::RequirePassword));
+                _defaultAccess.setValue(std::to_underlying(Access::RequirePassword));
                 break;
         }
     }
@@ -193,10 +193,10 @@ ServerInterface::ServerInterface(const Dictionary& dictionary)
 
     switch (p.type) {
         case Parameters::Type::TcpSocket:
-            _socketType = static_cast<int>(InterfaceType::TcpSocket);
+            _socketType = std::to_underlying(InterfaceType::TcpSocket);
             break;
         case Parameters::Type::WebSocket:
-            _socketType = static_cast<int>(InterfaceType::WebSocket);
+            _socketType = std::to_underlying(InterfaceType::WebSocket);
             break;
     }
 
@@ -243,11 +243,12 @@ void ServerInterface::initialize() {
 }
 
 void ServerInterface::deinitialize() {
-    if (!_enabled) {
+    if (!_socketServer) {
         return;
     }
 
     _socketServer->close();
+    _socketServer = nullptr;
 }
 
 bool ServerInterface::isEnabled() const {
@@ -255,7 +256,7 @@ bool ServerInterface::isEnabled() const {
 }
 
 bool ServerInterface::isActive() const {
-    return _socketServer->isListening();
+    return _socketServer && _socketServer->isListening();
 }
 
 int ServerInterface::port() const {
@@ -267,7 +268,7 @@ std::string ServerInterface::password() const {
 }
 
 bool ServerInterface::clientHasAccessWithoutPassword(
-                                                   const std::string& clientAddress) const
+                                                   std::string_view clientAddress) const
 {
     for (const std::string& address : _allowAddresses.value()) {
         if (clientAddress == address) {
@@ -281,12 +282,19 @@ bool ServerInterface::clientHasAccessWithoutPassword(
                 return false;
             }
         }
+        // Addresses that are explicitly listed as requiring a password have to provide
+        // it even if all other addresses are allowed by default
+        for (const std::string& address : _requirePasswordAddresses.value()) {
+            if (clientAddress == address) {
+                return false;
+            }
+        }
         return true;
     }
     return false;
 }
 
-bool ServerInterface::clientIsBlocked(const std::string& clientAddress) const {
+bool ServerInterface::clientIsBlocked(std::string_view clientAddress) const {
     for (const std::string& address : _denyAddresses.value()) {
         if (clientAddress == address) {
             return true;

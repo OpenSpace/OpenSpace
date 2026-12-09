@@ -305,7 +305,7 @@ void RenderableKameleonPlane::updateFieldlineSeeds() {
     for (std::pair<const K, V>& seedPath : _fieldlineState) {
         // If this option was turned off
         std::string o = opts[seedPath.first];
-        const auto it = std::find(selectedOptions.begin(), selectedOptions.end(), o);
+        const auto it = std::ranges::find(selectedOptions, o);
         if (it == selectedOptions.end() && std::get<2>(seedPath.second)) {
             SceneGraphNode* n = global::renderEngine->scene()->sceneGraphNode(
                 std::get<0>(seedPath.second)

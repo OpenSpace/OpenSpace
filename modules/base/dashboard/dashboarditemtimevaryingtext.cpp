@@ -195,7 +195,7 @@ void DashboardItemTimeVaryingText::loadDataFromJson(const std::string& filePath)
         _startTimes.push_back(j2000Time);
     }
 
-    std::sort(_startTimes.begin(), _startTimes.end());
+    std::ranges::sort(_startTimes);
     computeSequenceEndTime();
 }
 
@@ -210,7 +210,7 @@ void DashboardItemTimeVaryingText::computeSequenceEndTime() {
 }
 
 int DashboardItemTimeVaryingText::updateActiveTriggerTimeIndex(double currentTime) const {
-    auto it = std::upper_bound(_startTimes.begin(), _startTimes.end(), currentTime);
+    auto it = std::ranges::upper_bound(_startTimes, currentTime);
     if (it != _startTimes.end()) {
         if (it != _startTimes.begin()) {
             return static_cast<int>(std::distance(_startTimes.begin(), it)) - 1;

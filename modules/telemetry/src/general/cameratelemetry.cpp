@@ -31,6 +31,7 @@
 #include <openspace/util/distanceconversion.h>
 #include <cstdlib>
 #include <limits>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -120,7 +121,7 @@ CameraTelemetry::CameraTelemetry(const std::string& ip, int port)
         );
     }
 
-    _cameraSpeedDistanceUnitOption.setValue(static_cast<int>(DistanceUnit::Kilometer));
+    _cameraSpeedDistanceUnitOption.setValue(std::to_underlying(DistanceUnit::Kilometer));
     addProperty(_cameraSpeedDistanceUnitOption);
 
     addPropertySubOwner(_precisionProperties);

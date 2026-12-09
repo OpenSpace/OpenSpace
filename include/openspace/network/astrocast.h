@@ -153,7 +153,7 @@ private:
     std::deque<double> _latencyDiffs;
     double _initialTimeDiff = 0.0;
 
-    std::unique_ptr<std::thread> _receiveThread = nullptr;
+    std::unique_ptr<std::jthread> _receiveThread = nullptr;
     std::unique_ptr<io::TcpSocket> _socket;
     std::shared_ptr<SynchronousEvent<>> _connectionEvent;
 

@@ -562,7 +562,7 @@ RenderableTrailOrbit::UpdateReport RenderableTrailOrbit::updateTrails(
         else {
             // See how many new points needs to be generated and check if we require
             // fullsweep or not. Delta is negative, so we need to invert the ratio
-            const bool needsFullSweep = 
+            const bool needsFullSweep =
                 std::abs(static_cast<long long>(floor(delta / secondsPerPoint)))
                 >= static_cast<long long>(_resolution);
 
@@ -688,7 +688,7 @@ void RenderableTrailOrbit::fullSweep(double time) {
         minVertex.z = std::min(minVertex.z, vertexData.z);
     };
 
-    std::for_each(_vertexArray.begin(), _vertexArray.end(), setMax);
+    std::ranges::for_each(_vertexArray, setMax);
 
     setBoundingSphere(glm::distance(maxVertex, minVertex) / 2.f);
 

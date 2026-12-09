@@ -30,6 +30,7 @@
 #include <openspace/io/texture/texturereader.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
+#include <span>
 #include <utility>
 
 namespace {
@@ -56,8 +57,7 @@ RenderableTextureCygnet::RenderableTextureCygnet(const Dictionary& dictionary)
 
 bool RenderableTextureCygnet::updateTexture() {
     _textures[0] = io::texture::loadTexture(
-        reinterpret_cast<void*>(_imageFile.buffer),
-        _imageFile.size,
+        std::as_bytes(std::span(_imageFile.buffer)),
         2,
         { .filter = opengl::Texture::FilterMode::LinearMipMap },
         _imageFile.format
@@ -99,11 +99,10 @@ bool RenderableTextureCygnet::updateTextureResource() {
         imageFile = _futureObject.get();
 
         if (imageFile.corrupted) {
-            delete[] imageFile.buffer;
             return false;
         }
         else {
-            _imageFile = imageFile;
+            _imageFile = std::move(imageFile);
         }
     }
     else {

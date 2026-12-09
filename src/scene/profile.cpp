@@ -830,20 +830,20 @@ void Profile::addAsset(const std::string& path) {
         return;
     }
 
-    const auto it = std::find(assets.cbegin(), assets.cend(), path);
+    const auto it = std::ranges::find(assets, path);
     if (it == assets.end()) {
         assets.push_back(path);
     }
 }
 
-void Profile::removeAsset(const std::string& path) {
+void Profile::removeAsset(std::string_view path) {
     ZoneScoped;
 
     if (ignoreUpdates) {
         return;
     }
 
-    const auto it = std::find(assets.cbegin(), assets.cend(), path);
+    const auto it = std::ranges::find(assets, path);
     if (it != assets.end()) {
         assets.erase(it);
     }

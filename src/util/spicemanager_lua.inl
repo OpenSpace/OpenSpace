@@ -97,7 +97,7 @@ namespace {
 
     std::map<std::string, std::string> res;
     for (const std::pair<int, std::string>& p : bodies) {
-        res[std::to_string(p.first)] = p.second;
+        res[std::format("{}", p.first)] = p.second;
     }
     return res;
 }
@@ -206,14 +206,14 @@ namespace {
 
     // Erase carriage return characters
     for (std::string& line : lines) {
-        line.erase(std::remove(begin(line), end(line), '\r'), end(line));
+        std::erase(line, '\r');
     }
 
     const size_t nElements = lines.size() / 3;
-    if (elementToExtract > static_cast<int>(nElements)) {
+    if (elementToExtract < 0 || elementToExtract >= static_cast<int>(nElements)) {
         throw RuntimeError(std::format(
             "Error loading {}. Element number {} requested, but only {} found",
-            tle, nElements, elementToExtract
+            tle, elementToExtract, nElements
         ));
     }
 

@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___JASSET___H__
-#define __OPENSPACE_ASSETBUILDER___JASSET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___JASSET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___JASSET___H__
 
 #include <map>
 #include <string>
@@ -145,4 +145,4 @@ JAsset jassetFromJson(const QJsonObject& root);
  */
 QJsonObject jassetToJson(const JAsset& asset);
 
-#endif // __OPENSPACE_ASSETBUILDER___JASSET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___JASSET___H__

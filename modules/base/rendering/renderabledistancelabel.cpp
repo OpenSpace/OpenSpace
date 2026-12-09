@@ -33,6 +33,7 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scene/scene.h>
 #include <openspace/util/distanceconversion.h>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -129,7 +130,7 @@ RenderableDistanceLabel::RenderableDistanceLabel(const Dictionary& dictionary)
             std::string(nameForDistanceUnit(u))
         );
     }
-    _distanceUnit = static_cast<int>(DistanceUnit::Kilometer);
+    _distanceUnit = std::to_underlying(DistanceUnit::Kilometer);
     if (p.distanceUnit.has_value()) {
         const DistanceUnit unit = distanceUnitFromString(*p.distanceUnit);
         _distanceUnit = static_cast<int>(unit);

@@ -32,6 +32,7 @@
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace {
@@ -109,9 +110,12 @@ void ScreenSpaceImageOnline::update() {
     }
 
     if (_imageFuture.valid() && DownloadManager::futureReady(_imageFuture)) {
-        const DownloadManager::MemoryFile imageFile = _imageFuture.get();
+        DownloadManager::MemoryFile imageFile = _imageFuture.get();
 
         if (imageFile.corrupted) {
+            // The download is not attempted again until the URL changes, as it would
+            // otherwise be restarted in every frame
+            _textureIsDirty = false;
             LERROR(std::format(
                 "Error loading image from URL '{}'", _texturePath.value()
             ));
@@ -120,8 +124,7 @@ void ScreenSpaceImageOnline::update() {
 
         try {
             _texture = io::texture::loadTexture(
-                reinterpret_cast<void*>(imageFile.buffer),
-                imageFile.size,
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     // TODO: AnisotropicMipMap crashes on ATI cards ---abock

@@ -629,9 +629,8 @@ void RenderablePlanetProjection::update(const UpdateData& data) {
             const double firstNewImage = newImageTimes[0].timeRange.end;
             // Make sure images are always projected in the correct order (Remove buffered
             // images with a later timestamp)
-            const auto& it = std::find_if(
-                _imageTimes.begin(),
-                _imageTimes.end(),
+            const auto& it = std::ranges::find_if(
+                _imageTimes,
                 [firstNewImage](const Image& image) {
                     return image.timeRange.end > firstNewImage;
                 }

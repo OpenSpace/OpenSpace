@@ -111,7 +111,7 @@ std::vector<std::vector<float>> DataProcessorJson::processData(const std::string
     const std::vector<std::string>& options = optionProp.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);

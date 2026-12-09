@@ -145,10 +145,10 @@ void RenderableConstellationBounds::initialize() {
     std::set<std::string> selectedConstellations;
 
     for (const std::string& s : _assetSelection) {
-        auto it = std::find(options.cbegin(), options.cend(), s);
+        auto it = std::ranges::find(options, s);
         if (it == options.cend()) {
             // Test if the provided name was an identifier instead of the full name
-            it = std::find(options.cbegin(), options.cend(), constellationFullName(s));
+            it = std::ranges::find(options, constellationFullName(s));
 
             if (it == options.cend()) {
                 // The user has specified a constellation name that doesn't exist
@@ -329,11 +329,11 @@ bool RenderableConstellationBounds::loadVertexFile() {
         radrec_c(1.0, ra, dec, rectangularValues.data());
 
         // Add the new vertex to our list of vertices
-        _vertexValues.push_back({
+        _vertexValues.emplace_back(
             static_cast<float>(rectangularValues[0]),
             static_cast<float>(rectangularValues[1]),
             static_cast<float>(rectangularValues[2])
-        });
+        );
         currentLineNumber++;
     }
 

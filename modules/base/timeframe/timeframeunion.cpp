@@ -80,11 +80,7 @@ void TimeFrameUnion::update(const Time& time) {
         tf->update(time);
     }
 
-    _isInTimeFrame = std::any_of(
-        _timeFrames.begin(),
-        _timeFrames.end(),
-        std::mem_fn(&TimeFrame::isActive)
-    );
+    _isInTimeFrame = std::ranges::any_of(_timeFrames, std::mem_fn(&TimeFrame::isActive));
 }
 
 } // namespace openspace

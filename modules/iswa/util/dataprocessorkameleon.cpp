@@ -47,16 +47,12 @@ std::vector<std::string> DataProcessorKameleon::readMetadata(const std::string& 
     }
 
     std::vector<std::string> opts = _kw->variables();
-    opts.erase(
-        std::remove_if(
-            opts.begin(),
-            opts.end(),
-            [this](const std::string& opt) {
-                return (opt.size() > 3 ||
-                    _coordinateVariables.find(opt) != _coordinateVariables.end());
-            }
-        ),
-        opts.end()
+    std::erase_if(
+        opts,
+        [this](const std::string& opt) {
+            return (opt.size() > 3 ||
+                _coordinateVariables.find(opt) != _coordinateVariables.end());
+        }
     );
     return opts;
 }
@@ -122,7 +118,7 @@ std::vector<std::vector<float>> DataProcessorKameleon::processData(
     const std::vector<std::string>& options = optionProp.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);

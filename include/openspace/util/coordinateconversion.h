@@ -27,6 +27,7 @@
 
 #include <openspace/glm.h>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace openspace {
@@ -49,7 +50,7 @@ glm::dvec3 icrsToGalacticCartesian(double ra, double dec, double distance);
  * \param dec Declination, given as a string in format 'XdYmZs'
  * \return The decimal degrees coordinate in degrees
  */
-glm::dvec2 icrsToDecimalDegrees(const std::string& ra, const std::string& dec);
+glm::dvec2 icrsToDecimalDegrees(std::string_view ra, std::string_view dec);
 
 /**
  * Converts from galactic cartesian coordinates to ICRS decimal degrees coordinates

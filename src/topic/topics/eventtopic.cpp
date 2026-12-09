@@ -66,7 +66,7 @@ void EventTopic::handleJson(const nlohmann::json& json) {
         const std::string& event = json.at("eventType").get<std::string>();
         if (event == "*" || event == "all") {
             // Iterate over all event types and add them to list
-            const uint8_t lastEvent = static_cast<uint8_t>(Event::Type::Last);
+            const uint8_t lastEvent = std::to_underlying(Event::Type::Last);
 
             for (uint8_t i = 0; i < lastEvent; i++) {
                 Event::Type type = static_cast<Event::Type>(i);
@@ -494,9 +494,8 @@ bool EventTopic::isSubscribed() const {
         return false;
     }
 
-    const bool hasActiveSubscription = std::any_of(
-        _subscribedEvents.begin(),
-        _subscribedEvents.end(),
+    const bool hasActiveSubscription = std::ranges::any_of(
+        _subscribedEvents,
         [](const std::pair<const Event::Type, bool>& subscription) {
             return subscription.second;
     });

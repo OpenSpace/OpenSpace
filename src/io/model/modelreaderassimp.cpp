@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -140,8 +141,10 @@ namespace {
                     // Load compressed embedded texture
                     try {
                         textureEntry.texture = texture::loadTexture(
-                            static_cast<void*>(texture->pcData),
-                            texture->mWidth,
+                            std::span(
+                                reinterpret_cast<const std::byte*>(texture->pcData),
+                                texture->mWidth
+                            ),
                             2,
                             opengl::Texture::SamplerInit{
                                 .filter = opengl::Texture::FilterMode::AnisotropicMipMap
@@ -153,8 +156,8 @@ namespace {
                     }
                     catch (const texture::InvalidLoadException& e) {
                         LWARNING(std::format(
-                            "Could not load unsupported texture from '{}' with size "
-                            "'{}': Replacing with flashy color", e._memory, e._size
+                            "Could not load unsupported texture from memory with size "
+                            "'{}': Replacing with flashy color", e._memory.size()
                         ));
                         ModelMesh::generateDebugTexture(meshTexture);
                         textureArray.push_back(std::move(meshTexture));
@@ -240,6 +243,9 @@ namespace {
 
             // If entire texture is transparent, do not add it
             if (!isOpaque) {
+                LINFO(std::format(
+                    "Texture '{}' is fully transparent and is not used", path.C_Str()
+                ));
                 continue;
             }
 
@@ -261,7 +267,8 @@ namespace {
                   std::vector<modelgeometry::ModelGeometry::TextureEntry>& textureStorage,
                                                     std::filesystem::path& modelDirectory,
                                                                 bool forceRenderInvisible,
-                                                              bool notifyInvisibleDropped)
+                                                              bool notifyInvisibleDropped,
+                                                               bool& hasTextureLoadErrors)
     {
         std::vector<ModelMesh::Vertex> vertexArray;
         std::vector<unsigned int> indexArray;
@@ -388,6 +395,7 @@ namespace {
             );
 
             if (!success) {
+                hasTextureLoadErrors = true;
                 return ModelMesh(
                     std::move(vertexArray),
                     std::move(indexArray),
@@ -446,6 +454,7 @@ namespace {
             );
 
             if (!success) {
+                hasTextureLoadErrors = true;
                 return ModelMesh(
                     std::move(vertexArray),
                     std::move(indexArray),
@@ -495,6 +504,7 @@ namespace {
             );
 
             if (!success) {
+                hasTextureLoadErrors = true;
                 return ModelMesh(
                     std::move(vertexArray),
                     std::move(indexArray),
@@ -538,7 +548,8 @@ namespace {
                   std::vector<modelgeometry::ModelGeometry::TextureEntry>& textureStorage,
                                                                 bool forceRenderInvisible,
                                                               bool notifyInvisibleDropped,
-                                                    std::filesystem::path& modelDirectory)
+                                                    std::filesystem::path& modelDirectory,
+                                                               bool& hasTextureLoadErrors)
     {
         // Convert transform matrix of the node
         // Assimp stores matrixes in row major and glm stores matrixes in column major
@@ -584,7 +595,8 @@ namespace {
                 textureStorage,
                 modelDirectory,
                 forceRenderInvisible,
-                notifyInvisibleDropped
+                notifyInvisibleDropped,
+                hasTextureLoadErrors
             );
 
             // Don't render invisible meshes
@@ -707,7 +719,8 @@ namespace {
                 textureStorage,
                 forceRenderInvisible,
                 notifyInvisibleDropped,
-                modelDirectory
+                modelDirectory,
+                hasTextureLoadErrors
             );
         }
     }
@@ -808,6 +821,7 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderAssimp::loadModel(
     std::vector<ModelNode> nodeArray;
     std::vector<modelgeometry::ModelGeometry::TextureEntry> textureStorage;
     textureStorage.reserve(scene->mNumTextures);
+    bool hasTextureLoadErrors = false;
     processNode(
         *(scene->mRootNode),
         *scene,
@@ -817,15 +831,18 @@ std::unique_ptr<modelgeometry::ModelGeometry> ModelReaderAssimp::loadModel(
         textureStorage,
         forceRenderInvisible,
         notifyInvisibleDropped,
-        modelDirectory
+        modelDirectory,
+        hasTextureLoadErrors
     );
 
     // Return the ModelGeometry from the meshArray
-    return std::make_unique<modelgeometry::ModelGeometry>(
+    auto model = std::make_unique<modelgeometry::ModelGeometry>(
         std::move(nodeArray),
         std::move(textureStorage),
         std::move(modelAnimation)
     );
+    model->setHasTextureLoadErrors(hasTextureLoadErrors);
+    return model;
 }
 
 void ModelReaderAssimp::printModelTree(const std::filesystem::path& filepath) const {

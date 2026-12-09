@@ -34,6 +34,7 @@
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <memory>
+#include <string_view>
 
 namespace openspace {
 
@@ -56,8 +57,8 @@ public:
     bool isActive() const;
     int port() const;
     std::string password() const;
-    bool clientHasAccessWithoutPassword(const std::string& address) const;
-    bool clientIsBlocked(const std::string& address) const;
+    bool clientHasAccessWithoutPassword(std::string_view address) const;
+    bool clientIsBlocked(std::string_view address) const;
 
     io::SocketServer* server();
 

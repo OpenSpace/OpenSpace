@@ -28,6 +28,7 @@
 #include <openspace/engine/globals.h>
 #include <openspace/interaction/interactionhandler.h>
 #include <openspace/interaction/joystickinputstate.h>
+#include <format>
 
 namespace {
     const ImVec2 Size = ImVec2(350, 500);
@@ -63,12 +64,12 @@ void GuiJoystickComponent::render() {
         ImGui::Text("%s", "Axes");
         for (int j = 0; j < state.nAxes; j++) {
             float f = state.axes[j];
-            const std::string id = std::to_string(j) + "##" + state.name + "Axis";
+            const std::string id = std::format("{}##{}Axis", j, state.name);
             ImGui::SliderFloat(id.c_str(), &f, -1.f, 1.f);
         }
         ImGui::Text("%s", "Buttons");
         for (int j = 0; j < state.nButtons; j++) {
-            const std::string id = std::to_string(j) + "##" + state.name + "Button";
+            const std::string id = std::format("{}##{}Button", j, state.name);
             ImGui::RadioButton(
                 id.c_str(),
                 state.buttons[j] == JoystickAction::Press ||
@@ -86,12 +87,12 @@ void GuiJoystickComponent::render() {
     ImGui::Text("%s", "Axes");
     for (int i = 0; i < joystickStates.numAxes(); i++) {
         float f = joystickStates.axis("", i);
-        const std::string id = std::to_string(i) + "##" + "TotalAxis";
+        const std::string id = std::format("{}##TotalAxis", i);
         ImGui::SliderFloat(id.c_str(), &f, -1.f, 1.f);
     }
     ImGui::Text("%s", "Buttons");
     for (int i = 0; i < joystickStates.numButtons(); i++) {
-        const std::string id = std::to_string(i) + "##" + "TotalButton";
+        const std::string id = std::format("{}##TotalButton", i);
         ImGui::RadioButton(
             id.c_str(),
             joystickStates.button("", i, JoystickAction::Press) ||

@@ -98,7 +98,7 @@ void create() {
     ZoneScoped;
 
 #ifdef WIN32
-    std::fill(DataStorage.begin(), DataStorage.end(), std::byte(0));
+    std::ranges::fill(DataStorage, std::byte(0));
     std::byte* currentPos = DataStorage.data();
 #else // ^^^^ WIN32 / !WIN32 vvvv
     std::byte* currentPos = nullptr;

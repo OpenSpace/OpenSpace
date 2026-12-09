@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -44,11 +45,7 @@ namespace {
                     const std::array<std::string_view, SIZE>& keyAlternativesArray,
                     std::optional<const PropertyInfo> propInfo = std::nullopt)
     {
-        auto it = std::find(
-            keyAlternativesArray.begin(),
-            keyAlternativesArray.end(),
-            key
-        );
+        auto it = std::ranges::find(keyAlternativesArray, key);
         if (it != keyAlternativesArray.end()) {
             return true;
         }
@@ -459,16 +456,16 @@ GeoJsonProperties::GeoJsonProperties()
     addProperty(performShading);
 
     altitudeModeOption.addOptions({
-        { static_cast<int>(AltitudeMode::Absolute), "Absolute" },
-        { static_cast<int>(AltitudeMode::RelativeToGround), "Relative to Ground" }
+        { std::to_underlying(AltitudeMode::Absolute), "Absolute" },
+        { std::to_underlying(AltitudeMode::RelativeToGround), "Relative to Ground" }
         // TODO: add ClampToGround
-        //{ static_cast<int>(AltitudeMode::ClampToGround), "Clamp to Ground" }
+        //{ std::to_underlying(AltitudeMode::ClampToGround), "Clamp to Ground" }
     });
     addProperty(altitudeModeOption);
 
     pointAnchorOption.addOptions({
-        { static_cast<int>(PointTextureAnchor::Bottom), "Bottom" },
-        { static_cast<int>(PointTextureAnchor::Center), "Center" }
+        { std::to_underlying(PointTextureAnchor::Bottom), "Bottom" },
+        { std::to_underlying(PointTextureAnchor::Center), "Center" }
     });
     addProperty(pointAnchorOption);
 

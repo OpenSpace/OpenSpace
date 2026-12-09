@@ -25,6 +25,7 @@
 #include <modules/telemetry/include/telemetrybase.h>
 
 #include <modules/opensoundcontrol/include/opensoundcontrolconnection.h>
+#include <memory>
 
 namespace {
     using namespace openspace;
@@ -48,7 +49,7 @@ TelemetryBase::TelemetryBase(PropertyOwner::PropertyOwnerInfo info,
     : PropertyOwner(info)
     , _identifier(info.identifier)
     , _enabled(EnabledInfo)
-    , _connection(new OpenSoundControlConnection(ip, port))
+    , _connection(std::make_unique<OpenSoundControlConnection>(ip, port))
 {
     addProperty(_enabled);
     _enabled.onChange([this]() {
@@ -61,7 +62,6 @@ TelemetryBase::TelemetryBase(PropertyOwner::PropertyOwnerInfo info,
 
 TelemetryBase::~TelemetryBase() {
     stop();
-    delete _connection;
 }
 
 void TelemetryBase::update(const Camera* camera) {

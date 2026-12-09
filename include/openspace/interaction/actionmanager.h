@@ -27,6 +27,7 @@
 
 #include <openspace/interaction/action.h>
 #include <openspace/misc/boolean.h>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -40,7 +41,7 @@ public:
     BooleanType(ShouldBeSynchronized);
     BooleanType(ShouldBeLogged);
 
-    bool hasAction(const std::string& identifier) const;
+    bool hasAction(std::string_view identifier) const;
     void registerAction(Action action);
     void removeAction(const std::string& identifier);
     const Action& action(const std::string& identifier) const;

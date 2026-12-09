@@ -338,14 +338,13 @@ void WwtDataHandler::loadImages(const std::string& root,
         imageVector.push_back(img);
     }
     // Sort
-    std::sort(imageVector.begin(), imageVector.end(),
-        [](const ImageData& lhs, const ImageData& rhs) {
-            return lhs.name < rhs.name;
-        }
+    std::ranges::sort(
+        imageVector,
+        [](const ImageData& lhs, const ImageData& rhs) { return lhs.name < rhs.name; }
     );
     // Set the identifiers to the correct order
     for (size_t i = 0; i < imageVector.size(); i++) {
-        _images[imageVector[i].imageUrl].identifier = std::to_string(i);
+        _images[imageVector[i].imageUrl].identifier = std::format("{}", i);
     }
 
     LINFO(std::format("Loaded {} WorldWide Telescope images", _images.size()));

@@ -36,6 +36,7 @@
 #include <glm/gtx/color_space.hpp>
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <optional>
 #include <random>
@@ -199,9 +200,8 @@ ScreenSpaceSkyBrowser::ScreenSpaceSkyBrowser(const Dictionary& dictionary)
 
     _placement.useRadiusAzimuthElevation.onChange(
         [this]() {
-            std::for_each(
-                _displayCopies.begin(),
-                _displayCopies.end(),
+            std::ranges::for_each(
+                _displayCopies,
                 [this](std::unique_ptr<Vec3Property>& copy) {
                     if (_placement.useRadiusAzimuthElevation) {
                         *copy = sphericalToRae(cartesianToSpherical(copy->value()));
@@ -286,14 +286,14 @@ void ScreenSpaceSkyBrowser::addDisplayCopy(const glm::vec3& raePosition, int nCo
         const glm::vec3 position = raePosition + glm::vec3(0.f, azimuth, 0.f);
         // @TODO(abock) I think the lifetime for this string is a bit tricky. I don't
         // think it will live long enough to be actually usable
-        const std::string idDisplayCopy = "DisplayCopy" + std::to_string(start + i);
+        const std::string idDisplayCopy = std::format("DisplayCopy{}", start + i);
         info.identifier = idDisplayCopy;
         info.defaults.value = position;
         _displayCopies.push_back(std::make_unique<Vec3Property>(info));
         BoolPropertyInfo showInfo = DisplayCopyShowInfo;
         // @TODO(abock) I think the lifetime for this string is a bit tricky. I don't
         // think it will live long enough to be actually usable
-        const std::string idDispCpyVis = "ShowDisplayCopy" + std::to_string(start + i);
+        const std::string idDispCpyVis = std::format("ShowDisplayCopy{}", start + i);
         showInfo.identifier = idDispCpyVis;
         _showDisplayCopies.push_back(std::make_unique<BoolProperty>(showInfo));
         addProperty(_displayCopies.back().get());

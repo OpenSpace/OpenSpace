@@ -26,6 +26,7 @@
 
 #include <openspace/documentation/documentationengine.h>
 #include <openspace/util/factorymanager.h>
+#include <algorithm>
 
 using namespace openspace;
 
@@ -50,9 +51,8 @@ namespace {
 
             if (rv) {
                 const std::vector<Documentation>& doc = DocEng.documentations();
-                auto it = std::find_if(
-                    doc.begin(),
-                    doc.end(),
+                auto it = std::ranges::find_if(
+                    doc,
                     [rv](const Documentation& d) { return d.id == rv->identifier; }
                 );
 
@@ -93,9 +93,8 @@ namespace {
 
             TemplateFactoryBase* f = factoryInfo.factory.get();
             // Add documentation about base class
-            auto factoryDoc = std::find_if(
-                docs.begin(),
-                docs.end(),
+            auto factoryDoc = std::ranges::find_if(
+                docs,
                 [&factoryInfo](const Documentation& d) {
                     return d.name == factoryInfo.name;
                 }
@@ -116,9 +115,8 @@ namespace {
 
             const std::vector<std::string>& registeredClasses = f->registeredClasses();
             for (const std::string& c : registeredClasses) {
-                auto it = std::find_if(
-                    docs.begin(),
-                    docs.end(),
+                auto it = std::ranges::find_if(
+                    docs,
                     [&c](const Documentation& d) { return d.name == c; }
                 );
                 if (it != docs.end()) {

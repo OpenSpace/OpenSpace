@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__
 
 #include <QWidget>
 
@@ -260,4 +260,4 @@ private:
     const IdentifierRegistry* _registry = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__

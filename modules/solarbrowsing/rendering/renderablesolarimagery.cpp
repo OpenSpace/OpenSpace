@@ -46,6 +46,7 @@
 #include <openspace/util/distanceconstants.h>
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
+#include <algorithm>
 #include <fstream>
 #include <string_view>
 
@@ -297,9 +298,8 @@ RenderableSolarImagery::RenderableSolarImagery(const Dictionary& dictionary)
     _imageMetadataMap = loadImageMetadata(p.imageDirectory);
     _tfMap = loadTransferFunctions(p.imageDirectory, _imageMetadataMap);
 
-    const bool hasData = std::any_of(
-        _imageMetadataMap.begin(),
-        _imageMetadataMap.end(),
+    const bool hasData = std::ranges::any_of(
+        _imageMetadataMap,
         [](const std::pair<const InstrumentName, Timeline<ImageMetadata>>& p) {
             return p.second.nKeyframes() > 0;
         }
@@ -356,9 +356,8 @@ RenderableSolarImagery::RenderableSolarImagery(const Dictionary& dictionary)
         const std::vector<OptionProperty::Option>& options =
             _activeInstruments.options();
 
-        auto it = std::find_if(
-            options.begin(),
-            options.end(),
+        auto it = std::ranges::find_if(
+            options,
             [this](const OptionProperty::Option& option) {
                 return option.description == _currentActiveInstrument;
             }
@@ -850,9 +849,8 @@ void RenderableSolarImagery::requestPredictiveFrames(
     const std::deque<Keyframe<ImageMetadata>>& keyframes = timeline.keyframes();
 
     // Find the current keyframe iterator
-    auto currentIt = std::find_if(
-        keyframes.begin(),
-        keyframes.end(),
+    auto currentIt = std::ranges::find_if(
+        keyframes,
         [keyframe](const Keyframe<ImageMetadata>& kf) { return &kf == keyframe; }
     );
 

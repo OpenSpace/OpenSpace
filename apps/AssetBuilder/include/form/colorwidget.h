@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___COLORWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___COLORWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___COLORWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___COLORWIDGET___H__
 
 #include "form/matrixwidget.h"
 
@@ -54,4 +54,4 @@ private:
     QPushButton* _swatchButton = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___COLORWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___COLORWIDGET___H__

@@ -167,7 +167,7 @@ bool RenderableDataCygnet::updateTexture() {
     const std::vector<std::string>& options = _dataOptions.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);
@@ -231,8 +231,7 @@ bool RenderableDataCygnet::updateTextureResource() {
         return false;
     }
 
-    _dataBuffer = std::string(dataFile.buffer, dataFile.size);
-    delete[] dataFile.buffer;
+    _dataBuffer = std::string(dataFile.buffer.begin(), dataFile.buffer.end());
 
     return true;
 }
@@ -251,7 +250,7 @@ void RenderableDataCygnet::setTextureUniforms() {
     const std::vector<std::string>& options = _dataOptions.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         const int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);
@@ -269,7 +268,7 @@ void RenderableDataCygnet::setTextureUniforms() {
     for (int option : selectedOptionsIndices) {
         if (_textures[option]) {
             txUnits[j].bind(*_textures[option]);
-            _shader->setUniform("textures[" + std::to_string(j) + "]", txUnits[j]);
+            _shader->setUniform(std::format("textures[{}]", j), txUnits[j]);
 
             j++;
             if (j >= MaxTextures) {
@@ -296,10 +295,7 @@ void RenderableDataCygnet::setTextureUniforms() {
         for (int option : selectedOptionsIndices) {
             if (static_cast<int>(_transferFunctions.size()) >= option) {
                 tfUnits[j].bind(_transferFunctions[option].texture());
-                _shader->setUniform(
-                    "transferFunctions[" + std::to_string(j) + "]",
-                    tfUnits[j]
-                );
+                _shader->setUniform(std::format("transferFunctions[{}]", j), tfUnits[j]);
 
                 j++;
                 if (j >= MaxTextures) {

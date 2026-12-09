@@ -363,14 +363,18 @@ glm::dmat4 Renderable::calcModelTransform(const RenderData& data,
 glm::dmat4 Renderable::calcModelViewTransform(const RenderData& data,
                                     const std::optional<glm::dmat4>& modelTransform) const
 {
-    const glm::dmat4 modelMatrix = modelTransform.value_or(calcModelTransform(data));
+    // Not using `value_or` as its argument would be evaluated even if a transform exists
+    const glm::dmat4 modelMatrix =
+        modelTransform.has_value() ? *modelTransform : calcModelTransform(data);
     return data.camera.combinedViewMatrix() * modelMatrix;
 }
 
 glm::dmat4 Renderable::calcModelViewProjectionTransform(const RenderData& data,
                                     const std::optional<glm::dmat4>& modelTransform) const
 {
-    const glm::dmat4& modelMatrix = modelTransform.value_or(calcModelTransform(data));
+    // Not using `value_or` as its argument would be evaluated even if a transform exists
+    const glm::dmat4 modelMatrix =
+        modelTransform.has_value() ? *modelTransform : calcModelTransform(data);
     const glm::dmat4 viewMatrix = data.camera.combinedViewMatrix();
     const glm::dmat4 projectionMatrix = data.camera.projectionMatrix();
     return glm::dmat4(projectionMatrix * viewMatrix * modelMatrix);
@@ -392,6 +396,14 @@ std::tuple<glm::dmat4, glm::dmat4, glm::dmat4> Renderable::calcAllTransforms(
         modelViewTransform,
         modelViewProjectionTransform
     };
+}
+
+float Renderable::nearClipW(const glm::dmat4& modelViewTransform) {
+    constexpr double NearClipFraction = 1e-3;
+    // Based on the distance to the model origin, but applied to all of the geometry.
+    // Parts of the geometry that are closer to the camera than this are clipped
+    const double distance = glm::length(glm::dvec3(modelViewTransform[3]));
+    return static_cast<float>(NearClipFraction * distance);
 }
 
 } // namespace openspace

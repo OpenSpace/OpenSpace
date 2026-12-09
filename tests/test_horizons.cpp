@@ -39,72 +39,45 @@ using json = nlohmann::json;
 
 namespace {
 
-    // Struct to hold the data for some of the tests
-    struct HorizonsTestData {
-        std::string observer;
-        std::string target;
-        std::string start;
-        std::string stop;
-        std::string step;
-        std::string unit;
-    };
-
     // Avoid repetitive code by using these functions
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    void testHorizonsAnswer(const HorizonsTestData& data, HorizonsType type,
-        const std::filesystem::path& filePath,
-        HorizonsResultCode expectedAnswerCode)
-    {
-        const std::string url = constructHorizonsUrl(
-            type,
-            data.target,
-            data.observer,
-            data.start,
-            data.stop,
-            data.step,
-            data.unit
-        );
-        const json answer = sendHorizonsRequest(url, filePath);
-        HorizonsResultCode code = isValidHorizonsAnswer(answer);
-        CHECK(code == expectedAnswerCode);
-
-        CHECK(std::filesystem::is_regular_file(filePath));
-        std::filesystem::remove(filePath);
-        CHECK(!std::filesystem::is_regular_file(filePath));
+    // The responses in `horizonsTest/responses` were downloaded from the JPL Horizons
+    // API using the URLs created by `constructHorizonsUrl` with the request parameters
+    // listed in each test. They are stored locally to avoid depending on the API
+    std::filesystem::path responsePath(std::string_view name) {
+        return absPath("${TESTDIR}/horizonsTest/responses") / name;
     }
 
-    void testHorizonsAnswerAndResult(const HorizonsTestData& data, HorizonsType type,
-        const std::filesystem::path& filePath,
-        HorizonsResultCode expectedAnswerCode,
-        HorizonsResultCode expectedResultCode,
-        bool shouldDeleteFile = true)
+    void testHorizonsAnswer(const std::filesystem::path& responseFile,
+                            HorizonsResultCode expectedAnswerCode)
     {
-        const std::string url = constructHorizonsUrl(
-            type,
-            data.target,
-            data.observer,
-            data.start,
-            data.stop,
-            data.step,
-            data.unit
-        );
-        json answer = sendHorizonsRequest(url, filePath);
+        REQUIRE(std::filesystem::is_regular_file(responseFile));
+        const json answer = convertHorizonsDownloadToJson(responseFile);
+        HorizonsResultCode code = isValidHorizonsAnswer(answer);
+        CHECK(code == expectedAnswerCode);
+    }
+
+    void testHorizonsAnswerAndResult(const std::filesystem::path& responseFile,
+                                     const std::filesystem::path& filePath,
+                                     HorizonsResultCode expectedAnswerCode,
+                                     HorizonsResultCode expectedResultCode)
+    {
+        REQUIRE(std::filesystem::is_regular_file(responseFile));
+        const json answer = convertHorizonsDownloadToJson(responseFile);
         HorizonsResultCode answerCode = isValidHorizonsAnswer(answer);
         CHECK(answerCode == expectedAnswerCode);
 
         // Extract the result from the json object and test it
         auto result = answer.find("result");
-        CHECK(result != answer.end());
+        REQUIRE(result != answer.end());
 
         const HorizonsFile horizonsFile(filePath, result->get<std::string>());
         HorizonsResultCode resultCode = isValidHorizonsFile(horizonsFile.file());
         CHECK(resultCode == expectedResultCode);
 
         CHECK(std::filesystem::is_regular_file(filePath));
-        if (shouldDeleteFile) {
-            std::filesystem::remove(filePath);
-            CHECK(!std::filesystem::is_regular_file(filePath));
-        }
+        std::filesystem::remove(filePath);
+        CHECK(!std::filesystem::is_regular_file(filePath));
     }
 
     void testReadingHorizons(HorizonsType type, const std::filesystem::path& filePath,
@@ -160,152 +133,92 @@ namespace {
 TEST_CASE("HorizonsFile: Space module", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
     CHECK(true);
-    LINFOC("test_horizons", "Downloading Horizons test data ...");
 #else // ^^^^ OPENSPACE_MODULE_SPACE_ENABLED // !OPENSPACE_MODULE_SPACE_ENABLED vvvv
     LERRORC("test_horizons", "These tests requires the Space module to be enabled");
     CHECK(false);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
-// Test Horizons requests and error handling
+// Test Horizons responses and error handling
 // Test the errors that are captured by the error field in the json result
 TEST_CASE("HorizonsFile: File size too large", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "-74"; // MRO
-    data.start = "2005-08-13 00:00:00";
-    data.stop = "2022-07-01 00:00:00";
-    data.step = "1";
-    data.unit = "m";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_1.hrz"
-    );
+    // Request: observer "@ssb", target "-74" (MRO), 2005-08-13 00:00:00 to
+    // 2022-07-01 00:00:00, step "1 m"
     const HorizonsResultCode expectedAnswerCode = HorizonsResultCode::ErrorSize;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
-    testHorizonsAnswer(data, type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errorsize_vector.json"), expectedAnswerCode);
 
     // Test Observer format
-    type = HorizonsType::Observer;
-    testHorizonsAnswer(data, type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errorsize_observer.json"), expectedAnswerCode);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
 TEST_CASE("HorizonsFile: Time steps too large", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "-74"; // MRO
-    data.start = "2005-08-13 00:00:00";
-    data.stop = "2022-07-01 00:00:00";
-    data.step = "1111111111";
-    data.unit = "d";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_2.hrz"
-    );
+    // Request: observer "@ssb", target "-74" (MRO), 2005-08-13 00:00:00 to
+    // 2022-07-01 00:00:00, step "1111111111 d"
     const HorizonsResultCode expectedAnswerCode = HorizonsResultCode::ErrorSpan;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
-    testHorizonsAnswer(data, type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errorspan_vector.json"), expectedAnswerCode);
 
     // Test Observer format
-    type = HorizonsType::Observer;
-    testHorizonsAnswer(data,type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errorspan_observer.json"), expectedAnswerCode);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
 TEST_CASE("HorizonsFile: Outside available time range", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "Tesla";
-    data.start = "1950-05-19 00:00:00";
-    data.stop = "2000-05-19 00:00:00";
-    data.step = "1";
-    data.unit = "d";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_3.hrz"
-    );
+    // Request: observer "@ssb", target "Tesla", 1950-05-19 00:00:00 to
+    // 2000-05-19 00:00:00, step "1 d"
     const HorizonsResultCode expectedAnswerCode = HorizonsResultCode::ErrorTimeRange;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
-    testHorizonsAnswer(data, type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errortimerange_vector.json"), expectedAnswerCode);
 
     // Test Observer format
-    type = HorizonsType::Observer;
-    testHorizonsAnswer(data, type, filePath, expectedAnswerCode);
+    testHorizonsAnswer(responsePath("errortimerange_observer.json"), expectedAnswerCode);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
 TEST_CASE("HorizonsFile: No observer", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "abcdefghijkl";
-    data.target = "Tesla";
-    data.start = "2021-05-19 00:00:00";
-    data.stop = "2022-05-19 00:00:00";
-    data.step = "1";
-    data.unit = "d";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_4.hrz"
-    );
+    // Request: observer "abcdefghijkl", target "Tesla", 2021-05-19 00:00:00 to
+    // 2022-05-19 00:00:00, step "1 d"
     const HorizonsResultCode answer = HorizonsResultCode::ErrorNoObserver;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
-    testHorizonsAnswer(data, type, filePath, answer);
+    testHorizonsAnswer(responsePath("errornoobserver_vector.json"), answer);
 
     // Test Observer format
-    type = HorizonsType::Observer;
-    testHorizonsAnswer(data, type, filePath, answer);
+    testHorizonsAnswer(responsePath("errornoobserver_observer.json"), answer);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
 TEST_CASE("HorizonsFile: Observer and target same", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "500@4"; // Mars barycenter
-    data.target = "4";       // Mars barycenter
-    data.start = "2021-05-19 00:00:00";
-    data.stop = "2022-05-19 00:00:00";
-    data.step = "1";
-    data.unit = "d";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_5.hrz"
-    );
+    // Request: observer "500@4" (Mars barycenter), target "4" (Mars barycenter),
+    // 2021-05-19 00:00:00 to 2022-05-19 00:00:00, step "1 d"
     const HorizonsResultCode answer = HorizonsResultCode::ErrorObserverTargetSame;
 
     // This test is only for Observer type format
-    const HorizonsType type = HorizonsType::Observer;
-    testHorizonsAnswer(data, type, filePath, answer);
+    testHorizonsAnswer(responsePath("errorobservertargetsame_observer.json"), answer);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
 TEST_CASE("HorizonsFile: Multiple observer stations", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "l2";
-    data.target = "Tesla";
-    data.start = "2021-05-19 00:00:00";
-    data.stop = "2022-05-19 00:00:00";
-    data.step = "1";
-    data.unit = "d";
-    const std::filesystem::path filePath = absPath(
-        "${TESTDIR}/horizonsTest/horizonstest_6.hrz"
-    );
+    // Request: observer "l2", target "Tesla", 2021-05-19 00:00:00 to
+    // 2022-05-19 00:00:00, step "1 d"
     const HorizonsResultCode answer = HorizonsResultCode::MultipleObserverStations;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
-    testHorizonsAnswer(data, type, filePath, answer);
+    testHorizonsAnswer(responsePath("multipleobserverstations_vector.json"), answer);
 
     // Test Observer format
-    type = HorizonsType::Observer;
-    testHorizonsAnswer(data, type, filePath, answer);
+    testHorizonsAnswer(responsePath("multipleobserverstations_observer.json"), answer);
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
 
@@ -313,13 +226,8 @@ TEST_CASE("HorizonsFile: Multiple observer stations", "[horizonsfile]") {
 // Test errors that are nat captured by the error field in the json result
 TEST_CASE("HorizonsFile: Multiple observers", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@mars";
-    data.target = "Tesla";
-    data.start = "2021-05-19 00:00:00";
-    data.stop = "2022-05-19 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@mars", target "Tesla", 2021-05-19 00:00:00 to
+    // 2022-05-19 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_7.hrz"
     );
@@ -327,20 +235,16 @@ TEST_CASE("HorizonsFile: Multiple observers", "[horizonsfile]") {
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::MultipleObserver;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipleobservers_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipleobservers_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -350,13 +254,8 @@ TEST_CASE("HorizonsFile: Multiple observers", "[horizonsfile]") {
 
 TEST_CASE("HorizonsFile: No target", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "abcdefghijkl";
-    data.start = "2021-05-20 00:00:00";
-    data.stop = "2022-05-20 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@ssb", target "abcdefghijkl", 2021-05-20 00:00:00 to
+    // 2022-05-20 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_8.hrz"
     );
@@ -364,20 +263,16 @@ TEST_CASE("HorizonsFile: No target", "[horizonsfile]") {
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::ErrorNoTarget;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("errornotarget_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("errornotarget_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -387,13 +282,8 @@ TEST_CASE("HorizonsFile: No target", "[horizonsfile]") {
 
 TEST_CASE("HorizonsFile: Multiple targets (major bodies)", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "mars";
-    data.start = "2021-05-20 00:00:00";
-    data.stop = "2022-05-20 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@ssb", target "mars", 2021-05-20 00:00:00 to
+    // 2022-05-20 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_9.hrz"
     );
@@ -401,20 +291,16 @@ TEST_CASE("HorizonsFile: Multiple targets (major bodies)", "[horizonsfile]") {
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::MultipleTarget;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsmajor_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsmajor_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -424,13 +310,8 @@ TEST_CASE("HorizonsFile: Multiple targets (major bodies)", "[horizonsfile]") {
 
 TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 1)", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "DES = 141P;";
-    data.start = "2021-05-20 00:00:00";
-    data.stop = "2022-05-20 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@ssb", target "DES = 141P;", 2021-05-20 00:00:00 to
+    // 2022-05-20 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_10.hrz"
     );
@@ -438,20 +319,16 @@ TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 1)", "[horizonsfile
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::MultipleTarget;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsminor1_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsminor1_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -461,13 +338,8 @@ TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 1)", "[horizonsfile
 
 TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 2)", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "borisov";
-    data.start = "2021-05-20 00:00:00";
-    data.stop = "2022-05-20 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@ssb", target "borisov", 2021-05-20 00:00:00 to
+    // 2022-05-20 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_11.hrz"
     );
@@ -475,20 +347,16 @@ TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 2)", "[horizonsfile
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::MultipleTarget;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsminor2_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipletargetsminor2_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -498,13 +366,8 @@ TEST_CASE("HorizonsFile: Multiple targets (minor bodies case 2)", "[horizonsfile
 
 TEST_CASE("HorizonsFile: Detect multiple observers or targets", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@l2";
-    data.target = "90001048"; // 141P Machholz 2 epoch 2019
-    data.start = "2021-05-23 00:00:00";
-    data.stop = "2022-05-23 00:00:00";
-    data.step = "1";
-    data.unit = "d";
+    // Request: observer "@l2", target "90001048" (141P Machholz 2 epoch 2019),
+    // 2021-05-23 00:00:00 to 2022-05-23 00:00:00, step "1 d"
     const std::filesystem::path filePath = absPath(
         "${TESTDIR}/horizonsTest/horizonstest_12.hrz"
     );
@@ -512,20 +375,16 @@ TEST_CASE("HorizonsFile: Detect multiple observers or targets", "[horizonsfile]"
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::MultipleObserver;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipleobserversortargets_vector.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("multipleobserversortargets_observer.json"),
         filePath,
         expectedAnswerCode,
         expectedResultCode
@@ -535,13 +394,8 @@ TEST_CASE("HorizonsFile: Detect multiple observers or targets", "[horizonsfile]"
 
 TEST_CASE("HorizonsFile: Valid request and response", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
-    HorizonsTestData data;
-    data.observer = "@ssb";
-    data.target = "Tesla";
-    data.start = "2022-05-22 00:00:00";
-    data.stop = "2022-05-23 00:00:00";
-    data.step = "12";
-    data.unit = "h";
+    // Request: observer "@ssb", target "Tesla", 2022-05-22 00:00:00 to
+    // 2022-05-23 00:00:00, step "12 h"
     const std::filesystem::path filePathVector = absPath(
         "${TESTDIR}/horizonsTest/validVectorFile.hrz"
     );
@@ -552,25 +406,19 @@ TEST_CASE("HorizonsFile: Valid request and response", "[horizonsfile]") {
     const HorizonsResultCode expectedResultCode = HorizonsResultCode::Valid;
 
     // Test Vector format
-    HorizonsType type = HorizonsType::Vector;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("valid_vector.json"),
         filePathVector,
         expectedAnswerCode,
-        expectedResultCode,
-        false
+        expectedResultCode
     );
 
     // Test Observer format
-    type = HorizonsType::Observer;
     testHorizonsAnswerAndResult(
-        data,
-        type,
+        responsePath("valid_observer.json"),
         filePathObserver,
         expectedAnswerCode,
-        expectedResultCode,
-        false
+        expectedResultCode
     );
 #endif // OPENSPACE_MODULE_SPACE_ENABLED
 }
@@ -737,12 +585,20 @@ TEST_CASE("HorizonsFile: Parsing multiple matching stations", "[horizonsfile]") 
 }
 
 
-// Test reading of data and compare a recent request with a stored file
+// Test reading of data from a stored response
 TEST_CASE("HorizonsFile: Reading Vector data from request", "[horizonsfile]") {
 #ifdef OPENSPACE_MODULE_SPACE_ENABLED
     const HorizonsType type = HorizonsType::Vector;
     const std::filesystem::path filePathVector =
         absPath("${TESTDIR}/horizonsTest/validVectorFile.hrz");
+
+    // Write the result of the stored response into the file that is read
+    const json answer =
+        convertHorizonsDownloadToJson(responsePath("valid_vector.json"));
+    const HorizonsFile horizonsFile(
+        filePathVector,
+        answer.at("result").get<std::string>()
+    );
 
     const double t0 = 706449669.18513119;
     const double x0 = -126367222949.377166748;
@@ -777,6 +633,14 @@ TEST_CASE("HorizonsFile: Reading Observer data from request", "[horizonsfile]") 
     const HorizonsType type = HorizonsType::Observer;
     const std::filesystem::path filePathObserver =
         absPath("${TESTDIR}/horizonsTest/validObserverFile.hrz");
+
+    // Write the result of the stored response into the file that is read
+    const json answer =
+        convertHorizonsDownloadToJson(responsePath("valid_observer.json"));
+    const HorizonsFile horizonsFile(
+        filePathObserver,
+        answer.at("result").get<std::string>()
+    );
 
     const double t0 = 706449669.18513119;
     const double x0 = -126358694845.7201385498;

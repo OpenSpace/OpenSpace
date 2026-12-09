@@ -618,6 +618,8 @@ check_files(
   [
     basePath + 'modules/**/ext/**/*.h',
     basePath + 'modules/**/node_modules/**/*.h',
+    basePath + 'modules/molecule/shaders/**/*.h',
+    basePath + 'modules/solarbrowsing/util/format_defs.h',
     basePath + 'modules/webbrowser/resource.h'
   ],
   'openspace_module',
@@ -661,7 +663,10 @@ if not is_silent_mode:
 
 check_files(
   [basePath + 'src/**/*.cpp'],
-  [basePath + 'src/**/*_codegen.cpp'],
+  [
+    basePath + 'src/**/*_codegen.cpp',
+    basePath + 'src/misc/levmarqsolver.cpp'
+  ],
   'openspace_core',
   check_source_file
 )

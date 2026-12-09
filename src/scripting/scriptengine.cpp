@@ -92,15 +92,15 @@ namespace {
         if (name.empty() || ::isdigit(static_cast<unsigned char>(name.front()))) {
             return false;
         }
-        return std::all_of(
-            name.begin(),
-            name.end(),
+        return std::ranges::all_of(
+            name,
             [](char c) { return ::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
         );
     }
 
-    // Constructor for factory objects, e.g. `Renderable.RenderableGlobe()`. The registered
-    // class name is the first upvalue. Returns a new table with only the `Type` key set
+    // Constructor for factory objects, e.g. `Renderable.RenderableGlobe()`. The
+    // registered class name is the first upvalue. Returns a new table with only the
+    // `Type` key set
     int createFactoryObject(lua_State* L) {
         const char* type = lua_tostring(L, lua_upvalueindex(1));
         if (lua_gettop(L) != 0) {
@@ -120,7 +120,8 @@ namespace {
             return;
         }
 
-        for (const FactoryManager::FactoryInfo& info : FactoryManager::ref().factories()) {
+        for (const FactoryManager::FactoryInfo& info : FactoryManager::ref().factories())
+        {
             if (!isLuaIdentifier(info.name)) {
                 continue;
             }
@@ -189,7 +190,7 @@ void ScriptEngine::deinitialize() {
 
     _registeredLibraries.clear();
     for (const RepeatedScriptInfo& info : _repeatedScripts) {
-        if (info.postScript.empty()) {
+        if (!info.postScript.empty()) {
             queueScript(info.postScript, info.shouldBeLogged);
         }
     }
@@ -227,14 +228,9 @@ lua::LuaState* ScriptEngine::luaState() {
 void ScriptEngine::addLibrary(LuaLibrary library) {
     ZoneScoped;
 
-    auto sortFunc = [](const LuaLibrary::Function& lhs, const LuaLibrary::Function& rhs) {
-        return lhs.name < rhs.name;
-    };
-
     // Do we have a library with the same name as the incoming one
-    const auto it = std::find_if(
-        _registeredLibraries.begin(),
-        _registeredLibraries.end(),
+    const auto it = std::ranges::find_if(
+        _registeredLibraries,
         [&library](const LuaLibrary& lib) { return lib.name == library.name; }
     );
 
@@ -247,15 +243,18 @@ void ScriptEngine::addLibrary(LuaLibrary library) {
     }
 
     // If not, we can add it after we sorted it
-    std::sort(library.functions.begin(), library.functions.end(), sortFunc);
+    std::ranges::sort(
+        library.functions,
+        std::ranges::less{},
+        &LuaLibrary::Function::name
+    );
     _registeredLibraries.push_back(std::move(library));
-    std::sort(_registeredLibraries.begin(), _registeredLibraries.end());
+    std::ranges::sort(_registeredLibraries, std::ranges::less{}, &LuaLibrary::name);
 }
 
 bool ScriptEngine::hasLibrary(const std::string& name) {
-    const auto it = std::find_if(
-        _registeredLibraries.begin(),
-        _registeredLibraries.end(),
+    const auto it = std::ranges::find_if(
+        _registeredLibraries,
         [name](const LuaLibrary& i) { return i.name == name; }
     );
     return (it != _registeredLibraries.end());
@@ -580,13 +579,17 @@ void ScriptEngine::writeLog(const std::string& script) {
 
             LDEBUG(std::format("Using script log file '{}'", _logFilename));
 
-            // Test file and clear previous input
-            std::ofstream file(_logFilename, std::ofstream::out | std::ofstream::trunc);
+            // Clear previous input and keep the file open for all subsequent scripts
+            _logFile = std::ofstream(
+                _logFilename,
+                std::ofstream::out | std::ofstream::trunc
+            );
 
-            if (!file.good()) {
+            if (!_logFile.good()) {
                 LERROR(std::format(
                     "Could not open file '{}' for logging scripts", _logFilename
                 ));
+                _logScripts = false;
                 return;
             }
         }
@@ -596,20 +599,15 @@ void ScriptEngine::writeLog(const std::string& script) {
         }
     }
 
-    // Simple text output to logfile
-    std::ofstream file(_logFilename, std::ofstream::app);
-    if (!file.good()) {
-        LERROR(std::format("Could not open file '{}' for logging scripts", _logFilename));
-        return;
-    }
-
-    file << script << '\n';
+    // Flush after every script so that the log is complete even if the application
+    // crashes
+    _logFile << script << "\n" << std::flush;
 }
 
 void ScriptEngine::preSync(bool isMaster) {
     ZoneScoped;
 
-    const std::unique_lock lock(_clientScriptsMutex);
+    const std::scoped_lock lock(_clientScriptsMutex);
     if (isMaster) {
         while (!_incomingScripts.empty()) {
             Script item = std::move(_incomingScripts.front());
@@ -638,7 +636,7 @@ void ScriptEngine::preSync(bool isMaster) {
         while (!_incomingScripts.empty()) {
             Script item = std::move(_incomingScripts.front());
             _incomingScripts.pop();
-            _clientScriptQueue.push(item.code);
+            _clientScriptQueue.push(std::move(item));
         }
     }
 }
@@ -657,14 +655,14 @@ void ScriptEngine::encode(SyncBuffer* syncBuffer) {
 void ScriptEngine::decode(SyncBuffer* syncBuffer) {
     ZoneScoped;
 
-    const std::unique_lock lock(_clientScriptsMutex);
+    const std::scoped_lock lock(_clientScriptsMutex);
     size_t nScripts;
     syncBuffer->decode(nScripts);
 
     for (size_t i = 0; i < nScripts; i++) {
         std::string script;
         syncBuffer->decode(script);
-        _clientScriptQueue.push(std::move(script));
+        _clientScriptQueue.push({ .code = std::move(script) });
     }
 }
 
@@ -685,11 +683,14 @@ void ScriptEngine::postSync(bool isMaster) {
         }
     }
     else {
-        const std::unique_lock lock(_clientScriptsMutex);
+        const std::scoped_lock lock(_clientScriptsMutex);
         while (!_clientScriptQueue.empty()) {
+            // Remove the script before running it so that a throwing script can not
+            // cause this loop to run forever
+            Script script = std::move(_clientScriptQueue.front());
+            _clientScriptQueue.pop();
             try {
-                runScript({ _clientScriptQueue.front() });
-                _clientScriptQueue.pop();
+                runScript(script);
             }
             catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
@@ -701,13 +702,17 @@ void ScriptEngine::postSync(bool isMaster) {
         global::sessionRecordingHandler->isSavingFramesDuringPlayback() ?
         global::sessionRecordingHandler->currentApplicationInterpolationTime() :
         global::windowDelegate->applicationTime();
-    for (RepeatedScriptInfo& info : _repeatedScripts) {
+    // Running a script can register or remove repeated scripts, which invalidates
+    // references into `_repeatedScripts`. So we iterate by index and do not access the
+    // entry after the script was run
+    for (size_t i = 0; i < _repeatedScripts.size(); i++) {
+        RepeatedScriptInfo& info = _repeatedScripts[i];
         if (now - info.lastRun >= info.timeout) {
+            info.lastRun = now;
             runScript({
                 .code = info.script,
                 .addToLog = info.shouldBeLogged
             });
-            info.lastRun = now;
         }
     }
 
@@ -742,9 +747,8 @@ void ScriptEngine::registerRepeatedScript(std::string identifier, std::string sc
                                           std::string postScript,
                                           ShouldBeLogged shouldBeLogged)
 {
-    auto it = std::find_if(
-        _repeatedScripts.begin(),
-        _repeatedScripts.end(),
+    auto it = std::ranges::find_if(
+        _repeatedScripts,
         [&identifier](const RepeatedScriptInfo& info) {
             return info.identifier == identifier;
         }
@@ -772,9 +776,8 @@ void ScriptEngine::registerRepeatedScript(std::string identifier, std::string sc
 }
 
 void ScriptEngine::removeRepeatedScript(std::string_view identifier) {
-    auto it = std::find_if(
-        _repeatedScripts.begin(),
-        _repeatedScripts.end(),
+    auto it = std::ranges::find_if(
+        _repeatedScripts,
         [&identifier](const RepeatedScriptInfo& info) {
             return info.identifier == identifier;
         }

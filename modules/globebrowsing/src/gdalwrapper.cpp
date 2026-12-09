@@ -147,7 +147,7 @@ void GdalWrapper::setGdalProxyConfiguration() {
         std::string auth = global::configuration->httpProxy.authentication;
         auth = toUpperCase(auth);
 
-        const std::string proxy = address + ":" + std::to_string(port);
+        const std::string proxy = std::format("{}:{}", address, port);
         CPLSetConfigOption("GDAL_HTTP_PROXY", proxy.c_str());
         LDEBUG(std::format("Using proxy server '{}'", proxy));
 

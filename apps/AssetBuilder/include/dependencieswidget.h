@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___DEPENDENCIESWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___DEPENDENCIESWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___DEPENDENCIESWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___DEPENDENCIESWIDGET___H__
 
 #include <QWidget>
 
@@ -94,4 +94,4 @@ private:
     QListWidget* _dependenciesList = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___DEPENDENCIESWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___DEPENDENCIESWIDGET___H__

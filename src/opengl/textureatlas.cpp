@@ -27,6 +27,7 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <openspace/opengl/gl.h>
+#include <algorithm>
 #include <utility>
 
 namespace openspace::opengl {
@@ -52,7 +53,7 @@ TextureAtlas::TextureAtlas(glm::ivec3 size)
 
     _nodes.emplace_back(1, 1, _size.x - 2);
     _data.resize(_size.x * _size.y * _size.z);
-    std::fill(_data.begin(), _data.end(), static_cast<std::byte>(0));
+    std::ranges::fill(_data, static_cast<std::byte>(0));
 }
 
 TextureAtlas::TextureAtlas(TextureAtlas&& rhs) noexcept
@@ -127,7 +128,7 @@ void TextureAtlas::clear() {
     _nodes.emplace_back(1, 1 , _size.x - 2);
 
     _nUsed = 0;
-    std::fill(_data.begin(), _data.end(), static_cast<std::byte>(0));
+    std::ranges::fill(_data, static_cast<std::byte>(0));
 }
 
 TextureAtlas::RegionHandle TextureAtlas::newRegion(int width, int height) {

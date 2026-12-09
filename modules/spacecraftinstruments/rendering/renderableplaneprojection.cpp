@@ -260,7 +260,7 @@ void RenderablePlaneProjection::updatePlane(const Image& img, double currentTime
     // The apparent position, CN+S, makes image align best with target
 
     std::array<glm::vec3, 4> projection;
-    std::fill(projection.begin(), projection.end(), glm::vec3(0.f));
+    std::ranges::fill(projection, glm::vec3(0.f));
     for (size_t j = 0; j < bounds.size(); j++) {
         bounds[j] = SpiceManager::ref().frameTransformationMatrix(
             frame,

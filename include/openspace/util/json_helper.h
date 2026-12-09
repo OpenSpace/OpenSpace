@@ -27,6 +27,7 @@
 
 #include <openspace/json.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace {
@@ -40,7 +41,7 @@ class Dictionary;
  * \param text The text that is to be escaped
  * \return The same text with all required characters escaped
  */
-std::string escapedJson(const std::string& text);
+std::string escapedJson(std::string_view text);
 
 /**
  * This function takes a \p list of text and escapes all necessary characters that JSON

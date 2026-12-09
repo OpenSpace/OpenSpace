@@ -22,11 +22,11 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___PATH___H__
-#define __OPENSPACE_ASSETBUILDER___PATH___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___PATH___H__
+#define __OPENSPACE_APP_ASSETBUILDER___PATH___H__
 
 #include <filesystem>
-#include <string>
+#include <string_view>
 
 /**
  * Classification of dependency path strings.
@@ -46,7 +46,7 @@ enum class PathType {
  * \param path The dependency path string
  * \return Classified PathType for the given string
  */
-PathType detectPathType(const std::string& path);
+PathType detectPathType(std::string_view path);
 
 /**
  * Resolves a dependency string to an absolute filesystem path. Data-relative paths
@@ -58,7 +58,7 @@ PathType detectPathType(const std::string& path);
  * \param assetDirectory The parent directory of the current .jasset file
  * \return Canonicalized absolute path, or the raw resolved path on error
  */
-std::filesystem::path resolvePath(const std::string& dependency,
+std::filesystem::path resolvePath(std::string_view dependency,
     const std::filesystem::path& dataRoot, const std::filesystem::path& assetDirectory);
 
-#endif // __OPENSPACE_ASSETBUILDER___PATH___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___PATH___H__
