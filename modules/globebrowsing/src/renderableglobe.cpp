@@ -83,10 +83,6 @@ namespace {
         bool isShadowing = false;
     };
 
-    const AABB3 CullingFrustum{
-        glm::vec3(-1.f, -1.f, 0.f),
-        glm::vec3( 1.f,  1.f, 1e35f)
-    };
     constexpr float DefaultHeight = 0.f;
 
     // I tried reducing this to 16, but it left the rendering with artifacts when the
@@ -550,12 +546,6 @@ namespace {
     constexpr void expand(AABB3& bb, const glm::vec3& p) {
         bb.min = glm::min(bb.min, p);
         bb.max = glm::max(bb.max, p);
-    }
-
-    constexpr bool intersects(const AABB3& bb, const AABB3& o) {
-        return (bb.min.x <= o.max.x) && (o.min.x <= bb.max.x) &&
-               (bb.min.y <= o.max.y) && (o.min.y <= bb.max.y) &&
-               (bb.min.z <= o.max.z) && (o.min.z <= bb.max.z);
     }
 
     /**
@@ -2639,17 +2629,42 @@ bool RenderableGlobe::isCullableByFrustum(const Chunk& chunk, const RenderData&,
 
     const std::array<glm::dvec4, 8>& corners = chunk.corners;
 
-    // Create a bounding box that fits the patch corners
-    AABB3 bounds; // in screen space
-    for (size_t i = 0; i < 8; i++) {
-        const glm::dvec4 cornerClippingSpace = mvp * corners[i];
-        const glm::dvec3 ndc = glm::dvec3(
-            (1.f / glm::abs(cornerClippingSpace.w)) * cornerClippingSpace
-        );
-        expand(bounds, ndc);
+    // Do a conservative culling of chunks if all corners are outside the same plane
+    // (left, right, top or bottom), or if all corners are behind the camera. The image
+    // below shows the x-y-dimensions. Chunks that lie beyond a diagonal corner of the
+    // view are not culled, as their corners are outside different planes.
+    //
+    //        | cull |  
+    // ---------------------
+    //  cull  | view | cull
+    // ---------------------
+    //        | cull |
+
+    bool outsideLeft = true;
+    bool outsideRight = true;
+    bool outsideBottom = true;
+    bool outsideTop = true;
+    bool behindCamera = true;
+    for (const glm::dvec4& corner : corners) {
+        const glm::dvec4 c = mvp * corner;
+        // We can compare x and y to w here because the mvp matrix has transformed the
+        // coordinates to clip space, where the visible region is -w <= x <= w. In clip
+        // space, w is the depth along the view direction, so the region grows wider the
+        // further away from the camera it is. Seen from above:
+        //
+        //         x=-w    x=w
+        //            \    / <------- view frustum
+        //     cull    \  /   cull
+        //              \/
+
+        outsideLeft = outsideLeft && c.x < -c.w;
+        outsideRight = outsideRight && c.x > c.w;
+        outsideBottom = outsideBottom && c.y < -c.w;
+        outsideTop = outsideTop && c.y > c.w;
+        behindCamera = behindCamera && c.w <= 0.0;
     }
 
-    return !(intersects(CullingFrustum, bounds));
+    return outsideLeft || outsideRight || outsideBottom || outsideTop || behindCamera;
 }
 
 bool RenderableGlobe::isCullableByHorizon(const Chunk& chunk,
