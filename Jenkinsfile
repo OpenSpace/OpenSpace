@@ -104,7 +104,10 @@ for (dockerfile in dockerfiles) {
           stage("${name}/build") {
             sh(script: 'mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"', label: 'Prepare vcpkg cache')
             sh(script: 'cmake --preset linux-makefiles-release', label: 'Configure')
-            sh(script: 'cmake --build --preset linux-makefiles-release --parallel 6', label: 'Compile')
+            // The number of compile jobs can be set per machine through a `BUILD_JOBS`
+            // environment variable on the node, so that the executors times the jobs
+            // fits the machine's cores and memory
+            sh(script: 'cmake --build --preset linux-makefiles-release --parallel "${BUILD_JOBS:-6}"', label: 'Compile')
             recordIssues(id: name, tool: useGcc ? gcc() : clang())
           }
 
@@ -138,7 +141,16 @@ builds['windows_msvc'] = {
 
     stage('windows-msvc/build') {
       bat(script: 'cmake --preset windows-msvc', label: 'Configure')
-      bat(script: 'cmake --build --preset windows-msvc --parallel 8', label: 'Compile')
+      // Same as for Linux, the number of compile jobs can be set per machine through a
+      // `BUILD_JOBS` environment variable on the node. cmd expands `%BUILD_JOBS%` when it
+      // reads a line, so the default has to be set on a line of its own
+      bat(
+        script: '''
+          if not defined BUILD_JOBS set BUILD_JOBS=8
+          cmake --build --preset windows-msvc --parallel %BUILD_JOBS%
+        ''',
+        label: 'Compile'
+      )
       recordIssues(id: 'windows-msvc', tool: msBuild())
     }
 
