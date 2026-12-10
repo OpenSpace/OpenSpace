@@ -104,7 +104,10 @@ for (dockerfile in dockerfiles) {
           stage("${name}/build") {
             sh(script: 'mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"', label: 'Prepare vcpkg cache')
             sh(script: 'cmake --preset linux-makefiles-release', label: 'Configure')
-            sh(script: 'cmake --build --preset linux-makefiles-release --parallel 6', label: 'Compile')
+            // The number of compile jobs can be set per machine through a `BUILD_JOBS`
+            // environment variable on the node, so that the executors times the jobs
+            // fits the machine's cores and memory
+            sh(script: 'cmake --build --preset linux-makefiles-release --parallel "${BUILD_JOBS:-6}"', label: 'Compile')
             recordIssues(id: name, tool: useGcc ? gcc() : clang())
           }
 
