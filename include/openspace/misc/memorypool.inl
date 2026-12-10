@@ -77,18 +77,10 @@ void MemoryPool<BucketSize, InjectDebugMemory, NoDealloc>::housekeeping() {
     }
 
     // Remove all 0-sized empty pairs that have already been reused
-    _emptyList.erase(
-        std::remove_if(
-            _emptyList.begin(),
-            _emptyList.end(),
-            [](const EmptyPair& ep) { return ep.size == 0; }
-        ),
-        _emptyList.end()
-    );
+    std::erase_if(_emptyList, [](const EmptyPair& ep) { return ep.size == 0; });
 
-    std::sort(
-        _emptyList.begin(),
-        _emptyList.end(),
+    std::ranges::sort(
+        _emptyList,
         [](const EmptyPair& lhs, const EmptyPair& rhs) { return lhs.size < rhs.size; }
     );
     for (size_t i = 0; i < _emptyList.size() - 1; i++) {
@@ -141,9 +133,8 @@ void* MemoryPool<BucketSize, InjectDebugMemory, NoDealloc>::do_allocate(size_t b
     // Find the first bucket that has enough space left for the number of items. The usage
     // has to be rounded up first as the memory in front of that boundary cannot be used
     // for this allocation
-    auto it = std::find_if(
-        _buckets.begin(),
-        _buckets.end(),
+    auto it = std::ranges::find_if(
+        _buckets,
         [bytes, alignUp](const std::unique_ptr<Bucket>& i) {
             return alignUp(i->usage) + bytes <= BucketSize;
         }
@@ -204,7 +195,7 @@ void MemoryPool<BucketSize, InjectDebugMemory, NoDealloc>::do_deallocate(void* p
             if (InjectDebugMemory) {
                 std::memset(ptr, ClearByte, bytes);
             }
-            _emptyList.push_back({ ptr, bytes });
+            _emptyList.emplace_back(ptr, bytes);
             return;
         }
     }
@@ -297,9 +288,8 @@ ReusableTypedMemoryPool<T, BucketSizeItems, InjectDebugMemory>::allocate(int n)
     }
 
     // Find the first bucket that has enough space left for the number of items
-    auto it = std::find_if(
-        _buckets.begin(),
-        _buckets.end(),
+    auto it = std::ranges::find_if(
+        _buckets,
         [n](const std::unique_ptr<Bucket>& i) {
             return i->usage + n * sizeof(T) <= BucketSizeItems * sizeof(T);
         }

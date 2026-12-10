@@ -27,6 +27,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/documentation/verifier.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/scripting/lualibrary.h>
 #include <optional>
@@ -67,7 +68,7 @@ namespace {
     }
 
     [[codegen::luawrap]] void funcVectorArguments(int n, std::vector<Enum> es) {
-        assert(n == 0 || n == 1 || n == 3);
+        assert_msg(n == 0 || n == 1 || n == 3, "n must be 0, 1, or 3");
 
         if (n == 0) {
             CHECK(es.empty());
@@ -90,7 +91,7 @@ namespace {
     {
         if (hasValue) {
             REQUIRE(n.has_value());
-            assert(n == 0 || n == 1 || n == 3);
+            assert_msg(n == 0 || n == 1 || n == 3, "n must be 0, 1, or 3");
 
             REQUIRE(es.has_value());
             if (n == 0) {
@@ -129,7 +130,7 @@ namespace {
     }
 
     [[codegen::luawrap]] Enum funcReturnValue(int v) {
-        assert(v == 1 || v == 2 || v == 3);
+        assert_msg(v == 1 || v == 2 || v == 3, "v must be 1, 2, or 3");
 
         if (v == 1) {
             return Enum::A;

@@ -93,7 +93,8 @@ namespace {
      * \param root The root directory to check \p path against
      * \return True if a \p path is belonging to a subdirectory \p root, false otherwise
      */
-    bool isSameRoot(const std::filesystem::path& path, const std::filesystem::path& root) {
+    bool isSameRoot(const std::filesystem::path& path, const std::filesystem::path& root)
+    {
         if (path.root_name() != root.root_name()) {
             return false;
         }
@@ -181,9 +182,8 @@ void AssetManager::runRemoveQueue() {
     for (const std::string& asset : _assetRemoveQueue) {
         std::filesystem::path path = generateAssetPath(_assetRootDirectory, asset);
 
-        const auto it = std::find_if(
-            _assets.cbegin(),
-            _assets.cend(),
+        const auto it = std::ranges::find_if(
+            _assets,
             [&path](const std::unique_ptr<Asset>& a) { return a->path() == path; }
         );
         if (it == _assets.cend()) {
@@ -192,7 +192,7 @@ void AssetManager::runRemoveQueue() {
         }
 
         Asset* a = it->get();
-        auto jt = std::find(_rootAssets.cbegin(), _rootAssets.cend(), a);
+        auto jt = std::ranges::find(_rootAssets, a);
         if (jt == _rootAssets.cend()) {
             // Trying to remove an asset from the middle of the tree might have some
             // unexpected behavior since if we were to remove an asset with children, we
@@ -236,7 +236,7 @@ void AssetManager::runAddQueue() {
             continue;
         }
 
-        const auto it = std::find(_rootAssets.cbegin(), _rootAssets.cend(), a);
+        const auto it = std::ranges::find(_rootAssets, a);
         if (it != _rootAssets.cend()) {
             // Do nothing if the asset has already been requested on a root level. Even if
             // another asset has already required this asset, calling `load`,
@@ -389,7 +389,7 @@ std::vector<const ResourceSynchronization*> AssetManager::allSynchronizations() 
 }
 
 bool AssetManager::isRootAsset(const Asset* asset) const {
-    auto it = std::find(_rootAssets.begin(), _rootAssets.end(), asset);
+    auto it = std::ranges::find(_rootAssets, asset);
     return it != _rootAssets.end();
 }
 
@@ -507,9 +507,8 @@ void AssetManager::unloadAsset(Asset* asset) {
     lua_settop(*_luaState, top);
 
 
-    const auto it = std::find_if(
-        _assets.begin(),
-        _assets.end(),
+    const auto it = std::ranges::find_if(
+        _assets,
         [&asset](const std::unique_ptr<Asset>& a) { return a.get() == asset; }
     );
     if (it != _assets.end()) {
@@ -943,24 +942,21 @@ Asset* AssetManager::retrieveAsset(const std::filesystem::path& path,
                                    std::optional<bool> explicitEnable)
 {
     // Check if asset is already loaded
-    const auto it = std::find_if(
-        _assets.cbegin(),
-        _assets.cend(),
+    const auto it = std::ranges::find_if(
+        _assets,
         [&path](const std::unique_ptr<Asset>& asset) {
 #ifdef WIN32
             // `std::filesystem::path` is case-sensitive, but paths on Windows are not, so
             // we have to compare them in lower-case instead
             std::string p1 = asset->path().string();
-            std::transform(
-                p1.begin(),
-                p1.end(),
+            std::ranges::transform(
+                p1,
                 p1.begin(),
                 [](unsigned char c) { return std::tolower(c); }
             );
             std::string p2 = path.string();
-            std::transform(
-                p2.begin(),
-                p2.end(),
+            std::ranges::transform(
+                p2,
                 p2.begin(),
                 [](unsigned char c) { return std::tolower(c); }
             );
@@ -993,11 +989,7 @@ Asset* AssetManager::retrieveAsset(const std::filesystem::path& path,
                 // the load order as it is always guaranteed that the profile assets are
                 // loaded first
                 assert_msg(
-                    std::find(
-                        _rootAssets.begin(),
-                        _rootAssets.end(),
-                        a
-                    ) != _rootAssets.end(),
+                    std::ranges::find(_rootAssets, a) != _rootAssets.end(),
                     "Asset not loaded from profile"
                 );
             }
@@ -1162,7 +1154,7 @@ void AssetManager::updateAssetState(const std::filesystem::path& path,
     }
 
     // We may need to update the `otherAssetPaths` list
-    const auto it = std::find(_otherAssetPaths.begin(), _otherAssetPaths.end(), path);
+    const auto it = std::ranges::find(_otherAssetPaths, path);
     const bool alreadyTracked = it != _otherAssetPaths.end();
 
     // If we we're tracking a now unloaded asset, we need to remove it and notify

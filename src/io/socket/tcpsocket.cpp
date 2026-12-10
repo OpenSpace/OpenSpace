@@ -113,8 +113,8 @@ int TcpSocket::port() const {
 }
 
 void TcpSocket::startStreams() {
-    _inputThread = std::thread([this]() { streamInput(); });
-    _outputThread = std::thread([this]() { streamOutput(); });
+    _inputThread = std::jthread([this]() { streamInput(); });
+    _outputThread = std::jthread([this]() { streamOutput(); });
 }
 
 void TcpSocket::connect() {
@@ -137,7 +137,7 @@ void TcpSocket::connect() {
     hints.ai_protocol = IPPROTO_TCP;
     hints.ai_flags = AI_PASSIVE;
 
-    const std::string p = std::to_string(_port);
+    const std::string p = std::format("{}", _port);
     const int result = getaddrinfo(_address.c_str(), p.c_str(), &hints, &addresult);
     if (result != 0) {
         LERROR(std::format(
@@ -151,7 +151,7 @@ void TcpSocket::connect() {
     // Both threads are created here so that `_inputThread` is never assigned while
     // another thread might be joining it. The input thread waits until the output thread
     // has finished establishing the connection
-    _inputThread = std::thread([this]() {
+    _inputThread = std::jthread([this]() {
         {
             std::unique_lock lock(_inputQueueMutex);
             _inputNotifier.wait(
@@ -161,7 +161,7 @@ void TcpSocket::connect() {
         }
         streamInput();
     });
-    _outputThread = std::thread([this, addresult]() {
+    _outputThread = std::jthread([this, addresult]() {
         establishConnection(addresult);
         streamOutput();
     });
@@ -216,7 +216,7 @@ bool TcpSocket::getMessage(std::string& message) {
     if (delimiterIndex < 0) {
         return false;
     }
-    const std::unique_lock lock(_inputQueueMutex);
+    const std::scoped_lock lock(_inputQueueMutex);
     message.assign(_inputQueue.begin(), _inputQueue.begin() + delimiterIndex);
     _inputQueue.erase(_inputQueue.begin(), _inputQueue.begin() + delimiterIndex + 1);
     return true;
@@ -318,13 +318,13 @@ void TcpSocket::streamInput() {
             return;
         }
 
-        const std::unique_lock lock(_inputInterceptionMutex);
+        const std::scoped_lock lock(_inputInterceptionMutex);
 
         if (_inputInterceptor) {
             _inputInterceptor(_inputBuffer.data(), nReadBytes);
         }
         else {
-            const std::unique_lock inputLock(_inputQueueMutex);
+            const std::scoped_lock inputLock(_inputQueueMutex);
             _inputQueue.insert(
                 _inputQueue.end(),
                 _inputBuffer.begin(),
@@ -345,7 +345,7 @@ void TcpSocket::streamOutput() {
             // removes data from the front of the queue
             size_t nBytesToSend = 0;
             {
-                const std::unique_lock lock(_outputQueueMutex);
+                const std::scoped_lock lock(_outputQueueMutex);
                 nBytesToSend = std::min(_outputQueue.size(), _outputBuffer.size());
                 std::copy_n(_outputQueue.begin(), nBytesToSend, _outputBuffer.begin());
             }
@@ -375,7 +375,7 @@ void TcpSocket::streamOutput() {
                 return;
             }
             {
-                const std::unique_lock lock(_outputQueueMutex);
+                const std::scoped_lock lock(_outputQueueMutex);
                 _outputQueue.erase(
                     _outputQueue.begin(),
                     _outputQueue.begin() + nSentBytes
@@ -385,7 +385,7 @@ void TcpSocket::streamOutput() {
         {
             // Let anyone waiting on drainage know. Notifying while holding the lock
             // ensures that waitForOutputQueueDrained does not miss the notification
-            const std::unique_lock lock(_outputQueueMutex);
+            const std::scoped_lock lock(_outputQueueMutex);
             _outputNotifier.notify_all();
         }
     }
@@ -471,12 +471,12 @@ bool TcpSocket::initializedNetworkApi() {
 }
 
 void TcpSocket::interceptInput(InputInterceptor interceptor) {
-    const std::unique_lock lock(_inputInterceptionMutex);
+    const std::scoped_lock lock(_inputInterceptionMutex);
     _inputInterceptor = std::move(interceptor);
 }
 
 void TcpSocket::uninterceptInput() {
-    const std::unique_lock lock(_inputInterceptionMutex);
+    const std::scoped_lock lock(_inputInterceptionMutex);
     _inputInterceptor = nullptr;
 }
 
@@ -491,11 +491,11 @@ void TcpSocket::notifyAll() {
     // mutex guarantees that a waiter is either before its predicate check, and will see
     // the new state, or already blocked in `wait`, so the notification can not be lost
     {
-        const std::lock_guard lock(_inputQueueMutex);
+        const std::scoped_lock lock(_inputQueueMutex);
     }
     _inputNotifier.notify_all();
     {
-        const std::lock_guard lock(_outputQueueMutex);
+        const std::scoped_lock lock(_outputQueueMutex);
     }
     _outputNotifier.notify_all();
 }
@@ -517,7 +517,7 @@ bool TcpSocket::getBytes(char* buffer, size_t nItems) {
     if (_shouldStopThreads || (!_isConnected && !_isConnecting)) {
         return false;
     }
-    const std::unique_lock lock(_inputQueueMutex);
+    const std::scoped_lock lock(_inputQueueMutex);
     std::copy_n(_inputQueue.begin(), nItems, buffer);
     _inputQueue.erase(_inputQueue.begin(), _inputQueue.begin() + nItems);
     return true;
@@ -528,7 +528,7 @@ bool TcpSocket::peekBytes(char* buffer, size_t nItems) {
     if (_shouldStopThreads || (!_isConnected && !_isConnecting)) {
         return false;
     }
-    const std::unique_lock lock(_inputQueueMutex);
+    const std::scoped_lock lock(_inputQueueMutex);
     std::copy_n(_inputQueue.begin(), nItems, buffer);
     return true;
 }
@@ -538,7 +538,7 @@ bool TcpSocket::skipBytes(size_t nItems) {
     if (_shouldStopThreads || (!_isConnected && !_isConnecting)) {
         return false;
     }
-    const std::unique_lock lock(_inputQueueMutex);
+    const std::scoped_lock lock(_inputQueueMutex);
     _inputQueue.erase(_inputQueue.begin(), _inputQueue.begin() + nItems);
     return true;
 }
@@ -547,7 +547,7 @@ bool TcpSocket::putBytes(const char* buffer, size_t size) {
     if (_shouldStopThreads) {
         return false;
     }
-    const std::unique_lock lock(_outputQueueMutex);
+    const std::scoped_lock lock(_outputQueueMutex);
     _outputQueue.insert(_outputQueue.end(), buffer, buffer + size);
     _outputNotifier.notify_one();
     return _isConnected || _isConnecting;

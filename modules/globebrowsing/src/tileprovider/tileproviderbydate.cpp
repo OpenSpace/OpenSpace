@@ -86,9 +86,8 @@ TileProviderByDate::TileProviderByDate(const Dictionary& dictionary) {
 
     // After we added all tile providers, we need to sort them as they might have been
     // given in an arbitrary order
-    std::sort(
-        _tileProviders.begin(),
-        _tileProviders.end(),
+    std::ranges::sort(
+        _tileProviders,
         [](const Provider& lhs, const Provider& rhs) {
             return lhs.startTime < rhs.startTime;
         }

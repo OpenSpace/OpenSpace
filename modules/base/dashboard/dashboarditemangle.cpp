@@ -232,7 +232,7 @@ void DashboardItemAngle::update() {
     const glm::dvec3 a = referenceInfo.first - sourceInfo.first;
     const glm::dvec3 b = destinationInfo.first - sourceInfo.first;
 
-    std::fill(_localBuffer.begin(), _localBuffer.end(), char(0));
+    std::ranges::fill(_localBuffer, char(0));
     if (glm::length(a) == 0.0 || glm::length(b) == 0) {
         char* end = std::format_to(
             _localBuffer.data(),

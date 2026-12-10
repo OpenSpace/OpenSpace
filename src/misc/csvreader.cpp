@@ -186,12 +186,11 @@ std::vector<std::vector<std::string>> loadCSVFile(const std::filesystem::path& f
 
     std::vector<int> indices(columns.size());
 
-    std::transform(
-        columns.cbegin(),
-        columns.cend(),
+    std::ranges::transform(
+        columns,
         indices.begin(),
         [elements, &fileName](const std::string& column) {
-            const auto it = std::find(elements.cbegin(), elements.cend(), column);
+            const auto it = std::ranges::find(elements, column);
             if (it == elements.cend()) {
                 throw RuntimeError(std::format(
                     "CSV file '{}' did not contain the requested key {}", fileName, column

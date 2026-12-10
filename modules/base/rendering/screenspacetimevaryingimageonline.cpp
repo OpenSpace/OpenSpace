@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <utility>
 
 namespace {
@@ -182,7 +183,7 @@ void ScreenSpaceTimeVaryingImageOnline::loadJsonData(const std::filesystem::path
         _urls[j2000] = entry["url"].get<std::string>();
     }
 
-    std::sort(_timestamps.begin(), _timestamps.end());
+    std::ranges::sort(_timestamps);
     computeSequenceEndTime();
 }
 
@@ -241,8 +242,7 @@ void ScreenSpaceTimeVaryingImageOnline::update() {
 
         try {
             _texture = io::texture::loadTexture(
-                imageFile.buffer.data(),
-                imageFile.buffer.size(),
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     // TODO: AnisotropicMipMap crashes on ATI cards ---abock
@@ -265,7 +265,7 @@ int ScreenSpaceTimeVaryingImageOnline::activeIndex(double currentTime) const {
         return -1;
     }
 
-    auto it = std::upper_bound(_timestamps.begin(), _timestamps.end(), currentTime);
+    auto it = std::ranges::upper_bound(_timestamps, currentTime);
     if (it == _timestamps.begin()) {
         return 0;
     }

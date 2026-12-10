@@ -56,7 +56,7 @@ std::vector<std::string> stackTrace(std::stacktrace trace = std::stacktrace::cur
  *        receives. It is a `const CONTEXT*` that is passed as a `const void*` so that
  *        this header does not have to include `Windows.h`. If it is `nullptr`, an empty
  *        list is returned
- * 
+ *
  * \return A list of the full stack trace described by \p context
  */
 std::vector<std::string> stackTraceFromContext(const void* context);

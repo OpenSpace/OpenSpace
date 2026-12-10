@@ -29,6 +29,7 @@
 #include <openspace/json.h>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <utility>
 
@@ -126,7 +127,7 @@ private:
 
 std::string constructHorizonsUrl(HorizonsType type, const std::string& target,
     const std::string& observer, const std::string& startTime,
-    const std::string& stopTime, const std::string& stepSize, const std::string& unit);
+    const std::string& stopTime, const std::string& stepSize, std::string_view unit);
 nlohmann::json sendHorizonsRequest(const std::string& url,
     const std::filesystem::path& filePath);
 nlohmann::json convertHorizonsDownloadToJson(const std::filesystem::path& filePath);

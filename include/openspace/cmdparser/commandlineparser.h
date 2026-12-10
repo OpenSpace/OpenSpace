@@ -28,6 +28,7 @@
 #include <openspace/misc/boolean.h>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace::cmdparser {
@@ -153,7 +154,7 @@ public:
      * \return `true` if a CommandlineCommand with the provided \p name has previously
      *         been registered; `false` otherwise
      */
-    bool hasCommandForName(const std::string& name) const;
+    bool hasCommandForName(std::string_view name) const;
 
     /**
      * Returns if a command with the provided \p shortName has previously been registered.
@@ -161,7 +162,7 @@ public:
      * \return `true` if a CommandlineCommand with the provided \p shortName has
      *         previously been registered; `false` otherwise
      */
-    bool hasCommandForShortName(const std::string& shortName) const;
+    bool hasCommandForShortName(std::string_view shortName) const;
 
     /**
      * Returns if a nameless command has been previously registered.
@@ -199,7 +200,7 @@ public:
      * \pre command must not be an empty string
      * \pre command must name a valid command either by full name or short name
      */
-    std::string usageInformationForCommand(const std::string& command) const;
+    std::string usageInformationForCommand(std::string_view command) const;
 
     /**
      * Returns the usage information for the nameless command.
@@ -227,7 +228,7 @@ protected:
      * \return The command that respond to the given name or short name, or `nullptr` if
      *         no such CommandlineCommand exists
      */
-    CommandlineCommand* getCommand(const std::string& shortOrLongName);
+    CommandlineCommand* getCommand(std::string_view shortOrLongName);
 
     /**
      * Returns `true` if the #_arguments contains only a single help argument.

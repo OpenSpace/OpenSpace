@@ -28,6 +28,7 @@
 #include <cstring>
 #include <fstream>
 #include <utility>
+#include <vector>
 
 namespace openspace {
 
@@ -141,11 +142,9 @@ bool HistogramManager::loadFromFile(const std::filesystem::path& filename) {
     _histograms = std::vector<Histogram>(numHistograms);
 
     for (int i = 0; i < numHistograms; i++) {
-        int offset = i * _numBins;
-        // No need to deallocate histogram data, since histograms take ownership
-        float* data = new float[_numBins];
-        memcpy(data, &histogramData[offset], sizeof(float) * _numBins);
-        _histograms[i] = Histogram(_minBin, _maxBin, _numBins, data);
+        const auto begin = histogramData.begin() + i * _numBins;
+        std::vector<float> data = std::vector<float>(begin, begin + _numBins);
+        _histograms[i] = Histogram(_minBin, _maxBin, _numBins, std::move(data));
     }
 
     return true;

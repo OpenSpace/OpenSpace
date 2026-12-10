@@ -27,6 +27,7 @@
 #include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/format.h>
+#include <algorithm>
 #include <cstring>
 #include <memory>
 
@@ -99,7 +100,7 @@ std::string clipboardText([[maybe_unused]] SelectionArea selectionArea) {
     std::string text(size - 1, '\0');
     WideCharToMultiByte(CP_UTF8, 0, wideText, -1, text.data(), size, nullptr, nullptr);
 
-    text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+    std::erase(text, '\r');
     return text;
 #else // ^^^^ WIN32 // !WIN32 vvvv
     std::string_view s = [](SelectionArea selection) {

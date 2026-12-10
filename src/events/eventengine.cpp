@@ -98,8 +98,8 @@ void EventEngine::unregisterEventAction(Event::Type type, const std::string& ide
 {
     const auto it = _eventActions.find(type);
     if (it != _eventActions.end()) {
-        const auto jt = std::find_if(
-            it->second.begin(), it->second.end(),
+        const auto jt = std::ranges::find_if(
+            it->second,
             [identifier, filter](const ActionInfo& ai) {
                 const bool a = ai.action == identifier;
                 const bool f = !filter.has_value() || *filter == ai.filter;
@@ -143,9 +143,8 @@ void EventEngine::unregisterEventTopic(size_t topicId, Event::Type type) {
         return;
     }
 
-    const auto jt = std::find_if(
-        it->second.begin(),
-        it->second.end(),
+    const auto jt = std::ranges::find_if(
+        it->second,
         [topicId](const TopicInfo& ti) { return ti.id == topicId; }
     );
     if (jt != it->second.end()) {

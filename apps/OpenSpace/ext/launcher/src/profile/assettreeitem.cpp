@@ -54,12 +54,8 @@ int AssetTreeItem::childCount() const {
 
 int AssetTreeItem::row() const {
     if (_parentItem) {
-        const auto it = std::find(
-            _parentItem->_childItems.cbegin(),
-            _parentItem->_childItems.cend(),
-            this
-        );
-        return static_cast<int>(std::distance(_parentItem->_childItems.cbegin(), it));
+        const auto it = std::ranges::find(_parentItem->_childItems, this);
+        return static_cast<int>(std::distance(_parentItem->_childItems.begin(), it));
     }
     else {
         return 0;

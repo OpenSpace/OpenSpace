@@ -33,6 +33,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace {
@@ -122,6 +123,8 @@ struct Configuration {
     glm::vec3 masterRotation = glm::vec3(0.0);
     bool isConsoleDisabled = false;
     bool bypassLauncher = false;
+    bool isWindowConfigurationHidden = false;
+    bool areSettingsControlsHidden = false;
 
     enum LayerServer {
         All = 0,
@@ -163,7 +166,7 @@ struct Configuration {
     lua::LuaState state;
 };
 
-std::filesystem::path findConfiguration(const std::string& filename = "openspace.cfg");
+std::filesystem::path findConfiguration(std::string_view filename = "openspace.cfg");
 
 Configuration loadConfigurationFromFile(const std::filesystem::path& configurationFile,
     const std::filesystem::path& settingsFile);

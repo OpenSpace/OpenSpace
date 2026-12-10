@@ -138,7 +138,7 @@ void AuthorizationTopic::handleJson(const nlohmann::json& json) {
     }
 }
 
-bool AuthorizationTopic::authorize(const std::string& key) {
+bool AuthorizationTopic::authorize(std::string_view key) {
     const std::string& password = _connection->password();
     // An interface without a configured password must not be accessible by providing
     // an empty password

@@ -205,9 +205,8 @@ void Property::removeOnChange(OnChangeHandle handle) {
         _onChangeCallbacks.clear();
     }
     else {
-        auto it = std::find_if(
-            _onChangeCallbacks.begin(),
-            _onChangeCallbacks.end(),
+        auto it = std::ranges::find_if(
+            _onChangeCallbacks,
             [handle](const std::pair<OnChangeHandle, std::function<void()>>& p) {
                 return p.first == handle;
             }
@@ -223,9 +222,8 @@ void Property::removeOnChange(OnChangeHandle handle) {
 }
 
 void Property::removeOnDelete(OnDeleteHandle handle) {
-    auto it = std::find_if(
-        _onDeleteCallbacks.begin(),
-        _onDeleteCallbacks.end(),
+    auto it = std::ranges::find_if(
+        _onDeleteCallbacks,
         [handle](const std::pair<OnDeleteHandle, std::function<void()>>& p) {
             return p.first == handle;
         }
@@ -244,9 +242,8 @@ void Property::removeOnMetaDataChange(OnMetaDataChangeHandle handle) {
         _onMetaDataChangeCallbacks.clear();
     }
     else {
-        auto it = std::find_if(
-            _onMetaDataChangeCallbacks.begin(),
-            _onMetaDataChangeCallbacks.end(),
+        auto it = std::ranges::find_if(
+            _onMetaDataChangeCallbacks,
             [handle](const std::pair<OnChangeHandle, std::function<void()>>& p) {
                 return p.first == handle;
             }

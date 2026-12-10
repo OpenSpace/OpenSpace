@@ -164,7 +164,7 @@ std::vector<std::vector<float>> DataProcessorText::processData(const std::string
     std::vector<std::vector<float>> dataOptions =
         std::vector<std::vector<float>>(options.options().size());
     for (const std::string& o : selectedOptions) {
-        auto it = std::find(allOptions.begin(), allOptions.end(), o);
+        auto it = std::ranges::find(allOptions, o);
         assert_msg(
             it != allOptions.end(),
             "Selected option must be in list of all options"
@@ -189,11 +189,7 @@ std::vector<std::vector<float>> DataProcessorText::processData(const std::string
             last = static_cast<int>(line.find_first_of(" \t", first));
             last = (last > 0)? last : lineSize;
 
-            const auto it = std::find(
-                selectedOptionsIndices.begin(),
-                selectedOptionsIndices.end(),
-                option
-            );
+            const auto it = std::ranges::find(selectedOptionsIndices, option);
             if (option >= 0 && it != selectedOptionsIndices.end()) {
                 const float value = std::stof(line.substr(first, last));
                 dataOptions[option][numValues] = processDataPoint(value, option);

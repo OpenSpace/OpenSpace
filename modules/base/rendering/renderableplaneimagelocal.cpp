@@ -213,7 +213,7 @@ void RenderablePlaneImageLocal::loadTexture() {
     const unsigned int hash = hashCRC32File(_texturePath);
 
     _texture = BaseModule::TextureManager.request(
-        std::to_string(hash),
+        std::format("{}", hash),
         [path = _texturePath.value()]() -> std::unique_ptr<opengl::Texture> {
             std::unique_ptr<opengl::Texture> texture = io::texture::loadTexture(
                     absPath(path),
@@ -242,7 +242,7 @@ void RenderablePlaneImageLocal::loadTexture() {
         const unsigned int rHash = hashCRC32File(_rightTexturePath);
 
         _rightTexture = BaseModule::TextureManager.request(
-            std::to_string(rHash),
+            std::format("{}", rHash),
             [path = _rightTexturePath.value()]() ->
                 std::unique_ptr<opengl::Texture>
             {

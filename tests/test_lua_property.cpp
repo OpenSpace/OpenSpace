@@ -34,6 +34,7 @@
 #include <openspace/scene/sceneinitializer.h>
 #include <openspace/scripting/scriptengine.h>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <algorithm>
 #include <chrono>
 
 using namespace openspace;
@@ -186,7 +187,7 @@ TEST_CASE("Property: Multiple", "[property]") {
                     r[1] = v;
                 }
 
-                std::sort(r.begin(), r.end());
+                std::ranges::sort(r);
                 CHECK(r[0] == p1.uri());
                 CHECK(r[1] == p2.uri());
             }
@@ -268,7 +269,7 @@ TEST_CASE("Property: Multiple/2", "[property]") {
                     const std::string v = e.value<std::string>("2");
                     r[1] = v;
                 }
-                std::sort(r.begin(), r.end());
+                std::ranges::sort(r);
                 CHECK(r[0] == p1.uri());
                 CHECK(r[1] == p2.uri());
             }
@@ -304,7 +305,7 @@ TEST_CASE("Property: Multiple/2", "[property]") {
                     const std::string v = e.value<std::string>("2");
                     r[1] = v;
                 }
-                std::sort(r.begin(), r.end());
+                std::ranges::sort(r);
                 CHECK(r[0] == p1.uri());
                 CHECK(r[1] == p21.uri());
             }
@@ -340,7 +341,7 @@ TEST_CASE("Property: Multiple/2", "[property]") {
                     const std::string v = e.value<std::string>("2");
                     r[1] = v;
                 }
-                std::sort(r.begin(), r.end());
+                std::ranges::sort(r);
                 CHECK(r[0] == p1.uri());
                 CHECK(r[1] == p21.uri());
             }

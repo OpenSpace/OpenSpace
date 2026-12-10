@@ -77,7 +77,7 @@ void SceneInitializer::initializeNode(SceneGraphNode* node) {
             catch (const RuntimeError& e) {
                 LERRORC(e.component, e.message);
             }
-            const std::unique_lock lock(_mutex);
+            const std::scoped_lock lock(_mutex);
             _initializedNodes.push_back(node);
             _initializingNodes.erase(node);
 
@@ -104,7 +104,7 @@ void SceneInitializer::initializeNode(SceneGraphNode* node) {
             );
         }
 
-        const std::unique_lock lock(_mutex);
+        const std::scoped_lock lock(_mutex);
         _initializingNodes.insert(node);
         _threadPool.enqueue(initFunction);
     }
@@ -118,13 +118,13 @@ std::vector<SceneGraphNode*> SceneInitializer::takeInitializedNodes() {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     std::vector<SceneGraphNode*> nodes = std::move(_initializedNodes);
     return nodes;
 }
 
 bool SceneInitializer::isInitializing() const {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     return !_initializingNodes.empty();
 }
 

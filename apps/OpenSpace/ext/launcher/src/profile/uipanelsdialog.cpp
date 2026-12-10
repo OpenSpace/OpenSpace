@@ -66,9 +66,8 @@ namespace {
             result.push_back(value);
         }
 
-        std::sort(
-            result.begin(),
-            result.end(),
+        std::ranges::sort(
+            result,
             [](const Panel& lhs, const Panel& rhs) { return lhs.name < rhs.name; }
         );
 

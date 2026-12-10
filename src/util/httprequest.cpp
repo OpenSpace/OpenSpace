@@ -199,12 +199,12 @@ void HttpDownload::start(std::chrono::milliseconds timeout) {
     }
 
     {
-        const std::lock_guard lock(_downloadFinishMutex);
+        const std::scoped_lock lock(_downloadFinishMutex);
         _isFinished = false;
         _isSuccessful = false;
     }
 
-    _downloadThread = std::thread([this, timeout]() {
+    _downloadThread = std::jthread([this, timeout]() {
         LTRACEC("HttpDownload", std::format("Start download '{}'", _httpRequest.url()));
 
         const bool setupSuccess = setup();
@@ -221,7 +221,7 @@ void HttpDownload::start(std::chrono::milliseconds timeout) {
         {
             // Setting the flag while holding the mutex prevents the notification from
             // being lost if `wait` is between its predicate check and going to sleep
-            const std::lock_guard lock(_downloadFinishMutex);
+            const std::scoped_lock lock(_downloadFinishMutex);
             _isFinished = true;
         }
         if (_isSuccessful) {
@@ -244,7 +244,7 @@ void HttpDownload::start(std::chrono::milliseconds timeout) {
 
 void HttpDownload::cancel() {
     {
-        const std::lock_guard lock(_downloadFinishMutex);
+        const std::scoped_lock lock(_downloadFinishMutex);
         _shouldCancel = true;
     }
     _downloadFinishCondition.notify_all();
@@ -292,7 +292,7 @@ HttpFileDownload::HttpFileDownload(std::string url, std::filesystem::path destin
 
 bool HttpFileDownload::setup() {
     {
-        const std::unique_lock lock(_directoryCreationMutex);
+        const std::scoped_lock lock(_directoryCreationMutex);
         const std::filesystem::path d = _destination.parent_path();
         if (!std::filesystem::is_directory(d)) {
             std::filesystem::create_directories(d);

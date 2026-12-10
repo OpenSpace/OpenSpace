@@ -52,7 +52,7 @@ namespace {
     std::map<int, std::shared_ptr<CygnetInfo>> cygnetInformation =
         IswaManager::ref().cygnetInformation();
     if (cygnetInformation.find(id) == cygnetInformation.end()) {
-        throw lua::LuaError("Could not find Cygnet with id = " + std::to_string(id));
+        throw lua::LuaError(std::format("Could not find Cygnet with id = {}", id));
     }
 
     std::shared_ptr<CygnetInfo> info = cygnetInformation[id];
@@ -93,7 +93,7 @@ namespace {
     std::map<int, std::shared_ptr<CygnetInfo>> cygnetInformation =
         IswaManager::ref().cygnetInformation();
     if (cygnetInformation.find(id) == cygnetInformation.end()) {
-        throw lua::LuaError("Could not find Cygnet with id = " + std::to_string(id));
+        throw lua::LuaError(std::format("Could not find Cygnet with id = {}", id));
     }
 
     std::shared_ptr<CygnetInfo> info = cygnetInformation[id];

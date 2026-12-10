@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_CORE___DESIGN_EVENT___H__
-#define __OPENSPACE_CORE___DESIGN_EVENT___H__
+#ifndef __OPENSPACE_CORE___SYNCHRONOUSEVENT___H__
+#define __OPENSPACE_CORE___SYNCHRONOUSEVENT___H__
 
 #include <functional>
 #include <string>
@@ -86,5 +86,5 @@ private:
 
 #include "synchronousevent.inl"
 
-#endif // __OPENSPACE_CORE___DESIGN_EVENT___H__
+#endif // __OPENSPACE_CORE___SYNCHRONOUSEVENT___H__
 

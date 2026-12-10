@@ -61,5 +61,5 @@ int main(int argc, char* argv[]) {
     CefRefPtr<openspace::WebBrowserApp> app(new openspace::WebBrowserApp);
 
     // Execute the sub-process.
-    return CefExecuteProcess(main_args, app.get(), NULL);
+    return CefExecuteProcess(main_args, app.get(), nullptr);
 }

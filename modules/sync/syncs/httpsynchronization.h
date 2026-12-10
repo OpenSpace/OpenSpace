@@ -27,8 +27,9 @@
 
 #include <openspace/util/resourcesynchronization.h>
 
-#include <thread>
 #include <optional>
+#include <stop_token>
+#include <thread>
 #include <vector>
 
 namespace openspace {
@@ -121,11 +122,9 @@ protected:
 private:
     /**
      * Tries to get a reply from the provided URL and returns that success to the caller.
+     * The transfer is cancelled when a stop is requested on the \p stopToken.
      */
-    SynchronizationState trySyncFromUrl(std::string url);
-
-    /// Contains a flag whether the current transfer should be cancelled
-    std::atomic_bool _shouldCancel = false;
+    SynchronizationState trySyncFromUrl(std::string url, std::stop_token stopToken);
 
     /// The file version for the requested files
     int _version = -1;
@@ -136,8 +135,9 @@ private:
     /// The list of all repositories that we'll try to sync from
     const std::vector<std::string> _syncRepositories;
 
-    /// The thread that will be doing the synchronization
-    std::thread _syncThread;
+    /// The thread that will be doing the synchronization. Requesting it to stop cancels
+    /// the current transfer
+    std::jthread _syncThread;
 
     /// The files that have already been synchronized
     std::vector<std::string> _existingSyncedFiles;

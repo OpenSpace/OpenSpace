@@ -152,7 +152,7 @@ SearchDropdown::SearchDropdown(QWidget* parent)
 }
 
 void SearchDropdown::addItem(QString displayText, QVariant userData) {
-    _items.push_back({ std::move(displayText), std::move(userData) });
+    _items.emplace_back(std::move(displayText), std::move(userData));
 }
 
 int SearchDropdown::currentIndex() const {

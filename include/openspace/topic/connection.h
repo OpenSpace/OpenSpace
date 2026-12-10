@@ -79,8 +79,8 @@ public:
     bool isAuthorized() const;
 
     io::Socket* socket();
-    std::thread& thread();
-    void setThread(std::thread&& thread);
+    std::jthread& thread();
+    void setThread(std::jthread&& thread);
 
     const std::string& password() const;
     ApiVersion apiVersion() const;
@@ -88,7 +88,7 @@ public:
 private:
     std::map<TopicId, std::unique_ptr<Topic>> _topics;
     std::unique_ptr<io::Socket> _socket;
-    std::thread _thread;
+    std::jthread _thread;
     std::mutex _mutex;
 
     std::string _address;

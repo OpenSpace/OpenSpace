@@ -190,7 +190,7 @@ void DeltaTimesDialog::createWidgets() {
 std::string DeltaTimesDialog::createSummaryForDeltaTime(size_t idx, bool forListView) {
     int k = (idx % 10 == 9) ? 0 : idx % 10 + 1;
     k = (idx == 0) ? 1 : k;
-    const std::string key = std::to_string(k);
+    const std::string key = std::format("{}", k);
 
     std::string s;
     if (idx >= 20) {

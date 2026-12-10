@@ -36,6 +36,7 @@
 #include <openspace/util/distanceconversion.h>
 #include <cstdlib>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 #include "nodestelemetry_lua.inl"
@@ -139,7 +140,7 @@ NodesTelemetry::NodesTelemetry(const std::string& ip, int port)
         _distanceUnitOption.addOption(i, DistanceUnitNames[i].singular.data());
     }
 
-    _distanceUnitOption.setValue(static_cast<int>(DistanceUnit::Meter));
+    _distanceUnitOption.setValue(std::to_underlying(DistanceUnit::Meter));
     addProperty(_distanceUnitOption);
 
     _anglePrecision = _precisionProperties.lowAnglePrecision;

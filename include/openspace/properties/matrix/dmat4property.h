@@ -55,7 +55,7 @@ public:
     std::string stringValue() const override final;
     using TemplateProperty<glm::dmat4x4>::operator=;
 
-	static nlohmann::json Schema();
+    static nlohmann::json Schema();
 
 private:
     glm::dmat4x4 toValue(lua_State* state) const override final;

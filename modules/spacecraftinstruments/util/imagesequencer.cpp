@@ -63,11 +63,11 @@ bool ImageSequencer::isReady() const {
 }
 
 std::pair<double, std::string> ImageSequencer::nextTarget(double time) const {
-    const auto it = std::lower_bound(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    const auto it = std::ranges::lower_bound(
+        _targetTimes,
         time,
-        [](const std::pair<double, std::string>& a, double b) { return a.first < b; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     if (it != _targetTimes.end() && it != _targetTimes.begin()) {
@@ -79,11 +79,11 @@ std::pair<double, std::string> ImageSequencer::nextTarget(double time) const {
 }
 
 std::pair<double, std::string> ImageSequencer::currentTarget(double time) const {
-    const auto it = std::lower_bound(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    const auto it = std::ranges::lower_bound(
+        _targetTimes,
         time,
-        [](const std::pair<double, std::string>& a, double b) { return a.first < b; }
+        std::ranges::less{},
+        &std::pair<double, std::string>::first
     );
 
     if (it != _targetTimes.end() && it != _targetTimes.begin()) {
@@ -95,11 +95,7 @@ std::pair<double, std::string> ImageSequencer::currentTarget(double time) const 
 }
 
 double ImageSequencer::prevCaptureTime(double time) const {
-    const auto it = std::lower_bound(
-        _captureProgression.begin(),
-        _captureProgression.end(),
-        time
-    );
+    const auto it = std::ranges::lower_bound(_captureProgression, time);
     if (it != _captureProgression.end() && it != _captureProgression.begin()) {
         return *std::prev(it);
     }
@@ -109,11 +105,7 @@ double ImageSequencer::prevCaptureTime(double time) const {
 }
 
 double ImageSequencer::nextCaptureTime(double time) const {
-    const auto it = std::lower_bound(
-        _captureProgression.begin(),
-        _captureProgression.end(),
-        time
-    );
+    const auto it = std::ranges::lower_bound(_captureProgression, time);
     if (it != _captureProgression.end()) {
         return *it;
     }
@@ -159,7 +151,7 @@ std::vector<std::pair<std::string, bool>> ImageSequencer::activeInstruments(doub
     return _switchingMap;
 }
 
-bool ImageSequencer::isInstrumentActive(double time, const std::string& instrument) const
+bool ImageSequencer::isInstrumentActive(double time, std::string_view instrument) const
 {
     for (const std::pair<std::string, TimeRange>& i : _instrumentTimes) {
         if (!i.second.includes(time)) {
@@ -167,7 +159,7 @@ bool ImageSequencer::isInstrumentActive(double time, const std::string& instrume
         }
 
         const std::vector<std::string>& is = _fileTranslation.at(i.first)->translations();
-        const auto it = std::find(is.begin(), is.end(), instrument);
+        const auto it = std::ranges::find(is, instrument);
         if (it != is.end()) {
             return true;
         }
@@ -176,14 +168,14 @@ bool ImageSequencer::isInstrumentActive(double time, const std::string& instrume
 }
 
 float ImageSequencer::instrumentActiveTime(double time,
-                                           const std::string& instrumentID) const
+                                           std::string_view instrumentID) const
 {
     for (const std::pair<std::string, TimeRange>& i : _instrumentTimes) {
         if (!i.second.includes(time)) {
             continue;
         }
         const std::vector<std::string>& is = _fileTranslation.at(i.first)->translations();
-        const auto it = std::find(is.begin(), is.end(), instrumentID);
+        const auto it = std::ranges::find(is, instrumentID);
         if (it != is.end()) {
             return static_cast<float>(
                 (time - i.second.start) / (i.second.end - i.second.start)
@@ -277,30 +269,27 @@ std::vector<Image> ImageSequencer::imagePaths(const std::string& projectee,
 }
 
 void ImageSequencer::sortData() {
-    std::sort(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    std::ranges::sort(
+        _targetTimes,
         [](const std::pair<double, std::string>& a,
            const std::pair<double, std::string>& b) -> bool
         {
             return a.first < b.first;
         }
     );
-    std::stable_sort(_captureProgression.begin(), _captureProgression.end());
+    std::ranges::stable_sort(_captureProgression);
 
     for (const std::pair<const std::string, ImageSubset>& sub : _subsetMap) {
-        std::sort(
-            _subsetMap[sub.first]._subset.begin(),
-            _subsetMap[sub.first]._subset.end(),
+        std::ranges::sort(
+            _subsetMap[sub.first]._subset,
             [](const Image& a, const Image& b) -> bool {
                 return a.timeRange.start < b.timeRange.start;
             }
         );
     }
 
-    std::sort(
-        _instrumentTimes.begin(),
-        _instrumentTimes.end(),
+    std::ranges::sort(
+        _instrumentTimes,
         [](const std::pair<std::string, TimeRange>& a,
            const std::pair<std::string, TimeRange>& b)
         {

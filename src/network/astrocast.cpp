@@ -356,7 +356,7 @@ void Astrocast::connect() {
 
     sendAuthentication();
 
-    _receiveThread = std::make_unique<std::thread>([this]() { handleCommunication(); });
+    _receiveThread = std::make_unique<std::jthread>([this]() { handleCommunication(); });
 }
 
 void Astrocast::disconnect() {
@@ -452,7 +452,7 @@ void Astrocast::sendAuthentication() {
 }
 
 double Astrocast::convertTimestamp(double messageTimestamp) {
-    const std::unique_lock lock(_latencyMutex);
+    const std::scoped_lock lock(_latencyMutex);
 
     return messageTimestamp + _initialTimeDiff + _bufferTime;
 }
@@ -488,7 +488,7 @@ void Astrocast::dataMessageReceived(const std::vector<char>& message) {
 
     {
         // Analyze time difference
-        const std::unique_lock lock(_latencyMutex);
+        const std::scoped_lock lock(_latencyMutex);
 
         const double timeDiff = global::windowDelegate->applicationTime() - timestamp;
         if (_latencyDiffs.empty()) {
@@ -620,7 +620,7 @@ void Astrocast::connectionStatusMessageReceived(const std::vector<char>& message
     }
 
     {
-        const std::unique_lock lk(_latencyMutex);
+        const std::scoped_lock lk(_latencyMutex);
         _latencyDiffs.clear();
     }
     setHostName(hostName);
@@ -649,7 +649,7 @@ void Astrocast::handleCommunication() {
     while (!_shouldDisconnect && isConnectedOrConnecting()) {
         try {
             Message message = receiveMessage();
-            const std::unique_lock lock(_receiveBufferMutex);
+            const std::scoped_lock lock(_receiveBufferMutex);
             _receiveBuffer.push_back(std::move(message));
         }
         catch (const ConnectionLostError& e) {
@@ -735,14 +735,14 @@ void Astrocast::sendScript(std::string script) {
 void Astrocast::resetTimeOffset() {
     global::navigationHandler->keyframeNavigator().clearKeyframes();
     global::timeManager->clearKeyframes();
-    const std::unique_lock lock(_latencyMutex);
+    const std::scoped_lock lock(_latencyMutex);
     _latencyDiffs.clear();
 }
 
 void Astrocast::preSynchronization() {
     ZoneScoped;
 
-    const std::unique_lock lock(_receiveBufferMutex);
+    const std::scoped_lock lock(_receiveBufferMutex);
     while (!_receiveBuffer.empty()) {
         const Message& message = _receiveBuffer.front();
 
@@ -895,7 +895,8 @@ bool Astrocast::isConnectedOrConnecting() const {
 
 Astrocast::Message Astrocast::receiveMessage() {
     // (anden88 2026-08-12): Must match the header protocol in the Wormhole server
-    // https://github.com/OpenSpace/Wormhole/blob/6de7100157755111d938a6cbfacfe3be9cefbe85/src/wormhole.ts#L220-L224
+    // https://github.com/OpenSpace/Wormhole/blob/6de7100157755111d938a6cbfacfe3be9cefbe85
+    // /src/wormhole.ts#L220-L224
     constexpr size_t HeaderSize =
         2 * sizeof(char) + // OS
         sizeof(uint8_t) +  // Protocol version

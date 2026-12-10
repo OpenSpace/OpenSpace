@@ -72,7 +72,7 @@ namespace {
             return errorMsg;
         }
         else {
-            return "Error constructing format message for error: " + std::to_string(err);
+            return std::format("Error constructing format message for error: {}", err);
         }
     }
 #endif // WIN32

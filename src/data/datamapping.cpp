@@ -85,9 +85,8 @@ namespace {
     bool containsColumn(const std::string& c, const std::vector<std::string>& columns,
                         bool isCaseSensitive)
     {
-        auto it = std::find_if(
-            columns.begin(),
-            columns.end(),
+        auto it = std::ranges::find_if(
+            columns,
             [&c, &isCaseSensitive](const std::string& col) {
                 return isSameStringColumn(c, col, isCaseSensitive);
             }
@@ -178,7 +177,7 @@ bool DataMapping::hasExcludeColumns() const {
 }
 
 bool DataMapping::isExcludeColumn(std::string_view column) const {
-    auto found = std::find(excludeColumns.begin(), excludeColumns.end(), column);
+    auto found = std::ranges::find(excludeColumns, column);
     return (found != excludeColumns.end());
 }
 

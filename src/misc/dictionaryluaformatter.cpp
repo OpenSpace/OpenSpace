@@ -131,7 +131,7 @@ namespace {
 
         if (dictionary.hasValue<int>(key)) {
             const int value = dictionary.value<int>(key);
-            return std::to_string(value);
+            return std::format("{}", value);
         }
 
         if (dictionary.hasValue<bool>(key)) {

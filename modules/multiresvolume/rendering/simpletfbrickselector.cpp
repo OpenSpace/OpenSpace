@@ -97,7 +97,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
     int nStreamedBricks = 1;
 
     while (nBricksInMemory <= _memoryBudget - 7 && priorityQueue.size() > 0) {
-        std::pop_heap(priorityQueue.begin(), priorityQueue.end(), compareSplitPoints);
+        std::ranges::pop_heap(priorityQueue, compareSplitPoints);
         BrickSelection bs = priorityQueue.back();
 
         // TODO: handle edge case when we can only afford temporal splits or no split
@@ -137,11 +137,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
 
             if (childSplitType != BrickSelection::SplitType::None) {
                 priorityQueue.push_back(childSelection);
-                std::push_heap(
-                    priorityQueue.begin(),
-                    priorityQueue.end(),
-                    compareSplitPoints
-                );
+                std::ranges::push_heap(priorityQueue, compareSplitPoints);
             }
             else {
                 leafSelections.push_back(childSelection);
@@ -189,11 +185,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
 
                 if (childSplitType != BrickSelection::SplitType::None) {
                     priorityQueue.push_back(childSelection);
-                    std::push_heap(
-                        priorityQueue.begin(),
-                        priorityQueue.end(),
-                        compareSplitPoints
-                    );
+                    std::ranges::push_heap(priorityQueue, compareSplitPoints);
                 }
                 else {
                     leafSelections.push_back(childSelection);
@@ -212,11 +204,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
             priorityQueue.pop_back();
             if (bs.splitPoints > -1) {
                 temporalSplitQueue.push_back(bs);
-                std::push_heap(
-                    temporalSplitQueue.begin(),
-                    temporalSplitQueue.end(),
-                    compareSplitPoints
-                );
+                std::ranges::push_heap(temporalSplitQueue, compareSplitPoints);
             }
             else {
                 deadEnds.push_back(bs);
@@ -227,11 +215,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
         while (nStreamedBricks < totalStreamingBudget - 1 &&
                temporalSplitQueue.size() > 0)
         {
-            std::pop_heap(
-                temporalSplitQueue.begin(),
-                temporalSplitQueue.end(),
-                compareSplitPoints
-            );
+            std::ranges::pop_heap(temporalSplitQueue, compareSplitPoints);
             BrickSelection bs = temporalSplitQueue.back();
             temporalSplitQueue.pop_back();
 
@@ -261,11 +245,7 @@ void SimpleTfBrickSelector::selectBricks(int timestep, std::vector<int>& bricks)
                     childSplitPoints
                 );
                 temporalSplitQueue.push_back(childSelection);
-                std::push_heap(
-                    temporalSplitQueue.begin(),
-                    temporalSplitQueue.end(),
-                    compareSplitPoints
-                );
+                std::ranges::push_heap(temporalSplitQueue, compareSplitPoints);
             }
             else {
                 BrickSelection childSelection = bs.splitTemporally(

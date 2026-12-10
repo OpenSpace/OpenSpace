@@ -31,6 +31,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <map>
 #include <string>
 
@@ -299,7 +300,7 @@ void SceneGraphNodeEditor::onSectionCopy(const QString& key) {
         // Collect all non-top-level properties into a map
         PropertyMap extras;
         for (const auto& [name, value] : *_localProperties) {
-            auto it = std::find(TopLevelMembers.begin(), TopLevelMembers.end(), name);
+            auto it = std::ranges::find(TopLevelMembers, name);
             if (it == TopLevelMembers.end()) {
                 extras[name] = value;
             }
@@ -437,7 +438,7 @@ QWidget* SceneGraphNodeEditor::buildAdditionalSection(const SchemaType& sgnType)
     // Get all members that are direct children on SceneGraphNode
     std::vector<SchemaMember> additionalMembers;
     for (const SchemaMember& member : sgnType.members) {
-        auto it = std::find(TopLevelMembers.begin(), TopLevelMembers.end(), member.name);
+        auto it = std::ranges::find(TopLevelMembers, member.name);
         if (it == TopLevelMembers.end()) {
             additionalMembers.push_back(member);
         }

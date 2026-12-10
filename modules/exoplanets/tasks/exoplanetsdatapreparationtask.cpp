@@ -32,6 +32,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/coordinateconversion.h>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -281,7 +282,7 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
 
     auto readStringData = [](const std::string& str) -> std::string {
         std::string result = str;
-        result.erase(std::remove(result.begin(), result.end(), '\"'), result.end());
+        std::erase(result, '\"');
         return result;
     };
 
@@ -469,7 +470,7 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
     };
 }
 
-glm::vec3 ExoplanetsDataPreparationTask::starPosition(const std::string& starName,
+glm::vec3 ExoplanetsDataPreparationTask::starPosition(std::string_view starName,
                                                   const std::filesystem::path& sourceFile)
 {
     glm::vec3 position = glm::vec3(std::numeric_limits<float>::quiet_NaN());

@@ -132,9 +132,8 @@ inline std::string lineDiff(const std::string& lhs, const std::string& rhs,
  */
 inline bool hasDifferences(const std::string& diff) {
     const std::vector<std::string> lines = tokenizeString(diff, '\n');
-    return std::any_of(
-        lines.begin(),
-        lines.end(),
+    return std::ranges::any_of(
+        lines,
         [](const std::string& line) {
             return line.starts_with("- ") || line.starts_with("+ ");
         }

@@ -26,6 +26,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/stringconversion.h>
+#include <algorithm>
 #include <iterator>
 #include <numeric>
 #include <sstream>
@@ -373,7 +374,7 @@ TestResult InListVerifier<T>::operator()(const Dictionary& dict,
         val = dict.value<typename T::Type>(key);
     }
 
-    auto it = std::find(values.begin(), values.end(), val);
+    auto it = std::ranges::find(values, val);
     if (it != values.end()) {
         return { true, {}, {} };
     }
@@ -406,11 +407,7 @@ std::string InListVerifier<T>::documentation() const {
     std::string result = "In list { ";
 
     std::stringstream s;
-    std::copy(
-        values.begin(),
-        values.end(),
-        std::ostream_iterator<typename T::Type>(s, ", ")
-    );
+    std::ranges::copy(values, std::ostream_iterator<typename T::Type>(s, ", "));
 
     std::string joined = s.str();
     // We need to remove a trailing ',' and whitespace at the end of the string
@@ -467,7 +464,7 @@ TestResult NotInListVerifier<T>::operator()(const Dictionary& dict,
         val = dict.value<typename T::Type>(key);
     }
 
-    auto it = std::find(values.begin(), values.end(), val);
+    auto it = std::ranges::find(values, val);
     if (it == values.end()) {
         return { true, {}, {} };
     }
@@ -489,11 +486,7 @@ std::string NotInListVerifier<T>::documentation() const {
     std::string result = "Not in list { ";
 
     std::stringstream s;
-    std::copy(
-        values.begin(),
-        values.end(),
-        std::ostream_iterator<typename T::Type>(s, ",")
-    );
+    std::ranges::copy(values, std::ostream_iterator<typename T::Type>(s, ","));
 
     std::string joined = s.str();
     // We need to remove a trailing ',' at the end of the string

@@ -32,9 +32,11 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef WIN32
+#include <stop_token>
 #include <thread>
 #endif // WIN32
 
@@ -119,7 +121,7 @@ public:
      *
      * \pre \p path must not be empty
      */
-    bool containsToken(const std::string& path) const;
+    bool containsToken(std::string_view path) const;
 
     /**
      * Creates a CacheManager for this FileSystem. If a CacheManager already exists, this
@@ -262,12 +264,13 @@ private:
 
     /**
      * Function that run by the watcher thread.
+     *
+     * \param stopToken The token that signals that the watcher thread should stop
      */
-    static void inotifyWatcher();
+    static void inotifyWatcher(std::stop_token stopToken);
 
     int _inotifyHandle;
-    bool _keepGoing;
-    std::thread _t;
+    std::jthread _t;
 
     struct FileChangeInfo {
         static int NextIdentifier;

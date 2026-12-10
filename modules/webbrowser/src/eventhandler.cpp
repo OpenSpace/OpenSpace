@@ -283,9 +283,8 @@ void EventHandler::initialize() {
                 return false;
             }
 
-            auto it = std::find_if(
-                _validTouchStates.cbegin(),
-                _validTouchStates.cend(),
+            auto it = std::ranges::find_if(
+                _validTouchStates,
                 [&input](const TouchInput& state) {
                     return state.fingerId == input.fingerId &&
                            state.touchDeviceId == input.touchDeviceId;
@@ -323,9 +322,8 @@ void EventHandler::initialize() {
                 return;
             }
 
-            const auto found = std::find_if(
-                _validTouchStates.cbegin(),
-                _validTouchStates.cend(),
+            const auto found = std::ranges::find_if(
+                _validTouchStates,
                 [&input](const TouchInput& state) {
                     return state.fingerId == input.fingerId &&
                     state.touchDeviceId == input.touchDeviceId;
@@ -402,17 +400,17 @@ bool EventHandler::mouseButtonCallback(MouseButton button, MouseAction action,
         state.lastClickPosition = _mousePosition;
     }
 
-    CefBrowserHost::MouseButtonType cefButton = [this, button]() {
+    CefBrowserHost::MouseButtonType cefButton = [](MouseButton button) {
         switch (button) {
-        case MouseButton::Left:
-            return MBT_LEFT;
-        case MouseButton::Middle:
-            return MBT_MIDDLE;
-        case MouseButton::Right:
-        default:
-            return MBT_RIGHT;
+            case MouseButton::Left:
+                return MBT_LEFT;
+            case MouseButton::Middle:
+                return MBT_MIDDLE;
+            case MouseButton::Right:
+            default:
+                return MBT_RIGHT;
         }
-    }();
+    }(button);
 
     return _browserInstance->sendMouseClickEvent(
         mouseEvent(mods),
@@ -493,7 +491,7 @@ bool EventHandler::keyboardCallback(Key key, KeyModifier modifier, KeyAction act
     // event for Enter, we manually invoke it to ensure expected behavior
     constexpr int EnterKeyCode = 13;
     if (keyEvent.windows_key_code == EnterKeyCode && keyEvent.type == KEYEVENT_KEYDOWN) {
-        return charCallback(static_cast<unsigned int>(Key::Enter), modifier);
+        return charCallback(std::to_underlying(Key::Enter), modifier);
     }
 
     return KeyEventFlag;

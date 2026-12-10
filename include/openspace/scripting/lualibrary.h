@@ -84,9 +84,6 @@ struct LuaLibrary {
     /// scripts
     std::vector<Function> documentations = std::vector<Function>();
 
-    /// Comparison function that compares two LuaLibrary%s name
-    bool operator<(const LuaLibrary& rhs) const;
-
     /// Merges the contents of a second LuaLibrary into this LuaLibrary
     void merge(LuaLibrary rhs);
 };

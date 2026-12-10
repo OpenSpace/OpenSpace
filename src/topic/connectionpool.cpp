@@ -44,15 +44,9 @@ void ConnectionPool::addServer(std::shared_ptr<io::SocketServer> server) {
 }
 
 void ConnectionPool::removeServer(io::SocketServer* server) {
-    _socketServers.erase(
-        std::remove_if(
-            _socketServers.begin(),
-            _socketServers.end(),
-            [server](const std::shared_ptr<io::SocketServer>& s) {
-                return s.get() == server;
-            }
-        ),
-        _socketServers.end()
+    std::erase_if(
+        _socketServers,
+        [server](const std::shared_ptr<io::SocketServer>& s) { return s.get() == server; }
     );
 }
 
@@ -76,15 +70,11 @@ void ConnectionPool::acceptNewSockets() {
 }
 
 void ConnectionPool::removeDisconnectedSockets() {
-    _sockets.erase(
-        std::remove_if(
-            _sockets.begin(),
-            _sockets.end(),
-            [](const std::unique_ptr<io::Socket>& socket) {
-                return !socket || !socket->isConnected();
-            }
-        ),
-        _sockets.end()
+    std::erase_if(
+        _sockets,
+        [](const std::unique_ptr<io::Socket>& socket) {
+            return !socket || !socket->isConnected();
+        }
     );
 }
 

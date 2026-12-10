@@ -171,9 +171,8 @@ WebGuiModule::CallbackHandle WebGuiModule::addEndpointChangeCallback(EndpointCal
 }
 
 void WebGuiModule::removeEndpointChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _endpointChangeCallbacks.cbegin(),
-        _endpointChangeCallbacks.cend(),
+    const auto it = std::ranges::find_if(
+        _endpointChangeCallbacks,
         [handle](const std::pair<CallbackHandle, EndpointCallback>& cb) {
             return cb.first == handle;
         }

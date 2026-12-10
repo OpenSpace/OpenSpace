@@ -29,6 +29,7 @@
 #include <openspace/engine/windowdelegate.h>
 #include <openspace/rendering/helper.h>
 #include <openspace/util/mouse.h>
+#include <algorithm>
 
 namespace {
     using namespace openspace;
@@ -160,7 +161,8 @@ InteractionHandler::InteractionHandler()
     addProperty(_disableJoystickInputs);
 
     // TODO: This settings behaves pretty weirdly, as touch interaction will still sort of
-    // work through injected mouse events. Consider changing this property (Is it really needed?)
+    // work through injected mouse events. Consider changing this property (Is it really
+    // needed?)
     _disableTouchInputs.onChange([this]() {
         _touchInputState.clearInputs();
     });
@@ -378,11 +380,7 @@ void InteractionHandler::markInteraction() {
 }
 
 void InteractionHandler::clearJoystickStates() {
-    std::fill(
-        _joystickInputStates.begin(),
-        _joystickInputStates.end(),
-        JoystickInputState()
-    );
+    std::ranges::fill(_joystickInputStates, JoystickInputState());
 }
 
 } // namespace openspace

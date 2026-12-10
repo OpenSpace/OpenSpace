@@ -29,7 +29,7 @@
 
 namespace openspace {
 
-VolumeGridType parseGridType(const std::string& gridType) {
+VolumeGridType parseGridType(std::string_view gridType) {
     if (gridType == "Cartesian") {
         return VolumeGridType::Cartesian;
     }

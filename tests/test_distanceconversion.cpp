@@ -59,10 +59,10 @@ TEST_CASE("DistanceConversion: Convert to meters", "[distanceconversion]") {
     CHECK(res == Catch::Approx(1.495978707E11));
 
     res = convertDistance(Unit, DistanceUnit::Lighthour, DistanceUnit::Meter);
-    CHECK(res == Catch::Approx(1.0799921E12));
+    CHECK(res == Catch::Approx(1.0792528488E12));
 
     res = convertDistance(Unit, DistanceUnit::Lightday, DistanceUnit::Meter);
-    CHECK(res == Catch::Approx(2.591981E13));
+    CHECK(res == Catch::Approx(2.59020683712E13));
 
     res = convertDistance(Unit, DistanceUnit::Lightmonth, DistanceUnit::Meter);
     CHECK(res == Catch::Approx(7.8839421E14));
@@ -136,10 +136,10 @@ TEST_CASE("DistanceConversion: Convert from meters", "[distanceconversion]") {
     CHECK(res == Catch::Approx(Meters / 1.495978707E11));
 
     res = convertDistance(Meters, DistanceUnit::Meter, DistanceUnit::Lighthour);
-    CHECK(res == Catch::Approx(Meters / 1.0799921E12));
+    CHECK(res == Catch::Approx(Meters / 1.0792528488E12));
 
     res = convertDistance(Meters, DistanceUnit::Meter, DistanceUnit::Lightday);
-    CHECK(res == Catch::Approx(Meters / 2.591981E13));
+    CHECK(res == Catch::Approx(Meters / 2.59020683712E13));
 
     res = convertDistance(Meters, DistanceUnit::Meter, DistanceUnit::Lightmonth);
     CHECK(res == Catch::Approx(Meters / 7.8839421E14));
@@ -210,13 +210,13 @@ TEST_CASE("DistanceConversion: Cross conversion", "[distanceconversion]") {
     CHECK(res == Catch::Approx(4.84813681e-6));
 
     res = convertDistance(Unit, DistanceUnit::Lighthour, DistanceUnit::Lightmonth);
-    CHECK(res == Catch::Approx(1.36986305e-3));
+    CHECK(res == Catch::Approx(1.36892539e-3));
 
     res = convertDistance(Unit, DistanceUnit::Lightday, DistanceUnit::Kiloparsec);
-    CHECK(res == Catch::Approx(8.40003829e-7));
+    CHECK(res == Catch::Approx(8.39428862e-7));
 
     res = convertDistance(Unit, DistanceUnit::Lightmonth, DistanceUnit::Lightday);
-    CHECK(res == Catch::Approx(30.4166662487));
+    CHECK(res == Catch::Approx(30.4375));
 
     res = convertDistance(Unit, DistanceUnit::Lightyear, DistanceUnit::Gigaparsec);
     CHECK(res == Catch::Approx(3.0660139e-10));
@@ -228,7 +228,7 @@ TEST_CASE("DistanceConversion: Cross conversion", "[distanceconversion]") {
     CHECK(res == Catch::Approx(2.06264806E8));
 
     res = convertDistance(Unit, DistanceUnit::Megaparsec, DistanceUnit::Lighthour);
-    CHECK(res == Catch::Approx(2.85712978826E10));
+    CHECK(res == Catch::Approx(2.85908682421E10));
 
     res = convertDistance(Unit, DistanceUnit::Gigaparsec, DistanceUnit::Megaparsec);
     CHECK(res == Catch::Approx(1e3));

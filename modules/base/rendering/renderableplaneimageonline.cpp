@@ -35,6 +35,7 @@
 #include <openspace/opengl/textureunit.h>
 #include <cstdlib>
 #include <limits>
+#include <span>
 #include <utility>
 
 namespace {
@@ -60,7 +61,7 @@ namespace {
     };
 
     // Creates a textured 3D plane, where the texture image is loaded from the internet
-    // through a web URL. 
+    // through a web URL.
     //
     // For stereo rendering, a second image can be specified using the `RightURL`
     // property. This image will be used for the right eye.
@@ -175,8 +176,7 @@ void RenderablePlaneImageOnline::update(const UpdateData& data) {
 
         try {
             _texture = io::texture::loadTexture(
-                imageFile.buffer.data(),
-                imageFile.buffer.size(),
+                std::as_bytes(std::span(imageFile.buffer)),
                 2,
                 opengl::Texture::SamplerInit{
                     .filter = opengl::Texture::FilterMode::LinearMipMap
@@ -219,8 +219,7 @@ void RenderablePlaneImageOnline::update(const UpdateData& data) {
 
             try {
                 _rightTexture = io::texture::loadTexture(
-                    imageFile.buffer.data(),
-                    imageFile.buffer.size(),
+                    std::as_bytes(std::span(imageFile.buffer)),
                     2,
                     opengl::Texture::SamplerInit{
                         .filter = opengl::Texture::FilterMode::LinearMipMap

@@ -24,6 +24,7 @@
 
 #include <modules/globebrowsing/src/layergroupid.h>
 
+#include <algorithm>
 #include <iterator>
 
 namespace openspace::layers {
@@ -32,34 +33,26 @@ namespace openspace::layers {
 // in the shaders, so we need to ensure that the order is not messed with
 
 static_assert(
-    std::is_sorted(
-        Groups.begin(),
-        Groups.end(),
+    std::ranges::is_sorted(
+        Groups,
         [](const Group& lhs, const Group& rhs) { return lhs.id < rhs.id; }
     )
 );
 static_assert(
-    std::all_of(
-        Groups.begin(),
-        Groups.end(),
-        [](const Group& gi) { return !gi.identifier.empty(); }
-    )
+    std::ranges::all_of(Groups, [](const Group& gi) { return !gi.identifier.empty(); })
 );
 static_assert(
-    std::all_of(
-        Groups.begin(),
-        Groups.end(),
+    std::ranges::all_of(
+        Groups,
         [](const Group& gi) { return !gi.name.empty(); }
     )
 );
 static_assert(
-    std::all_of(
-        Groups.begin(),
-        Groups.end(),
+    std::ranges::all_of(
+        Groups,
         [](const Group& gi) {
-            const auto it = std::find_if(
-                Groups.begin(),
-                Groups.end(),
+            const auto it = std::ranges::find_if(
+                Groups,
                 [gi](const Group& g) { return g.id == gi.id; }
             );
             const std::ptrdiff_t pos = std::distance(Groups.begin(), it);
@@ -69,27 +62,20 @@ static_assert(
 );
 
 static_assert(
-    std::is_sorted(
-        Layers.begin(),
-        Layers.end(),
+    std::ranges::is_sorted(
+        Layers,
         [](const Layer& lhs, const Layer& rhs) { return lhs.id < rhs.id; }
     )
 );
 static_assert(
-    std::all_of(
-        Layers.begin(),
-        Layers.end(),
-        [](const Layer& li) { return !li.identifier.empty(); }
-    )
+    std::ranges::all_of(Layers, [](const Layer& li) { return !li.identifier.empty(); })
 );
 static_assert(
-    std::all_of(
-        Layers.begin(),
-        Layers.end(),
+    std::ranges::all_of(
+        Layers,
         [](const Layer& li) {
-            const auto it = std::find_if(
-                Layers.begin(),
-                Layers.end(),
+            const auto it = std::ranges::find_if(
+                Layers,
                 [li](const Layer& l) { return l.id == li.id; }
             );
             const std::ptrdiff_t pos = std::distance(Layers.begin(), it);
@@ -103,27 +89,23 @@ static_assert(
 static_assert(static_cast<int>(Adjustments[0].id) == 0);
 static_assert(static_cast<size_t>(Adjustments.back().id) == Adjustments.size() - 1);
 static_assert(
-    std::is_sorted(
-        Adjustments.begin(),
-        Adjustments.end(),
+    std::ranges::is_sorted(
+        Adjustments,
         [](const Adjustment& lhs, const Adjustment& rhs) { return lhs.id < rhs.id; }
     )
 );
 static_assert(
-    std::all_of(
-        Adjustments.begin(),
-        Adjustments.end(),
+    std::ranges::all_of(
+        Adjustments,
         [](const Adjustment& ai) { return !ai.identifier.empty(); }
     )
 );
 static_assert(
-    std::all_of(
-        Adjustments.begin(),
-        Adjustments.end(),
+    std::ranges::all_of(
+        Adjustments,
         [](const Adjustment& ai) {
-            const auto it = std::find_if(
-                Adjustments.begin(),
-                Adjustments.end(),
+            const auto it = std::ranges::find_if(
+                Adjustments,
                 [ai](const Adjustment& a) { return a.id == ai.id; }
             );
             const std::ptrdiff_t pos = std::distance(Adjustments.begin(), it);
@@ -137,27 +119,20 @@ static_assert(
 static_assert(static_cast<int>(Blends[0].id) == 0);
 static_assert(static_cast<size_t>(Blends.back().id) == Blends.size() - 1);
 static_assert(
-    std::is_sorted(
-        Blends.begin(),
-        Blends.end(),
+    std::ranges::is_sorted(
+        Blends,
         [](const Blend& lhs, const Blend& rhs) { return lhs.id < rhs.id; }
     )
 );
 static_assert(
-    std::all_of(
-        Blends.begin(),
-        Blends.end(),
-        [](const Blend& bi) { return !bi.identifier.empty(); }
-    )
+    std::ranges::all_of(Blends, [](const Blend& bi) { return !bi.identifier.empty(); })
 );
 static_assert(
-    std::all_of(
-        Blends.begin(),
-        Blends.end(),
+    std::ranges::all_of(
+        Blends,
         [](const Blend& bi) {
-            const auto it = std::find_if(
-                Blends.begin(),
-                Blends.end(),
+            const auto it = std::ranges::find_if(
+                Blends,
                 [bi](const Blend& b) { return b.id == bi.id; }
             );
             const std::ptrdiff_t pos = std::distance(Blends.begin(), it);

@@ -153,9 +153,8 @@ void WwtCommunicator::sendMessageToWwt(const Dictionary& msg) const {
 std::vector<std::string> WwtCommunicator::selectedImages() const {
     std::vector<std::string> selectedImagesVector;
     selectedImagesVector.resize(_selectedImages.size());
-    std::transform(
-        _selectedImages.cbegin(),
-        _selectedImages.cend(),
+    std::ranges::transform(
+        _selectedImages,
         selectedImagesVector.begin(),
         [](const std::pair<std::string, double>& image) { return image.first; }
     );
@@ -165,9 +164,8 @@ std::vector<std::string> WwtCommunicator::selectedImages() const {
 std::vector<double> WwtCommunicator::opacities() const {
     std::vector<double> opacities;
     opacities.resize(_selectedImages.size());
-    std::transform(
-        _selectedImages.cbegin(),
-        _selectedImages.cend(),
+    std::ranges::transform(
+        _selectedImages,
         opacities.begin(),
         [](const std::pair<std::string, double>& image) { return image.second; }
     );
@@ -200,9 +198,8 @@ bool WwtCommunicator::isImageCollectionLoaded() const {
 std::deque<std::pair<std::string, double>>::iterator WwtCommunicator::findSelectedImage(
                                                               const std::string& imageUrl)
 {
-    auto it = std::find_if(
-        _selectedImages.begin(),
-        _selectedImages.end(),
+    auto it = std::ranges::find_if(
+        _selectedImages,
         [imageUrl](const std::pair<std::string, double>& pair) {
             return pair.first == imageUrl;
         }

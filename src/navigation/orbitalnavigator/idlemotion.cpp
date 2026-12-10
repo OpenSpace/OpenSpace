@@ -28,6 +28,7 @@
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/engine/globals.h>
 #include <openspace/scene/scenegraphnode.h>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -170,19 +171,19 @@ IdleMotion::IdleMotion()
 
     _defaultMotion.addOptions({
         {
-            static_cast<int>(Motion::Orbit),
+            std::to_underlying(Motion::Orbit),
             std::string(IdleKeyOrbit)
         },
         {
-            static_cast<int>(Motion::OrbitAtConstantLatitude),
+            std::to_underlying(Motion::OrbitAtConstantLatitude),
             std::string(IdleKeyOrbitAtConstantLat)
         },
         {
-            static_cast<int>(Motion::OrbitAroundUpVector),
+            std::to_underlying(Motion::OrbitAroundUpVector),
             std::string(IdleKeyOrbitAroundUp)
         }
     });
-    _defaultMotion = static_cast<int>(IdleMotion::Motion::Orbit);
+    _defaultMotion = std::to_underlying(IdleMotion::Motion::Orbit);
     addProperty(_defaultMotion);
 
     _shouldTriggerWhenIdle.onChange([this]() {

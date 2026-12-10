@@ -955,9 +955,8 @@ std::pair<std::string, bool> RenderableFov::determineTarget(double time) {
         // have a previously selected target, so the next best heuristic for a target is
         // the closest one
         std::vector<double> distances(_instrument.potentialTargets.size());
-        std::transform(
-            _instrument.potentialTargets.begin(),
-            _instrument.potentialTargets.end(),
+        std::ranges::transform(
+            _instrument.potentialTargets,
             distances.begin(),
             [&i = _instrument, &t = time] (const std::string& pt) {
                 double lt = 0.0;
@@ -974,7 +973,7 @@ std::pair<std::string, bool> RenderableFov::determineTarget(double time) {
         );
 
         // The iterator points to the item with the minimal distance
-        const auto iterator = std::min_element(distances.begin(), distances.end());
+        const auto iterator = std::ranges::min_element(distances);
 
         // Since the two vectors are ordered the same, we can use the distance as offset
         _previousTarget = _instrument.potentialTargets[

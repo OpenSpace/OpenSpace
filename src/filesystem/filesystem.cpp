@@ -84,8 +84,7 @@ FileSystem::FileSystem() {
     // passed into the thread will be called immediately. This will try to access the
     // FileSys global and lead to an assertion as the global object has not yet finished
     _inotifyHandle = inotify_init();
-    _keepGoing = true;
-    _t = std::thread(inotifyWatcher);
+    _t = std::jthread(inotifyWatcher);
 #endif // WIN32
 }
 
@@ -166,7 +165,7 @@ std::filesystem::path FileSystem::expandPathTokens(std::string path,
             }
 
             const std::string token = path.substr(beginning, closingLocation - beginning);
-            const auto it = std::find(ignoredTokens.begin(), ignoredTokens.end(), token);
+            const auto it = std::ranges::find(ignoredTokens, token);
             if (it != ignoredTokens.end()) {
                 // The found token is an ignored one
                 currentPosition = closingLocation;
@@ -216,7 +215,7 @@ bool FileSystem::hasRegisteredToken(const std::string& token) const {
     return _tokenMap.find(token) != _tokenMap.end();
 }
 
-bool FileSystem::containsToken(const std::string& path) const {
+bool FileSystem::containsToken(std::string_view path) const {
     assert_msg(!path.empty(), "Path must not be empty");
 
     const bool hasOpeningBrace = path.contains("${");
@@ -367,7 +366,7 @@ std::vector<std::filesystem::path> walkDirectory(const std::filesystem::path& pa
             }
         }
         if (sorted) {
-            std::sort(result.begin(), result.end());
+            std::ranges::sort(result);
         }
     }
     catch (const fs::filesystem_error& e) {

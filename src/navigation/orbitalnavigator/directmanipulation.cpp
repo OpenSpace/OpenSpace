@@ -364,9 +364,8 @@ DirectManipulation::DirectManipulation()
 
             // Check if this and all previous points are valid
             _isValidFirstTouch = isValid &&
-                std::all_of(
-                    _firstTouchPoints.begin(),
-                    _firstTouchPoints.end(),
+                std::ranges::all_of(
+                    _firstTouchPoints,
                     [](const FirstTouchPoint& ftp) { return ftp.isValid; }
                 );
 
@@ -378,9 +377,8 @@ DirectManipulation::DirectManipulation()
 
     global::callback::touchExit->emplace_back(
         [this](TouchInput input) {
-            auto it = std::find_if(
-                _firstTouchPoints.begin(),
-                _firstTouchPoints.end(),
+            auto it = std::ranges::find_if(
+                _firstTouchPoints,
                 [&input](const FirstTouchPoint& point) {
                     return point.id == input.fingerId;
                 }
@@ -443,10 +441,9 @@ void DirectManipulation::updateCameraFromInput() {
     bool isValidTouchPoints = _isValidFirstTouch &&
         !_selectedNodeSurfacePoints.empty() &&
         touchPoints.size() == _selectedNodeSurfacePoints.size() &&
-        std::equal(
-            touchPoints.begin(),
-            touchPoints.end(),
-            _selectedNodeSurfacePoints.begin(),
+        std::ranges::equal(
+            touchPoints,
+            _selectedNodeSurfacePoints,
             [](TouchPoint& tp, SelectedBody& sb) {
                 return tp.id == sb.id;
             }

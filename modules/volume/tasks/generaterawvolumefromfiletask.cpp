@@ -131,9 +131,8 @@ void GenerateRawVolumeFromFileTask::perform(const ProgressCallback& progressCall
     float minVal = std::numeric_limits<float>::max();
     float maxVal = std::numeric_limits<float>::lowest();
 
-    auto dataIndex = std::find_if(
-        data.variables.cbegin(),
-        data.variables.cend(),
+    auto dataIndex = std::ranges::find_if(
+        data.variables,
         [this](const dataloader::Dataset::Variable& var) {
             return var.name == _dataValue;
         }

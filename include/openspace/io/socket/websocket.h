@@ -33,6 +33,7 @@
 #include <mutex>
 #include <set>
 #include <sstream>
+#include <type_traits>
 
 #ifdef WIN32
 #pragma warning(push)
@@ -81,7 +82,7 @@ public:
     std::string address() const override;
     int port() const override;
 
-    void disconnect(int reason = static_cast<int>(ClosingReason::Normal)) override;
+    void disconnect(int reason = std::to_underlying(ClosingReason::Normal)) override;
 
     bool getMessage(std::string& message) override;
     bool putMessage(const std::string& message) override;

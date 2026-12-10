@@ -31,6 +31,7 @@
 #include <openspace/misc/templatefactory.h>
 #include <openspace/topic/topics/topic.h>
 #include <openspace/util/factorymanager.h>
+#include <algorithm>
 #include <string_view>
 
 namespace {
@@ -83,9 +84,8 @@ void Connection::handleMessage(const std::string& message) {
         // instead of once for every character
         const std::locale locale = std::locale("");
         std::string sanitizedString = std::string(shortened(message));
-        std::transform(
-            sanitizedString.begin(),
-            sanitizedString.end(),
+        std::ranges::transform(
+            sanitizedString,
             sanitizedString.begin(),
             [&locale](wchar_t c) {
                 return std::isprint(c, locale) ? char(c) : ' ';
@@ -209,7 +209,7 @@ void Connection::handleJson(const nlohmann::json& json) {
 void Connection::sendMessage(const std::string& message) {
     ZoneScoped;
 
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     _socket->putMessage(message);
 }
 
@@ -223,11 +223,11 @@ bool Connection::isAuthorized() const {
     return _isAuthorized;
 }
 
-void Connection::setThread(std::thread&& thread) {
+void Connection::setThread(std::jthread&& thread) {
     _thread = std::move(thread);
 }
 
-std::thread& Connection::thread() {
+std::jthread& Connection::thread() {
     return _thread;
 }
 
@@ -255,12 +255,10 @@ const std::string& Connection::password() const {
 }
 
 Topic* Connection::findTopicByType(const std::string& type) {
-    const auto it = std::find_if(
-        _topics.begin(),
-        _topics.end(),
-        [&type](const auto& pair) {
-            return pair.second->type() == type;
-        });
+    const auto it = std::ranges::find_if(
+        _topics,
+        [&type](const auto& pair) { return pair.second->type() == type; }
+    );
 
     if (it == _topics.end()) {
         return nullptr;

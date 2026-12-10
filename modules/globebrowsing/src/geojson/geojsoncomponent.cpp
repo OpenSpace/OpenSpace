@@ -51,6 +51,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <type_traits>
 #include <utility>
 
 namespace geos_nlohmann = nlohmann;
@@ -412,10 +413,10 @@ GeoJsonComponent::GeoJsonComponent(const Dictionary& dictionary, RenderableGlobe
 
     using PointRenderMode = GlobeGeometryFeature::PointRenderMode;
     _pointRenderModeOption.addOptions({
-        { static_cast<int>(PointRenderMode::AlignToCameraDir), "Camera Direction" },
-        { static_cast<int>(PointRenderMode::AlignToCameraPos), "Camera Position" },
-        { static_cast<int>(PointRenderMode::AlignToGlobeNormal), "Globe Normal" },
-        { static_cast<int>(PointRenderMode::AlignToGlobeSurface), "Globe Surface" }
+        { std::to_underlying(PointRenderMode::AlignToCameraDir), "Camera Direction" },
+        { std::to_underlying(PointRenderMode::AlignToCameraPos), "Camera Position" },
+        { std::to_underlying(PointRenderMode::AlignToGlobeNormal), "Globe Normal" },
+        { std::to_underlying(PointRenderMode::AlignToGlobeSurface), "Globe Surface" }
     });
     if (p.pointRenderMode.has_value()) {
         _pointRenderModeOption =
@@ -510,9 +511,8 @@ void GeoJsonComponent::deinitializeGL() {
 }
 
 bool GeoJsonComponent::isReady() const {
-    const bool isReady = std::all_of(
-        _geometryFeatures.cbegin(),
-        _geometryFeatures.cend(),
+    const bool isReady = std::ranges::all_of(
+        _geometryFeatures,
         std::mem_fn(&GlobeGeometryFeature::isReady)
     );
     return isReady && _linesAndPolygonsProgram && _pointsProgram;

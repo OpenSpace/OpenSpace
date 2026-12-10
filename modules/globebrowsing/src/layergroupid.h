@@ -207,9 +207,8 @@ namespace openspace {
 template <>
 constexpr openspace::layers::Layer::ID from_string(std::string_view string)
 {
-    auto it = std::find_if(
-        openspace::layers::Layers.begin(),
-        openspace::layers::Layers.end(),
+    auto it = std::ranges::find_if(
+        openspace::layers::Layers,
         [&string](const openspace::layers::Layer& li) {
             return li.identifier == string;
         }
@@ -226,9 +225,8 @@ constexpr openspace::layers::Layer::ID from_string(std::string_view string)
 template <>
 constexpr openspace::layers::Group::ID from_string(std::string_view string)
 {
-    auto it = std::find_if(
-        openspace::layers::Groups.begin(),
-        openspace::layers::Groups.end(),
+    auto it = std::ranges::find_if(
+        openspace::layers::Groups,
         [&string](const openspace::layers::Group& gi) {
             return gi.identifier == string;
         }
@@ -244,9 +242,8 @@ constexpr openspace::layers::Group::ID from_string(std::string_view string)
 
 template <>
 constexpr openspace::layers::Adjustment::ID from_string(std::string_view string) {
-    auto it = std::find_if(
-        openspace::layers::Adjustments.begin(),
-        openspace::layers::Adjustments.end(),
+    auto it = std::ranges::find_if(
+        openspace::layers::Adjustments,
         [&string](const openspace::layers::Adjustment& ai) {
             return ai.identifier == string;
         }
@@ -258,9 +255,8 @@ constexpr openspace::layers::Adjustment::ID from_string(std::string_view string)
 
 template <>
 constexpr openspace::layers::Blend::ID from_string(std::string_view string) {
-    auto it = std::find_if(
-        openspace::layers::Blends.begin(),
-        openspace::layers::Blends.end(),
+    auto it = std::ranges::find_if(
+        openspace::layers::Blends,
         [&string](const openspace::layers::Blend& bi) {
             return bi.identifier == string;
         }

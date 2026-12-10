@@ -54,13 +54,13 @@ public:
     static openspace::Documentation Documentation();
 
 private:
-	enum PhaseType {
-		Pre = 0,
+    enum PhaseType {
+        Pre = 0,
         Beginning,
-	    Normal,
+        Normal,
         Ending,
-	    Post
-	};
+        Post
+    };
 
     /**
      * Performs a full sweep of the orbit and fills the entire vertex buffer object.
@@ -127,8 +127,8 @@ private:
     /// A dirty flag to determine whether the index buffer needs to be regenerated and
     /// then reuploaded
     bool _indexBufferDirty = true;
-	/// Previous phase such that we can track transitions to other phases
-	PhaseType _previousPhase = PhaseType::Normal;
+    /// Previous phase such that we can track transitions to other phases
+    PhaseType _previousPhase = PhaseType::Normal;
 
     /// The time stamp of the oldest point in the array
     double _firstPointTime = 0.0;

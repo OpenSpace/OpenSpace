@@ -63,6 +63,16 @@ namespace {
             default:                                      throw MissingCaseException();
         }
     }
+
+    bool isCkKernel(const std::filesystem::path& path) {
+        const std::filesystem::path ext = path.extension();
+        return ext == ".bc" || ext == ".BC" || ext == ".ck" || ext == ".CK";
+    }
+
+    bool isSpkKernel(const std::filesystem::path& path) {
+        const std::filesystem::path ext = path.extension();
+        return ext == ".bsp" || ext == ".BSP" || ext == ".spk" || ext == ".SPK";
+    }
 } // namespace
 
 namespace openspace {
@@ -227,9 +237,8 @@ SpiceManager::KernelHandle SpiceManager::loadKernel(std::filesystem::path filePa
         )
     );
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [filePath](const KernelInformation& info) { return info.path == filePath; }
     );
 
@@ -258,23 +267,18 @@ SpiceManager::KernelHandle SpiceManager::loadKernel(std::filesystem::path filePa
         throwSpiceError("Kernel loading");
     }
 
-    const std::filesystem::path fileExtension = filePath.extension();
-    if (fileExtension == ".bc" || fileExtension == ".BC" ||
-        fileExtension == ".ck" || fileExtension == ".CK")
-    {
+    if (isCkKernel(filePath)) {
         // Binary ck kernel
         findCkCoverage(filePath);
     }
-    else if (fileExtension == ".bsp" || fileExtension == ".BSP" ||
-            fileExtension == ".spk" || fileExtension == ".SPK")
-    {
+    else if (isSpkKernel(filePath)) {
         // Spk kernel
         findSpkCoverage(filePath);
     }
 
     const KernelHandle kernelId = ++_lastAssignedKernel;
     assert_msg(kernelId != 0, "Kernel Handle wrapped around to 0");
-    _loadedKernels.push_back({ std::move(filePath), kernelId, 1 });
+    _loadedKernels.emplace_back(std::move(filePath), kernelId, 1);
     return kernelId;
 }
 
@@ -282,9 +286,8 @@ void SpiceManager::unloadKernel(KernelHandle kernelId) {
     assert_msg(kernelId <= _lastAssignedKernel, "Invalid unassigned kernel");
     assert_msg(kernelId != KernelHandle(0), "Invalid zero handle");
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [&kernelId](const KernelInformation& info) { return info.id == kernelId; }
     );
 
@@ -304,8 +307,12 @@ void SpiceManager::unloadKernel(KernelHandle kernelId) {
             _spkIntervals.clear();
 
             for (const KernelInformation& i : _loadedKernels) {
-                findCkCoverage(i.path);
-                findSpkCoverage(i.path);
+                if (isCkKernel(i.path)) {
+                    findCkCoverage(i.path);
+                }
+                else if (isSpkKernel(i.path)) {
+                    findSpkCoverage(i.path);
+                }
             }
         }
         // Otherwise, we hold on to it, but reduce the reference counter by 1
@@ -319,9 +326,8 @@ void SpiceManager::unloadKernel(KernelHandle kernelId) {
 void SpiceManager::unloadKernel(std::filesystem::path filePath) {
     assert_msg(!filePath.empty(), "Empty filename");
 
-    const auto it = std::find_if(
-        _loadedKernels.begin(),
-        _loadedKernels.end(),
+    const auto it = std::ranges::find_if(
+        _loadedKernels,
         [&filePath](const KernelInformation& info) { return info.path == filePath; }
     );
 
@@ -350,8 +356,12 @@ void SpiceManager::unloadKernel(std::filesystem::path filePath) {
         _spkIntervals.clear();
 
         for (const KernelInformation& i : _loadedKernels) {
-            findCkCoverage(i.path);
-            findSpkCoverage(i.path);
+            if (isCkKernel(i.path)) {
+                findCkCoverage(i.path);
+            }
+            else if (isSpkKernel(i.path)) {
+                findSpkCoverage(i.path);
+            }
         }
     }
     else {

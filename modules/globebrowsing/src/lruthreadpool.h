@@ -29,6 +29,7 @@
 #include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -42,7 +43,7 @@ template <typename KeyType>
 class LRUThreadPoolWorker {
 public:
     explicit LRUThreadPoolWorker(LRUThreadPool<KeyType>& pool);
-    void operator()();
+    void operator()(std::stop_token stopToken);
 
 private:
     LRUThreadPool<KeyType>& _pool;
@@ -79,13 +80,14 @@ private:
     };
     friend class LRUThreadPoolWorker<KeyType>;
 
-    std::vector<std::thread> _workers;
     LRUCache<KeyType, std::function<void()>, DefaultHasher> _queuedTasks;
     std::vector<KeyType> _unqueuedTasks;
     std::mutex _queueMutex;
-    std::condition_variable _condition;
+    std::condition_variable_any _condition;
 
-    bool _stop = false;
+    // The workers have to be declared last so that they are destroyed, which stops and
+    // joins them, before the members they access are destroyed
+    std::vector<std::jthread> _workers;
 };
 
 } // namespace openspace

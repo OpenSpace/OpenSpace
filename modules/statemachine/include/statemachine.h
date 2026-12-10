@@ -29,6 +29,7 @@
 #include <modules/statemachine/include/transition.h>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openspace {
@@ -41,10 +42,10 @@ public:
     explicit StateMachine(const Dictionary& dictionary);
     ~StateMachine() = default;
 
-    void setInitialState(const std::string& initialState);
+    void setInitialState(std::string_view initialState);
     const State* currentState() const;
-    void transitionTo(const std::string& newState);
-    bool canTransitionTo(const std::string& state) const;
+    void transitionTo(std::string_view newState);
+    bool canTransitionTo(std::string_view state) const;
 
     /**
      * Return the identifiers of all possible transitions from the current state.
@@ -62,8 +63,8 @@ public:
     static openspace::Documentation Documentation();
 
 private:
-    int findTransitionTo(const std::string& state) const;
-    int findState(const std::string& state) const;
+    int findTransitionTo(std::string_view state) const;
+    int findState(std::string_view state) const;
 
     int _currentStateIndex = -1;
     std::vector<State> _states;

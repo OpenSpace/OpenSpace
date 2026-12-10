@@ -29,19 +29,19 @@
 namespace openspace {
 
 int DownloadEventEngine::subscribe(Callback cb) {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     int id = _id++;
     _subscribers[id] = std::move(cb);
     return id;
 }
 
 void DownloadEventEngine::unsubscribe(int id) {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     _subscribers.erase(id);
 }
 
 void DownloadEventEngine::publish(const DownloadEvent& event) {
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     for (auto& [_, callback] : _subscribers) {
         callback(event);
     }

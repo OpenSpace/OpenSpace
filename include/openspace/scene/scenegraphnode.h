@@ -140,7 +140,7 @@ public:
 
     bool supportsDirectInteraction() const;
 
-    SceneGraphNode* childNode(const std::string& id);
+    SceneGraphNode* childNode(std::string_view id);
 
     const Renderable* renderable() const;
     Renderable* renderable();

@@ -31,7 +31,7 @@ template <typename T>
 void FactoryManager::addFactory(std::string name) {
     assert_msg(!name.empty(), "Name must not be empty");
     auto f = std::make_unique<TemplateFactory<T>>();
-    _factories.push_back({ std::move(f), std::move(name) });
+    _factories.emplace_back(std::move(f), std::move(name));
 }
 
 template <class T>

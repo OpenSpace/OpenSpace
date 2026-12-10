@@ -133,16 +133,26 @@ function (internal__set_compile_options target)
     target_compile_options(${target} PRIVATE "/arch:AVX2")
   endif ()
 
-  if (OPENSPACE_OPTIMIZATION_ENABLE_OTHER_OPTIMIZATIONS)
-    target_compile_options(${target} PRIVATE
-      "/Oi" # usage of intrinsic functions
-      "/GL" # Whole program optimization
+  # Whole program optimization for the optimized configurations. CMake adds /GL to the
+  # compiler, /LTCG to the librarian, and /LTCG /INCREMENTAL:NO to the linker
+  set_target_properties(${target} PROPERTIES
+    INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
+    INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON
+  )
+
+  # /DEBUG changes the linker defaults to /OPT:NOREF and /OPT:NOICF, so RelWithDebInfo has
+  # to ask for them explicitly. Release already uses them by default
+  target_link_options(${target} PRIVATE
+    "$<$<CONFIG:RelWithDebInfo>:/OPT:REF>"  # Remove unreferenced functions and data
+    "$<$<CONFIG:RelWithDebInfo>:/OPT:ICF>"  # Fold identical functions
+  )
+
+  # Edit and Continue requires incremental linking, which /LTCG rules out, so it is only
+  # available in Debug builds
+  if (OPENSPACE_ENABLE_EDIT_CONTINUE)
+    set_target_properties(${target} PROPERTIES
+      MSVC_DEBUG_INFORMATION_FORMAT
+        "$<$<CONFIG:Debug>:EditAndContinue>$<$<CONFIG:RelWithDebInfo>:ProgramDatabase>"
     )
-  else ()
-    if (OPENSPACE_ENABLE_EDIT_CONTINUE)
-      target_compile_options(${target} PRIVATE
-        "/ZI" # Edit and continue support
-      )
-    endif ()
   endif ()
 endfunction()

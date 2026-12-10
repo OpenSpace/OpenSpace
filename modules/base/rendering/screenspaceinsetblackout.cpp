@@ -41,6 +41,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -471,7 +472,7 @@ void ScreenSpaceInsetBlackout::BlackoutShape::checkAndUpdateGUI() {
             removePropertySubOwner(*spline);
             spline->addPoint();
             spline.reset();
-            spline = std::unique_ptr<Spline>(new Spline(dataRef, baseString));
+            spline = std::make_unique<Spline>(dataRef, baseString);
             spline->dataHasChanged = true;
             updatePropertyTree = true;
         }
@@ -481,7 +482,7 @@ void ScreenSpaceInsetBlackout::BlackoutShape::checkAndUpdateGUI() {
             removePropertySubOwner(*spline);
             spline->removePoint();
             spline.reset();
-            spline = std::unique_ptr<Spline>(new Spline(dataRef, baseString));
+            spline = std::make_unique<Spline>(dataRef, baseString);
             spline->dataHasChanged = true;
             updatePropertyTree = true;
         }

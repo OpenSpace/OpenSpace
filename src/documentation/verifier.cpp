@@ -340,9 +340,12 @@ TestResult DateTimeVerifier::operator()(const Dictionary& dict,
     }
 
     const std::string dateTime = dict.value<std::string>(key);
-    const std::string format = "%Y %b %d %H:%M:%S"; // YYYY MMM DD hh:mm:ss
-    const std::string format2 = "%Y %m %d %H:%M:%S"; // YYYY MM DD hh:mm:ss
-    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}"; // YYYY-MM-DDThh:mm:ss.xxx
+    // YYYY MMM DD hh:mm:ss
+    const std::string format = "%Y %b %d %H:%M:%S";
+    // YYYY MM DD hh:mm:ss
+    const std::string format2 = "%Y %m %d %H:%M:%S";
+    // YYYY-MM-DDThh:mm:ss.xxx
+    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}";
 
     // It fails if it is neither of the formats
     bool valid = false;
@@ -791,9 +794,8 @@ TestResult ReferencingVerifier::operator()(const Dictionary& dictionary,
 
     std::vector<Documentation> docs = DocEng.documentations();
 
-    auto it = std::find_if(
-        docs.begin(),
-        docs.end(),
+    auto it = std::ranges::find_if(
+        docs,
         [this](const Documentation& doc) { return doc.id == identifier; }
     );
 
@@ -845,20 +847,15 @@ TestResult OrVerifier::operator()(const Dictionary& dictionary,
                                   const std::string& key) const
 {
     std::vector<TestResult> res(values.size());
-    std::transform(
-        values.cbegin(),
-        values.cend(),
+    std::ranges::transform(
+        values,
         res.begin(),
         [dictionary, key](const std::shared_ptr<Verifier>& v) {
             return v->operator()(dictionary, key);
         }
     );
 
-    const bool success = std::any_of(
-        res.cbegin(),
-        res.cend(),
-        std::mem_fn(&TestResult::success)
-    );
+    const bool success = std::ranges::any_of(res, std::mem_fn(&TestResult::success));
 
     if (success) {
         return {

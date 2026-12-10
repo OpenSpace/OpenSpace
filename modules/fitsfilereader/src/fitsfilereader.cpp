@@ -110,10 +110,9 @@ std::shared_ptr<std::unordered_map<std::string, T>> FitsFileReader::readHeader(
         }
 
         std::unordered_map<std::string, T> result;
-        std::transform(
-            keywords.begin(),
-            keywords.end(),
-            values.begin(),
+        std::ranges::transform(
+            keywords,
+            values,
             std::inserter(result, result.end()),
             [](std::string key, T value) { return std::pair(key, value); }
         );
@@ -152,7 +151,7 @@ std::shared_ptr<TableData<T>> FitsFileReader::readTable(const std::filesystem::p
 {
     // We need to lock reading when using multithreads because CCfits can't handle
     // multiple I/O drivers
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
 
     try {
         _infile = std::make_unique<FITS>(path.string(), Read, readAll);

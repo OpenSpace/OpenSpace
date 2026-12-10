@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___ASSETSCHEMA___H__
-#define __OPENSPACE_ASSETBUILDER___ASSETSCHEMA___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___ASSETSCHEMA___H__
+#define __OPENSPACE_APP_ASSETBUILDER___ASSETSCHEMA___H__
 
 #include <optional>
 #include <string>
@@ -144,4 +144,4 @@ private:
     const std::vector<SchemaCategory> _categories;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___ASSETSCHEMA___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___ASSETSCHEMA___H__

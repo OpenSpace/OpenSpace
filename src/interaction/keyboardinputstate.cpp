@@ -36,15 +36,11 @@ void KeyboardInputState::keyboardCallback(Key key, KeyModifier modifier,
     }
     else if (action == KeyAction::Release) {
         // Remove all key pressings for 'key'
-        _keysDown.erase(
-            std::remove_if(
-                _keysDown.begin(),
-                _keysDown.end(),
-                [key](const std::pair<Key, KeyModifier>& keyModPair) {
-                    return keyModPair.first == key;
-                }
-            ),
-            _keysDown.end()
+        std::erase_if(
+            _keysDown,
+            [key](const std::pair<Key, KeyModifier>& keyModPair) {
+                return keyModPair.first == key;
+            }
         );
     }
 }
@@ -54,13 +50,12 @@ const std::vector<std::pair<Key, KeyModifier>>& KeyboardInputState::pressedKeys(
 }
 
 bool KeyboardInputState::isKeyPressed(std::pair<Key, KeyModifier> keyModPair) const {
-    return std::find(_keysDown.begin(), _keysDown.end(), keyModPair) != _keysDown.end();
+    return std::ranges::find(_keysDown, keyModPair) != _keysDown.end();
 }
 
 bool KeyboardInputState::isKeyPressed(Key key) const {
-    auto it = std::find_if(
-        _keysDown.begin(),
-        _keysDown.end(),
+    auto it = std::ranges::find_if(
+        _keysDown,
         [key](const std::pair<Key, KeyModifier>& keyModPair) {
             return key == keyModPair.first;
         }

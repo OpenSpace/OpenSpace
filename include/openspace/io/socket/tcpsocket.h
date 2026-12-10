@@ -146,8 +146,8 @@ private:
     std::atomic<bool> _shouldCloseSocket = false;
 
     _SOCKET _socket;
-    std::thread _inputThread;
-    std::thread _outputThread;
+    std::jthread _inputThread;
+    std::jthread _outputThread;
 
     std::mutex _inputQueueMutex;
     std::condition_variable _inputNotifier;

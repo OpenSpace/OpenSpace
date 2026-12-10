@@ -35,6 +35,7 @@
 #include <openspace/util/mouse.h>
 #include <functional>
 #include <memory>
+#include <string_view>
 
 namespace openspace {
 
@@ -62,7 +63,7 @@ public:
 
 private:
     void astrocastConnectionChanged(const Astrocast::Status& status);
-    void addToCommand(const std::string& c);
+    void addToCommand(std::string_view c);
     void registerKeyHandlers();
     void registerKeyHandler(Key key, KeyModifier modifier,
         std::function<void()> callback);

@@ -53,7 +53,7 @@ void Ellipsoid::updateInternalCache() {
     _cached.radiiToTheFourth = _cached.radiiSquared * _cached.radiiSquared;
 
     std::array<double, 3> radii = { _radii.x, _radii.y, _radii.z };
-    std::sort(radii.begin(), radii.end());
+    std::ranges::sort(radii);
     _cached.minimumRadius = radii[0];
     _cached.maximumRadius = radii[2];
 }

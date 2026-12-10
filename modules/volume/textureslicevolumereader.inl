@@ -25,6 +25,7 @@
 #include <openspace/io/texture/texturereader.h>
 #include <openspace/misc/assert.h>
 #include <openspace/opengl/texture.h>
+#include <format>
 #include <utility>
 
 namespace openspace {
@@ -75,7 +76,7 @@ opengl::Texture& TextureSliceVolumeReader<VoxelType>::getSlice(int sliceIndex) c
     assert_msg(_isInitialized, "Volume is not initialized");
     assert_msg(
         sliceIndex >= 0 && sliceIndex < static_cast<int>(_paths.size()),
-        "Slice index " + std::to_string(sliceIndex) + "is outside the range"
+        std::format("Slice index {} is outside the range", sliceIndex)
     );
 
     if (!_cache.has(sliceIndex)) {

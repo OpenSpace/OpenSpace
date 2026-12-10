@@ -85,7 +85,6 @@
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <openspace/systemcapabilities/systemcapabilities.h>
 #include <openspace/systemcapabilities/systemcapabilitiescomponent.h>
-#include <openspace/systemcapabilities/version.h>
 #include <openspace/topic/server.h>
 #include <openspace/util/ellipsoid.h>
 #include <openspace/util/factorymanager.h>
@@ -105,6 +104,7 @@
 #include <sstream>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -267,11 +267,11 @@ OpenSpaceEngine::OpenSpaceEngine()
     addProperty(_printEvents);
 
     _visibility.addOptions({
-        { static_cast<int>(Visibility::NoviceUser), "Novice User" },
-        { static_cast<int>(Visibility::User), "User" },
-        { static_cast<int>(Visibility::AdvancedUser), "Advanced User" },
-        { static_cast<int>(Visibility::Developer), "Developer" },
-        { static_cast<int>(Visibility::Hidden), "Everything" }
+        { std::to_underlying(Visibility::NoviceUser), "Novice User" },
+        { std::to_underlying(Visibility::User), "User" },
+        { std::to_underlying(Visibility::AdvancedUser), "Advanced User" },
+        { std::to_underlying(Visibility::Developer), "Developer" },
+        { std::to_underlying(Visibility::Hidden), "Everything" }
     });
     addProperty(_visibility);
 
@@ -514,9 +514,8 @@ void OpenSpaceEngine::initialize() {
             return a.identifier == addon;
         };
 
-        auto iRecommended = std::find_if(
-            global::profile->addons.recommended.begin(),
-            global::profile->addons.recommended.end(),
+        auto iRecommended = std::ranges::find_if(
+            global::profile->addons.recommended,
             findIdentifier
         );
         if (iRecommended != global::profile->addons.recommended.end()) {
@@ -524,18 +523,16 @@ void OpenSpaceEngine::initialize() {
             continue;
         }
 
-        auto iCustom = std::find_if(
-            global::profile->addons.custom.begin(),
-            global::profile->addons.custom.end(),
+        auto iCustom = std::ranges::find_if(
+            global::profile->addons.custom,
             findIdentifier
         );
         if (iCustom != global::profile->addons.custom.end()) {
             iCustom->isEnabled = true;
         }
 
-        auto iGeneral = std::find_if(
-            global::profile->addons.general.begin(),
-            global::profile->addons.general.end(),
+        auto iGeneral = std::ranges::find_if(
+            global::profile->addons.general,
             findIdentifier
         );
         if (iGeneral != global::profile->addons.general.end()) {
@@ -657,19 +654,7 @@ void OpenSpaceEngine::initializeGL() {
     LTRACE("OpenSpaceEngine::initializeGL::Console::initialize(end)");
 
     LTRACE("OpenSpaceEngine::initializeGL::DebugContext(begin)");
-    bool debugActive = global::configuration->openGLDebugContext.isActive;
-
-    // Debug output is not available before 4.3
-    const systemcapabilities::Version minVersion = {
-        .major = 4,
-        .minor = 3,
-        .release = 0
-    };
-    if (debugActive && OpenGLCap.openGLVersion() < minVersion) {
-        LINFO("OpenGL Debug context requested, but insufficient version available");
-        debugActive = false;
-    }
-
+    const bool debugActive = global::configuration->openGLDebugContext.isActive;
     if (debugActive) {
         using namespace opengl;
 
@@ -1820,9 +1805,8 @@ OpenSpaceEngine::CallbackHandle OpenSpaceEngine::addModeChangeCallback(
 }
 
 void OpenSpaceEngine::removeModeChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _modeChangeCallbacks.begin(),
-        _modeChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _modeChangeCallbacks,
         [handle](const std::pair<CallbackHandle, ModeChangeCallback>& cb) {
             return cb.first == handle;
         }
@@ -2029,9 +2013,8 @@ void setCameraFromProfile(const Profile& p,
 void setModulesFromProfile(const Profile& p) {
     for (Profile::Module mod : p.modules) {
         const std::vector<OpenSpaceModule*>& m = global::moduleEngine->modules();
-        const auto it = std::find_if(
-            m.begin(),
-            m.end(),
+        const auto it = std::ranges::find_if(
+            m,
             [&mod](const OpenSpaceModule* moduleSearch) {
                 return (moduleSearch->identifier() == mod.name);
             }
@@ -2085,10 +2068,7 @@ void setKeybindingsFromProfile(const Profile& p) {
             LERROR(std::format("Action '{}' does not exist", k.action));
         }
         if (k.key.key == Key::Unknown) {
-            LERROR(std::format(
-                "Could not find key '{}'",
-                std::to_string(static_cast<uint16_t>(k.key.key))
-            ));
+            LERROR(std::format("Could not find key '{}'", std::to_underlying(k.key.key)));
         }
         global::keybindingManager->bindKey(k.key.key, k.key.modifier, k.action);
     }
