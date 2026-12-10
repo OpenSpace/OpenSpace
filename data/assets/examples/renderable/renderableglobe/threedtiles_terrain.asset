@@ -1,0 +1,32 @@
+-- 3D Tiles Terrain
+-- This example creates a globe that renders a quantized-mesh terrain layer, as it is
+-- used by Cesium, through the 3D Tiles component. The terrain layer consists of two
+-- coarse tiles with artificial mountain ranges that cover the whole globe.
+--
+-- Streaming terrain, such as Cesium World Terrain, is possible by providing the URL of
+-- its `layer.json` as the `TilesetPath`, or by using an `IonAssetId` together with an
+-- `IonAccessToken`.
+
+local Node = {
+  Identifier = "RenderableGlobe_Example_3DTilesTerrain",
+  Renderable = {
+    Type = "RenderableGlobe",
+    Radii = { 6378137.0, 6378137.0, 6356752.314245 },
+    ThreedTiles = {
+      TilesetPath = asset.resource("3dtiles/terrain/layer.json")
+    }
+  },
+  GUI = {
+    Name = "RenderableGlobe - 3D Tiles Terrain",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Node)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Node)
+end)

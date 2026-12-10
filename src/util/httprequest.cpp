@@ -49,6 +49,10 @@ void HttpRequest::onData(DataCallback cb) {
     _onData = std::move(cb);
 }
 
+void HttpRequest::addHeader(std::string header) {
+    _headers.push_back(std::move(header));
+}
+
 void HttpRequest::onHeader(HeaderCallback cb) {
     _onHeader = std::move(cb);
 }
@@ -65,6 +69,14 @@ bool HttpRequest::perform(std::chrono::milliseconds timeout) {
     // cURL would otherwise also follow URLs to local files or to a number of legacy
     // protocols
     curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https,ftp,ftps");
+
+    curl_slist* headers = nullptr;
+    for (const std::string& header : _headers) {
+        headers = curl_slist_append(headers, header.c_str());
+    }
+    if (headers) {
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    }
 
     // The leading + in all of the lambda expressions are to cause an implicit conversion
     // to a standard C function pointer. Since the `curl_easy_setopt` function just takes
@@ -147,6 +159,7 @@ bool HttpRequest::perform(std::chrono::milliseconds timeout) {
         );
     }
     curl_easy_cleanup(curl);
+    curl_slist_free_all(headers);
     return success;
 }
 

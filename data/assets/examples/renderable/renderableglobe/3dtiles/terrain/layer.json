@@ -1,0 +1,23 @@
+{
+  "tilejson": "2.1.0",
+  "name": "OpenSpace example terrain",
+  "format": "quantized-mesh-1.0",
+  "version": "1.0.0",
+  "scheme": "tms",
+  "projection": "EPSG:4326",
+  "tiles": [
+    "{z}/{x}/{y}.terrain"
+  ],
+  "minzoom": 0,
+  "maxzoom": 0,
+  "available": [
+    [
+      {
+        "startX": 0,
+        "startY": 0,
+        "endX": 1,
+        "endY": 0
+      }
+    ]
+  ]
+}

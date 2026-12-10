@@ -1,0 +1,28 @@
+{
+  "asset": {
+    "version": "1.1",
+    "generator": "OpenSpace example"
+  },
+  "geometricError": 1000.0,
+  "root": {
+    "boundingVolume": {
+      "box": [
+        0.0, 0.0, 0.0,
+        0.5, 0.0, 0.0,
+        0.0, 0.5, 0.0,
+        0.0, 0.0, 0.5
+      ]
+    },
+    "geometricError": 0.0,
+    "refine": "REPLACE",
+    "transform": [
+      1000.0, 0.0, 0.0, 0.0,
+      0.0, 1000.0, 0.0, 0.0,
+      0.0, 0.0, 1000.0, 0.0,
+      6379137.0, 0.0, 0.0, 1.0
+    ],
+    "content": {
+      "uri": "box.glb"
+    }
+  }
+}

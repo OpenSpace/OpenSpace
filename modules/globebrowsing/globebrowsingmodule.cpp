@@ -37,6 +37,7 @@
 #include <modules/globebrowsing/src/renderableglobe.h>
 #include <modules/globebrowsing/src/ringscomponent.h>
 #include <modules/globebrowsing/src/shadowcomponent.h>
+#include <modules/globebrowsing/src/threedtilescomponent.h>
 #include <modules/globebrowsing/src/tileindex.h>
 #include <modules/globebrowsing/src/tileprovider/defaulttileprovider.h>
 #include <modules/globebrowsing/src/tileprovider/imagesequencetileprovider.h>
@@ -352,6 +353,7 @@ std::vector<Documentation> GlobeBrowsingModule::documentations() const {
         GlobeLabelsComponent::Documentation(),
         RingsComponent::Documentation(),
         ShadowComponent::Documentation(),
+        ThreedTilesComponent::Documentation(),
         DashboardItemGlobeLocation::Documentation()
     };
 }

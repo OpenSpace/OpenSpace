@@ -1,0 +1,48 @@
+-- Remote 3D Tiles
+-- This example creates an Earth-sized globe with the ESRI World Imagery map layer and
+-- streams a remote 3D Tiles tileset on top of it. The tileset is a sample from the
+-- Cesium 3D Tiles samples repository that contains a dragon model in three levels of
+-- detail. The dragon is about 1.4 km long and is located about 500 m above the
+-- surface at 40.0425 N, 75.6121 W. Use
+-- `openspace.navigation.flyToGeo("RenderableGlobe_Example_3DTilesRemote", 40.0425, -75.6121, 2500)`
+-- to move the camera to the dragon.
+
+local Node = {
+  Identifier = "RenderableGlobe_Example_3DTilesRemote",
+  Renderable = {
+    Type = "RenderableGlobe",
+    -- The tileset is placed in the WGS84 coordinate system, so the globe uses the
+    -- WGS84 ellipsoid to place the dragon at the correct location on the surface
+    Radii = { 6378137.0, 6378137.0, 6356752.314245 },
+    Layers = {
+      ColorLayers = {
+        {
+          Identifier = "ESRI_World_Imagery",
+          Name = "ESRI World Imagery",
+          Enabled = true,
+          FilePath = asset.resource(
+            "../../../scene/solarsystem/planets/earth/layers/colorlayers/esri_world_imagery.wms"
+          )
+        }
+      }
+    },
+    ThreedTiles = {
+      TilesetPath = "https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithDiscreteLOD/tileset.json",
+      MaximumScreenSpaceError = 16.0,
+      CastShadows = true
+    }
+  },
+  GUI = {
+    Name = "RenderableGlobe - 3D Tiles (Remote)",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Node)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Node)
+end)

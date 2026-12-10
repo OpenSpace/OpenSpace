@@ -30,6 +30,7 @@
       "name": "date",
       "default-features": false
     },
+    "draco",
     {
       "name": "freetype",
       "default-features": false
@@ -44,9 +45,14 @@
     "glm",
     "json-schema-validator",
     "kameleon",
+    {
+      "name": "ktx",
+      "default-features": false
+    },
     "kubazip",
     "lua",
     "lz4",
+    "meshoptimizer",
     {
       "name": "mold",
       "platform": "!arm64"
@@ -77,7 +83,8 @@
       "name": "vcpkg-cmake-config",
       "host": true
     },
-    "websocketpp"
+    "websocketpp",
+    "zlib"
   ],
   "features": {
     "qt": {

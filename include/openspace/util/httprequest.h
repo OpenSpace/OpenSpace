@@ -159,6 +159,15 @@ public:
     void onData(DataCallback cb);
 
     /**
+     * Adds a header field that is sent with the request, for example
+     * `Authorization: Bearer <token>`. Must be called before #perform.
+     *
+     * \param header The complete header field, consisting of the name, a colon, and the
+     *        value
+     */
+    void addHeader(std::string header);
+
+    /**
      * Performs the request to the URL provided in the constructor. As this request is
      * handled synchronously, this function will only return once the request has been
      * completed successfully or failed. During this call, the registered callbacks will
@@ -191,6 +200,9 @@ private:
 
     /// The URL that this HttpRequest is going to request
     std::string _url;
+
+    /// Additional header fields that are sent with the request
+    std::vector<std::string> _headers;
 
     /// The verbosity of the log message that is used if the download fails
     const logging::LogLevel _failureVerbosity;

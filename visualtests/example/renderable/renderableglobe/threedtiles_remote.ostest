@@ -1,0 +1,47 @@
+{
+  "profile": "empty",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "examples/renderable/renderableglobe/threedtiles_remote.asset"
+    },
+    {
+      "type": "property",
+      "value": {
+        "property": "Scene.RenderableGlobe_Example_3DTilesRemote.Renderable.ThreedTiles.PerformShading",
+        "value": false
+      }
+    },
+    {
+      "type": "property",
+      "value": {
+        "property": "Scene.RenderableGlobe_Example_3DTilesRemote.Renderable.PerformShading",
+        "value": false
+      }
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "RenderableGlobe_Example_3DTilesRemote",
+        "position": [
+          1215583.3,
+          -4738536.8,
+          4083534.5
+        ],
+        "up": [
+          -0.159865,
+          0.623178,
+          0.765567
+        ],
+        "timestamp": "2000 JAN 01 12:00:00"
+      }
+    },
+    {
+      "type": "wait",
+      "value": 10
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

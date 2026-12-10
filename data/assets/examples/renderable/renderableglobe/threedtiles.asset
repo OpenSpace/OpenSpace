@@ -1,0 +1,34 @@
+-- 3D Tiles
+-- This example creates a globe that renders a 3D Tiles tileset in addition to its
+-- surface. The tileset consists of a single tile with a box model that is 1 km wide and
+-- floats 1 km above the surface at the intersection of the equator and the prime
+-- meridian.
+--
+-- The `TilesetPath` can also be the URL of a remote tileset, or an `IonAssetId` together
+-- with an `IonAccessToken` can be used to stream a Cesium ion asset instead.
+
+local Node = {
+  Identifier = "RenderableGlobe_Example_3DTiles",
+  Renderable = {
+    Type = "RenderableGlobe",
+    Radii = { 6378137.0, 6378137.0, 6356752.314245 },
+    ThreedTiles = {
+      TilesetPath = asset.resource("3dtiles/tileset.json"),
+      MaximumScreenSpaceError = 16.0,
+      CastShadows = true
+    }
+  },
+  GUI = {
+    Name = "RenderableGlobe - 3D Tiles",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Node)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Node)
+end)

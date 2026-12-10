@@ -74,6 +74,21 @@ set(HEADER_FILES
   src/tileprovider/tileproviderbydate.h
   src/tileprovider/tileproviderbyindex.h
   src/tileprovider/tileproviderbylevel.h
+  src/threedtiles/boundingvolume.h
+  src/threedtiles/dracodecoder.h
+  src/threedtiles/gltfloader.h
+  src/threedtiles/gputilecontent.h
+  src/threedtiles/quantizedmesh.h
+  src/threedtiles/resourceloader.h
+  src/threedtiles/terrainlayer.h
+  src/threedtiles/textureimage.h
+  src/threedtiles/tile.h
+  src/threedtiles/tilecontent.h
+  src/threedtiles/tileformats.h
+  src/threedtiles/tileselector.h
+  src/threedtiles/tileset.h
+  src/threedtiles/uri.h
+  src/threedtilescomponent.h
 )
 
 set(SOURCE_FILES
@@ -119,6 +134,20 @@ set(SOURCE_FILES
   src/tileprovider/tileproviderbydate.cpp
   src/tileprovider/tileproviderbyindex.cpp
   src/tileprovider/tileproviderbylevel.cpp
+  src/threedtiles/boundingvolume.cpp
+  src/threedtiles/dracodecoder.cpp
+  src/threedtiles/gltfloader.cpp
+  src/threedtiles/gputilecontent.cpp
+  src/threedtiles/quantizedmesh.cpp
+  src/threedtiles/resourceloader.cpp
+  src/threedtiles/terrainlayer.cpp
+  src/threedtiles/textureimage.cpp
+  src/threedtiles/tilecontent.cpp
+  src/threedtiles/tileformats.cpp
+  src/threedtiles/tileselector.cpp
+  src/threedtiles/tileset.cpp
+  src/threedtiles/uri.cpp
+  src/threedtilescomponent.cpp
 )
 source_group("Source Files" FILES ${SOURCE_FILES})
 
@@ -145,6 +174,10 @@ set(SHADER_FILES
   shaders/tile.glsl
   shaders/tileheight.glsl
   shaders/tilevertexskirt.glsl
+  shaders/threedtiles_depth_fs.glsl
+  shaders/threedtiles_depth_vs.glsl
+  shaders/threedtiles_fs.glsl
+  shaders/threedtiles_vs.glsl
 )
 source_group("Shader Files" FILES ${SHADER_FILES})
 
@@ -205,3 +238,24 @@ if (MSVC AND TARGET GEOS::geos_c)
   target_link_libraries(openspace-module-globebrowsing PRIVATE GEOS::geos_c)
 endif ()
 end_dependency("GEOS")
+
+# 3D Tiles
+begin_dependency("Draco")
+find_package(draco CONFIG REQUIRED)
+target_link_libraries(openspace-module-globebrowsing PRIVATE draco::draco)
+end_dependency("Draco")
+
+begin_dependency("KTX")
+find_package(Ktx CONFIG REQUIRED)
+target_link_libraries(openspace-module-globebrowsing PRIVATE KTX::ktx)
+end_dependency("KTX")
+
+begin_dependency("meshoptimizer")
+find_package(meshoptimizer CONFIG REQUIRED)
+target_link_libraries(openspace-module-globebrowsing PRIVATE meshoptimizer::meshoptimizer)
+end_dependency("meshoptimizer")
+
+begin_dependency("ZLIB")
+find_package(ZLIB REQUIRED)
+target_link_libraries(openspace-module-globebrowsing PRIVATE ZLIB::ZLIB)
+end_dependency("ZLIB")

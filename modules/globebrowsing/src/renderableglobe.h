@@ -36,6 +36,7 @@
 #include <modules/globebrowsing/src/ringscomponent.h>
 #include <modules/globebrowsing/src/shadowcomponent.h>
 #include <modules/globebrowsing/src/skirtedgrid.h>
+#include <modules/globebrowsing/src/threedtilescomponent.h>
 #include <modules/globebrowsing/src/tileindex.h>
 #include <openspace/glm.h>
 #include <openspace/misc/memorypool.h>
@@ -132,6 +133,9 @@ private:
         GLuint depthMap;
         glm::dmat4 viewProjection;
     };
+
+    /// Returns whether the shadow mapping uniforms should be set for the depth maps
+    bool hasDepthMaps(const std::vector<DepthMapData>& depthMapData) const;
 
     /**
      * Test if a specific chunk can safely be culled without affecting the rendered image.
@@ -314,6 +318,9 @@ private:
     // Components
     std::unique_ptr<RingsComponent> _ringsComponent;
     std::unique_ptr<ShadowComponent> _shadowComponent;
+    std::unique_ptr<ThreedTilesComponent> _threedTilesComponent;
+    /// Whether the shaders were compiled with the shadow map of the 3D tiles
+    bool _hasTilesShadowMap = false;
 
     // Labels
     GlobeLabelsComponent _globeLabelsComponent;

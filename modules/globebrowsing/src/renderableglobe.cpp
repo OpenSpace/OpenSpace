@@ -672,6 +672,10 @@ namespace {
 
         std::optional<Dictionary> shadows
             [[codegen::reference("globebrowsing_shadowscomponent")]];
+
+        // Details about any Cesium 3D Tiles content rendered by the globe.
+        std::optional<Dictionary> threedTiles
+            [[codegen::reference("globebrowsing_threedtilescomponent")]];
     };
 } // namespace
 #include "renderableglobe_codegen.cpp"
@@ -896,6 +900,22 @@ RenderableGlobe::RenderableGlobe(const Dictionary& dictionary)
         _shadowMappingProperties.shadowMapping = true;
     }
 
+    if (p.threedTiles.has_value()) {
+        _threedTilesComponent = std::make_unique<ThreedTilesComponent>(*p.threedTiles);
+        _threedTilesComponent->setParentFadeable(this);
+        _threedTilesComponent->initialize(
+            _ellipsoid,
+            [this](const glm::dvec3& position) {
+                return static_cast<double>(getHeight(position));
+            }
+        );
+        // The shadow map of the tiles is sampled by the globe's shaders
+        _threedTilesComponent->onShadowMapChange([this]() {
+            _shadersNeedRecompilation = true;
+        });
+        addPropertySubOwner(_threedTilesComponent.get());
+    }
+
     // Use a secondary renderbin for labels, and other things that we want to be able to
     // render with transparency, on top of the globe, after the atmosphere step
     _secondaryRenderBin = RenderBin::PostDeferredTransparent;
@@ -912,6 +932,10 @@ void RenderableGlobe::initializeGL() {
 
     if (_ringsComponent) {
         _ringsComponent->initializeGL();
+    }
+
+    if (_threedTilesComponent) {
+        _threedTilesComponent->initializeGL();
     }
 
     if (_shadowComponent) {
@@ -946,6 +970,10 @@ void RenderableGlobe::deinitializeGL() {
         _ringsComponent->deinitializeGL();
     }
 
+    if (_threedTilesComponent) {
+        _threedTilesComponent->deinitializeGL();
+    }
+
     if (_shadowComponent) {
         _shadowComponent->deinitializeGL();
     }
@@ -964,6 +992,17 @@ void RenderableGlobe::render(const RenderData& data, RendererTasks&) {
     constexpr double Tfov = 0.5773502691896257;
     constexpr int Res = 2880;
     const double distance = Res * boundingSphere() / Tfov;
+
+    const bool renderTiles = _threedTilesComponent &&
+        _threedTilesComponent->isEnabled() && _threedTilesComponent->isVisible();
+    if (renderTiles) {
+        // Selects the tiles and renders their shadow map, which the chunks use below
+        _threedTilesComponent->prepare(
+            data,
+            _cachedModelTransform,
+            directionToLightSource(data.modelTransform.translation, _lightSourceNode)
+        );
+    }
 
     if ((distanceToCamera < distance) || _renderAtDistance) {
         try {
@@ -998,6 +1037,10 @@ void RenderableGlobe::render(const RenderData& data, RendererTasks&) {
                     _ringsComponent->setEllipsoidRadii(glm::vec3(_ellipsoid.radii()));
                     _ringsComponent->draw(data);
                 }
+            }
+
+            if (renderTiles) {
+                _threedTilesComponent->draw(data);
             }
         }
         catch (const opengl::TextureUnit::TextureUnitError&) {
@@ -1102,6 +1145,10 @@ void RenderableGlobe::update(const UpdateData& data) {
         _ringsComponent->update(data);
     }
 
+    if (_threedTilesComponent) {
+        _threedTilesComponent->update(data);
+    }
+
     if (_shadowComponent) {
         _shadowComponent->update(data);
     }
@@ -1146,6 +1193,13 @@ void RenderableGlobe::update(const UpdateData& data) {
         _shadowersOk = true;
         _shadersNeedRecompilation = true;
     }
+}
+
+bool RenderableGlobe::hasDepthMaps(const std::vector<DepthMapData>& depthMapData) const
+{
+    // While the shadowers are changing, the shaders do not match the depth maps yet
+    const bool shadowersMatch = _shadowers.empty() || _shadowersOk;
+    return !depthMapData.empty() && shadowersMatch;
 }
 
 bool RenderableGlobe::renderedWithDesiredData() const {
@@ -1418,6 +1472,18 @@ void RenderableGlobe::renderChunks(const RenderData& data, bool renderGeomOnly) 
             depthMapData.emplace_back(s.depthMap.texture, s.viewProjectionMatrix);
         }
     }
+    if (_hasTilesShadowMap) {
+        // The shaders were compiled with a sampler for the shadow map of the 3D tiles,
+        // which therefore always has to be provided
+        const std::optional<ThreedTilesComponent::ShadowMap> tilesShadowMap =
+            _threedTilesComponent->shadowMap();
+        if (tilesShadowMap.has_value()) {
+            depthMapData.emplace_back(
+                tilesShadowMap->texture,
+                tilesShadowMap->viewProjection
+            );
+        }
+    }
 
     int globalCount = 0;
     int localCount = 0;
@@ -1550,7 +1616,7 @@ void RenderableGlobe::renderChunkGlobally(const Chunk& chunk, const RenderData& 
         boundUnits.push_back(unit);
     }
 
-    if (!_shadowers.empty() && _shadowersOk) {
+    if (hasDepthMaps(depthMapData)) {
         program.setUniform("inverseView", glm::inverse(data.camera.combinedViewMatrix()));
         program.setUniform("lightDepthMaps", boundUnits);
         GLint loc = glGetUniformLocation(program, "lightView");
@@ -1775,7 +1841,7 @@ void RenderableGlobe::renderChunkLocally(const Chunk& chunk, const RenderData& d
         boundUnits.push_back(unit);
     }
 
-    if (!_shadowers.empty() && _shadowersOk) {
+    if (hasDepthMaps(depthMapData)) {
         _localRenderer.program->setUniform(
             "inverseView",
             glm::inverse(data.camera.combinedViewMatrix())
@@ -2060,6 +2126,11 @@ void RenderableGlobe::recompileShaders() {
     int nDepthMaps = 0;
     for (const auto& [src, grps] : _shadowSpec) {
         nDepthMaps += static_cast<int>(grps.size());
+    }
+    _hasTilesShadowMap =
+        _threedTilesComponent && _threedTilesComponent->shadowMap().has_value();
+    if (_hasTilesShadowMap) {
+        nDepthMaps++;
     }
 
     shaderDictionary.setValue("nDepthMaps", nDepthMaps);

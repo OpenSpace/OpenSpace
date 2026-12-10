@@ -72,6 +72,12 @@ target_sources(
     test_shadervalidation.cpp
     test_spicemanager.cpp
     test_templatefactory.cpp
+    test_threedtiles_boundingvolume.cpp
+    test_threedtiles_content.cpp
+    test_threedtiles_quantizedmesh.cpp
+    test_threedtiles_tileselector.cpp
+    test_threedtiles_tileset.cpp
+    test_threedtiles_uri.cpp
     test_tiletextureinitdata.cpp
     test_timeconversion.cpp
     test_timeline.cpp
