@@ -1,7 +1,7 @@
 -- Basic
--- This example creates a set of lines that support interpolation. The dataset contains
--- 9 line vertices that are repeated for 3 different time steps, so that every 9th row
--- represents a new position for a vertex at a step in the interpolation.
+-- This example creates a set of lines that support movement through interpolation. The
+-- dataset contains 9 line vertices that are repeated for 3 different time steps, so that
+-- every 9th row represents a new position for a vertex at a step in the interpolation.
 --
 -- Use the "Value" property under "Interpolation" to morph the lines between the time
 -- steps, or trigger one of the interpolation actions.
