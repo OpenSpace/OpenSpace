@@ -40,15 +40,19 @@ def dockerScmConfig = scmGit(
 
 def dockerfiles = []
 node('linux-docker') {
-  stage('linux/images') {
-    checkout(scm: dockerScmConfig, changelog: false, poll: false)
-    dockerfiles = sh(
-      script: 'basename -s .Dockerfile build/*.Dockerfile',
-      label: 'Find Dockerfiles',
-      returnStdout: true
-    ).tokenize('\n')
+  // The docker repository is checked out into its own folder, as the workspace might
+  // still contain files from an OpenSpace build that were created as root
+  dir('docker') {
+    stage('linux/images') {
+      checkout(scm: dockerScmConfig, changelog: false, poll: false)
+      dockerfiles = sh(
+        script: 'basename -s .Dockerfile build/*.Dockerfile',
+        label: 'Find Dockerfiles',
+        returnStdout: true
+      ).tokenize('\n')
+    }
+    deleteDir()
   }
-  cleanWs()
 } // node('linux-docker')
 
 def builds = [:]
@@ -70,9 +74,8 @@ builds['tools'] = {
 }
 
 // Every image is built in its own container on any of the machines with the
-// `linux-docker` label. As each of these machines only has a single executor, it only
-// builds one image at a time and the next queued build goes to whichever machine
-// becomes available first
+// `linux-docker` label. Each executor of these machines builds one image at a time and
+// the next queued build goes to whichever executor becomes available first
 for (dockerfile in dockerfiles) {
   // Copy everything the closure needs out of the loop variable, so that every closure
   // captures its own image
@@ -90,17 +93,26 @@ for (dockerfile in dockerfiles) {
     '-e GIT_CONFIG_KEY_0=safe.directory',
     '-e GIT_CONFIG_VALUE_0=*',
     '-v vcpkg-cache:/mnt/vcpkg-cache',
-    "-e VCPKG_DEFAULT_BINARY_CACHE=/mnt/vcpkg-cache/${dockerfile}"
+    "-e VCPKG_DEFAULT_BINARY_CACHE=/mnt/vcpkg-cache/${dockerfile}",
+    '-e VCPKG_DOWNLOADS=/mnt/vcpkg-downloads'
   ].join(' ')
 
   builds[name] = {
     node('linux-docker') {
-      stage("${name}/scm") {
-        checkout scmConfig
-      }
-
-      docker.image(image).inside(containerArgs) {
+      // The downloaded sources are kept between builds, but every executor has its own
+      // volume for them. vcpkg names its partial downloads after its process id, which
+      // is not unique between containers, so concurrent builds sharing one volume could
+      // write to the same partial file
+      def downloadsVolume = "vcpkg-downloads-${env.EXECUTOR_NUMBER}:/mnt/vcpkg-downloads"
+      docker.image(image).inside("${containerArgs} -v ${downloadsVolume}") {
         try {
+          // The checkout happens inside the container as well, so that it can clean up
+          // files that a previous build created as root if that build was interrupted
+          // before it could restore their ownership
+          stage("${name}/scm") {
+            checkout scmConfig
+          }
+
           stage("${name}/build") {
             sh(script: 'mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"', label: 'Prepare vcpkg cache')
             sh(script: 'cmake --preset linux-makefiles-release', label: 'Configure')
