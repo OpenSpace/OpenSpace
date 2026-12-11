@@ -99,7 +99,7 @@ void main() {
     vec3 upperLimit = vec3(domainLimX.y, domainLimY.y, domainLimZ.y);
     // If position is outside of domain
     if (any(lessThan(in_position, lowerLimit)) ||
-        any(lessThan(in_position, upperLimit)) ||
+        any(greaterThan(in_position, upperLimit)) ||
         radius < domainLimR.x || radius > domainLimR.y)
     {
       hasColor = false;

@@ -33,6 +33,7 @@
 #include <openspace/format.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
+#include <openspace/misc/defer.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
 #include <openspace/opengl/openglstatecache.h>
@@ -44,8 +45,10 @@
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iterator>
+#include <limits>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -147,28 +150,44 @@ namespace {
         .identifier = "LimitsX",
         .name = "X-limits",
         .description = "Valid range along the X-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
     constexpr Vec2PropertyInfo DomainYInfo = {
         .identifier = "LimitsY",
         .name = "Y-limits",
         .description = "Valid range along the Y-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
     constexpr Vec2PropertyInfo DomainZInfo = {
         .identifier = "LimitsZ",
         .name = "Z-limits",
         .description = "Valid range along the Z-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
     constexpr Vec2PropertyInfo DomainRInfo = {
         .identifier = "LimitsR",
         .name = "Radial limits",
         .description = "Valid radial range. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(0.f, 1.f),
+            .minMax = { glm::vec2(0.f), glm::vec2(1.f) }
+        }
     };
 
     const PropertyOwner::PropertyOwnerInfo FlowInfo = {
@@ -374,8 +393,8 @@ namespace {
 
             std::optional<int> quantity [[codegen::Info(MaskingQuantityInfo)]];
 
-            // Ranges for which their corresponding quantity parameter value will be masked
-            // by. Should be entered as a list of min value, max value pairs.
+            // Ranges for which their corresponding quantity parameter value will be
+            // masked by. Should be entered as a list of min value, max value pairs.
             std::optional<std::vector<glm::vec2>> ranges;
 
             // Ranges for which their corresponding parameters values will be masked by.
@@ -618,16 +637,97 @@ RenderableFieldlinesSequence::Domain::Domain(const Dictionary& dictionary)
     addProperty(enabled);
 
     x.setViewOption(Property::ViewOptions::MinMaxRange);
+    x.onChange([this]() {
+        if (!_isUpdatingRanges) {
+            _xEdited = true;
+        }
+    });
     addProperty(x);
 
     y.setViewOption(Property::ViewOptions::MinMaxRange);
+    y.onChange([this]() {
+        if (!_isUpdatingRanges) {
+            _yEdited = true;
+        }
+    });
     addProperty(y);
 
     z.setViewOption(Property::ViewOptions::MinMaxRange);
+    z.onChange([this]() {
+        if (!_isUpdatingRanges) {
+            _zEdited = true;
+        }
+    });
     addProperty(z);
 
     r.setViewOption(Property::ViewOptions::MinMaxRange);
+    r.onChange([this]() {
+        if (!_isUpdatingRanges) {
+            _rEdited = true;
+        }
+    });
     addProperty(r);
+}
+
+void RenderableFieldlinesSequence::Domain::updateRangesFromData(
+    const FieldlinesState& state, float scale)
+{
+    if (!std::isfinite(scale) || scale <= 0.f) {
+        return;
+    }
+
+    bool boundsChanged = false;
+
+    for (const glm::vec3& position : state.vertexPositions()) {
+        const glm::dvec3 point = glm::dvec3(position) / static_cast<double>(scale);
+        const double radius = glm::length(point);
+        constexpr double limit = std::numeric_limits<float>::max();
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) ||
+            !std::isfinite(point.z) || !std::isfinite(radius) || radius > limit)
+        {
+            continue;
+        }
+
+        if (!_hasDatasetBounds) {
+            _datasetBoundsMin = point;
+            _datasetBoundsMax = point;
+            _hasDatasetBounds = true;
+            boundsChanged = true;
+        }
+        else {
+            const glm::dvec3 minimum = glm::min(_datasetBoundsMin, point);
+            const glm::dvec3 maximum = glm::max(_datasetBoundsMax, point);
+            boundsChanged = boundsChanged || minimum != _datasetBoundsMin ||
+                maximum != _datasetBoundsMax;
+            _datasetBoundsMin = minimum;
+            _datasetBoundsMax = maximum;
+        }
+        boundsChanged = boundsChanged || radius > _datasetMaxRadius;
+        _datasetMaxRadius = std::max(_datasetMaxRadius, radius);
+    }
+
+    if (!boundsChanged) {
+        return;
+    }
+
+    _isUpdatingRanges = true;
+    defer { _isUpdatingRanges = false; };
+    const auto updateRange = [](Vec2Property& property, glm::vec2 range, bool edited) {
+        const glm::vec2 selected = property.value();
+        const float minimum = edited ? std::min({ range.x, selected.x, selected.y }) :
+            range.x;
+        const float maximum = edited ? std::max({ range.y, selected.x, selected.y }) :
+            range.y;
+        property.setMinValue(glm::vec2(minimum));
+        property.setMaxValue(glm::vec2(maximum));
+        if (!edited) {
+            property = range;
+        }
+    };
+    updateRange(x, glm::vec2(_datasetBoundsMin.x, _datasetBoundsMax.x), _xEdited);
+    updateRange(y, glm::vec2(_datasetBoundsMin.y, _datasetBoundsMax.y), _yEdited);
+    updateRange(z, glm::vec2(_datasetBoundsMin.z, _datasetBoundsMax.z), _zEdited);
+    updateRange(r, glm::vec2(0.f, static_cast<float>(_datasetMaxRadius)), _rEdited);
 }
 
 RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
@@ -768,6 +868,9 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(
     // Setting the scaling factor after model to support the case with unknown models
     // (model = invalid), but scaling factor being specified
     _scalingFactor = p.scaleToMeters.value_or(_scalingFactor);
+    if (!std::isfinite(_scalingFactor) || _scalingFactor <= 0.f) {
+        LWARNING("Cannot calculate domain limits with a non-positive or invalid scale");
+    }
 
     if (_loadingType == LoadingType::DynamicDownloading) {
         if (!p.dataID.has_value()) {
@@ -870,7 +973,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                 if (seedsPerFiles.empty()) {
                     throw RuntimeError("No seed files found");
                 }
-                convertCdfToFieldlinesState(
+                const bool success = convertCdfToFieldlinesState(
                     file.state,
                     file.path.string(),
                     seedsPerFiles,
@@ -879,16 +982,25 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     _extraVars,
                     extraMagVars
                 );
+                if (success) {
+                    _domain.updateRangesFromData(file.state, _scalingFactor);
+                }
             }
             break;
         case SourceFileType::Json:
             for (File& file : _files) {
-                file.state.loadStateFromJson(file.path.string(), _model, _scalingFactor);
+                const bool success = file.state.loadStateFromJson(
+                    file.path.string(), _model, _scalingFactor
+                );
+                if (success) {
+                    _domain.updateRangesFromData(file.state, _scalingFactor);
+                }
             }
             break;
         case SourceFileType::Osfls:
             for (File& file : _files) {
                 loadFile(file);
+                _domain.updateRangesFromData(file.state, _scalingFactor);
             }
             break;
         default:
@@ -936,42 +1048,20 @@ void RenderableFieldlinesSequence::initializeGL() {
 }
 
 void RenderableFieldlinesSequence::setModelDependentConstants() {
-    float limit = 100.f; // Just used as a default value
     switch (_model) {
         case Model::Batsrus:
             _scalingFactor = ReToMeter;
-            limit = 300.f; // Should include a long magnetotail
             break;
         case Model::Enlil:
             _flow.reversed = true;
             _scalingFactor = AuToMeter;
-            limit = 50.f; // Should include Plutos furthest distance from the Sun
             break;
         case Model::Pfss:
             _scalingFactor = RsToMeter;
-            limit = 100.f; // Just a default value far away from the solar surface
             break;
         default:
             break;
     }
-    _domain.x.setMinValue(glm::vec2(-limit));
-    _domain.x.setMaxValue(glm::vec2(limit));
-
-    _domain.y.setMinValue(glm::vec2(-limit));
-    _domain.y.setMaxValue(glm::vec2(limit));
-
-    _domain.z.setMinValue(glm::vec2(-limit));
-    _domain.z.setMaxValue(glm::vec2(limit));
-
-    // Radial should range from 0 out to a corner of the cartesian box:
-    // sqrt(3) = 1.732..., 1.75 is a nice and round number
-    _domain.r.setMinValue(glm::vec2(0.f));
-    _domain.r.setMaxValue(glm::vec2(limit * 1.75f));
-
-    _domain.x = glm::vec2(-limit, limit);
-    _domain.y = glm::vec2(-limit, limit);
-    _domain.z = glm::vec2(-limit, limit);
-    _domain.r = glm::vec2(0.f, limit * 1.5f);
 }
 
 void RenderableFieldlinesSequence::deinitializeGL() {
@@ -1226,6 +1316,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             // If LoadingType is StaticLoading all files will be Loaded would be optimal
             // if loading of next file would happen in the background
             loadFile(file);
+            _domain.updateRangesFromData(file.state, _scalingFactor);
             _isLoadingStateFromDisk = false;
             file.status = File::FileStatus::Loaded;
             file.timestamp = extractTriggerTimeFromFilename(file.path);

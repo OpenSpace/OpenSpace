@@ -169,8 +169,8 @@ private:
 
         /// Index of the extra quantity to color lines by
         OptionProperty quantity;
-        /// Used to save property for later initialization, because firstUpdate needs to run
-        /// first, to populate _colorQuantity with options
+        /// Used to save property for later initialization, because firstUpdate needs to
+        /// run first, to populate _colorQuantity with options
         int quantityTemp;
 
         /// Color table/transfer function selected min and max range
@@ -195,11 +195,27 @@ private:
 
     struct Domain : public PropertyOwner {
         explicit Domain(const Dictionary& dictionary);
+
+        void updateRangesFromData(const FieldlinesState& state, float scale);
+
         BoolProperty enabled;
         Vec2Property x;
         Vec2Property y;
         Vec2Property z;
         Vec2Property r;
+        //TriggerProperty reset; // TODO: Implement reset button to reset domain to default
+
+    private:
+        // Variables to keep track of the bounds in the dataset
+        bool _hasDatasetBounds = false;
+        glm::dvec3 _datasetBoundsMin = glm::dvec3(0.0);
+        glm::dvec3 _datasetBoundsMax = glm::dvec3(0.0);
+        double _datasetMaxRadius = 0.0;
+        bool _isUpdatingRanges = false;
+        bool _xEdited = false;
+        bool _yEdited = false;
+        bool _zEdited = false;
+        bool _rEdited = false;
     } _domain;
 
     struct Flow : public PropertyOwner, public Fadeable {
