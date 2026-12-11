@@ -89,7 +89,8 @@ public:
     virtual std::filesystem::path directory() const = 0;
 
     /**
-     * Starts the synchronization for this ResourceSynchronization.
+     * Starts the synchronization for this ResourceSynchronization. If the
+     * synchronization has been rejected before, calling this function retries it.
      */
     virtual void start() = 0;
 
@@ -163,9 +164,10 @@ public:
 
     /**
      * Returns whether this ResourceSynchronization has failed to synchronizing all or any
-     * of its files. Once this has returned `true`, it will stay so until the object is
-     * destroyed. Some subclasses might try to download as many files as possible, but no
-     * general guarantee is provided regarding the completeness of the download.
+     * of its files. Once this has returned `true`, it will stay so until #start is called
+     * again to retry the synchronization. Some subclasses might try to download as many
+     * files as possible, but no general guarantee is provided regarding the completeness
+     * of the download.
      *
      * \return `true` if this object has failed synchronizing one or more of the required
      *         files

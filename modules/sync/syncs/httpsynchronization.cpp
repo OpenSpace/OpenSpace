@@ -109,7 +109,7 @@ std::filesystem::path HttpSynchronization::directory() const {
 }
 
 void HttpSynchronization::start() {
-    if (isSyncing() || isRejected()) {
+    if (isSyncing()) {
         return;
     }
 
@@ -226,7 +226,10 @@ bool HttpSynchronization::isEachFileDownloaded() {
         if (line == SynchronizationToken) {
             return true;
         }
-        // File is only partially synchronized: store file URLS that are already synced
+        // File is only partially synchronized: store file URLS that are already synced.
+        // The file is the complete list of synced files, so we replace the current list
+        // rather than appending to it. Otherwise a retry would add duplicate entries
+        _existingSyncedFiles.clear();
         while (file >> line) {
             if (line.empty() || line[0] == '#') {
                 // Skip all empty lines and commented out lines
