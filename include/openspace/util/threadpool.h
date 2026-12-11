@@ -29,6 +29,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -41,7 +42,7 @@ class ThreadPool;
 class Worker {
 public:
     Worker(ThreadPool& p);
-    void operator()();
+    void operator()(std::stop_token stopToken);
 
 private:
     ThreadPool& _pool;
@@ -61,14 +62,14 @@ public:
 private:
     friend class Worker;
 
-    std::vector<std::thread> _workers;
-
     std::deque<std::function<void()>> _tasks;
 
-    std::mutex _queueMutex;
-    std::condition_variable _condition;
+    mutable std::mutex _queueMutex;
+    std::condition_variable_any _condition;
 
-    bool _shouldStop = false;
+    // The workers have to be declared last so that they are destroyed, which stops and
+    // joins them, before the members they access are destroyed
+    std::vector<std::jthread> _workers;
 };
 
 } // namespace openspace

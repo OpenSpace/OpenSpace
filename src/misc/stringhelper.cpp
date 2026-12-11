@@ -30,24 +30,22 @@
 
 namespace openspace {
 
-std::string toUpperCase(const std::string& s) {
+std::string toUpperCase(std::string_view s) {
     std::string t;
     t.resize(s.size());
-    std::transform(
-        s.begin(),
-        s.end(),
+    std::ranges::transform(
+        s,
         t.begin(),
         [](unsigned char c) { return std::toupper(c); }
     );
     return t;
 }
 
-std::string toLowerCase(const std::string& s) {
+std::string toLowerCase(std::string_view s) {
     std::string t;
     t.resize(s.size());
-    std::transform(
-        s.begin(),
-        s.end(),
+    std::ranges::transform(
+        s,
         t.begin(),
         [](unsigned char c) { return std::tolower(c); }
     );
@@ -88,14 +86,15 @@ std::vector<std::string_view> tokenizeString(std::string_view input, char separa
     return result;
 }
 
-std::string join(std::vector<std::string> input, const std::string& separator) {
+std::string join(std::vector<std::string> input, std::string_view separator) {
     if (input.empty()) {
         return std::string();
     }
 
     std::string result;
     for (std::string& s : input) {
-        result += std::move(s) + separator;
+        result += std::move(s);
+        result += separator;
     }
 
     return result.substr(0, result.size() - separator.size());
@@ -105,7 +104,7 @@ void trimWhitespace(std::string& value) {
     // Trim from the left until the first non-whitespace character
     value.erase(
         value.begin(),
-        std::find_if(value.begin(), value.end(), [](int ch) { return !std::isspace(ch); })
+        std::ranges::find_if(value, [](int ch) { return !std::isspace(ch); })
     );
 
     // Trim from the right until the first non-whitespace character
@@ -155,8 +154,8 @@ void trimSurroundingCharacters(std::string& valueString, const char charToRemove
     }
 }
 
-std::string replaceAll(std::string string, const std::string& from,
-                       const std::string& to)
+std::string replaceAll(std::string string, std::string_view from,
+                       std::string_view to)
 {
     assert_msg(!from.empty(), "from must not be the empty string");
 

@@ -43,21 +43,21 @@ namespace {
 
     const ImVec2 Size = ImVec2(350, 500);
 
-    constexpr Property::PropertyInfo UseTreeInfo = {
-        "TreeLayout",
-        "Use tree layout",
-        "If this value is checked, this component will display the properties using a "
-        "tree layout, rather than using a flat map. This value should only be set on "
-        "property windows that display SceneGraphNodes, or the application might crash.",
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo UseTreeInfo = {
+        .identifier = "TreeLayout",
+        .name = "Use tree layout",
+        .description = "If this value is checked, this component will display the "
+            "properties using a tree layout, rather than using a flat map. This value "
+            "should only be set on property windows that display SceneGraphNodes, or the "
+            "application might crash.",
+        .visibility = Visibility::AdvancedUser
     };
 
     int nVisibleProperties(const std::vector<Property*>& props) {
-        return static_cast<int>(std::count_if(
-            props.begin(),
-            props.end(),
+        return static_cast<int>(std::ranges::count_if(
+            props,
             [](Property* p) {
-                using V = Property::Visibility;
+                using V = Visibility;
                 const V visFilter = global::openSpaceEngine->visibility();
                 return static_cast<std::underlying_type_t<V>>(visFilter) >=
                        static_cast<std::underlying_type_t<V>>(p->visibility());
@@ -107,9 +107,8 @@ namespace {
         }
 
         // Check if any of the children's paths contains the first part of the path
-        const auto it = std::find_if(
-            node.children.begin(),
-            node.children.end(),
+        const auto it = std::ranges::find_if(
+            node.children,
             [p = *path.begin()](const std::unique_ptr<TreeNode>& c) {
                 return c->path == p;
             }
@@ -176,8 +175,9 @@ namespace openspace {
 GuiPropertyComponent::GuiPropertyComponent(std::string identifier, std::string guiName,
                                            UseTreeLayout useTree)
     : GuiComponent(std::move(identifier), std::move(guiName))
-    , _useTreeLayout(UseTreeInfo, useTree)
+    , _useTreeLayout(UseTreeInfo)
 {
+    _useTreeLayout = useTree;
     addProperty(_useTreeLayout);
 }
 
@@ -271,9 +271,8 @@ void GuiPropertyComponent::render() {
     std::vector<PropertyOwner*> owners =
         _propertyOwnerFunction ? _propertyOwnerFunction() : _propertyOwners;
 
-    std::sort(
-        owners.begin(),
-        owners.end(),
+    std::ranges::sort(
+        owners,
         [](PropertyOwner* lhs, PropertyOwner* rhs) {
             return lhs->guiName() < rhs->guiName();
         }
@@ -288,9 +287,8 @@ void GuiPropertyComponent::render() {
         }
 
         // Sort: by name and shortest first
-        std::stable_sort(
-            owners.begin(),
-            owners.end(),
+        std::ranges::stable_sort(
+            owners,
             [](PropertyOwner* lhs, PropertyOwner* rhs) {
                 const std::string lhsGrp = dynamic_cast<SceneGraphNode*>(lhs)->guiPath();
                 const std::string rhsGrp = dynamic_cast<SceneGraphNode*>(rhs)->guiPath();
@@ -307,9 +305,9 @@ void GuiPropertyComponent::render() {
         );
     }
 
-    // If the owners list is empty, we wnat to do the normal thing (-> nothing).
+    // If the owners list is empty, we want to do the normal thing (-> nothing).
     // Otherwise, check if the first owner has a GUI group. This makes the assumption that
-    // the tree layout is only used if the owners are SceenGraphNodes (checked above)
+    // the tree layout is only used if the owners are ScreenGraphNodes (checked above)
     const bool noGuiGroups =
         owners.empty() ||
         (dynamic_cast<SceneGraphNode*>(*owners.begin()) &&
@@ -345,7 +343,7 @@ void GuiPropertyComponent::render() {
     };
 
     if (!_useTreeLayout || noGuiGroups) {
-        std::for_each(owners.begin(), owners.end(), renderProp);
+        std::ranges::for_each(owners, renderProp);
     }
     else {
         TreeNode root = TreeNode("");
@@ -382,7 +380,7 @@ void GuiPropertyComponent::render() {
 }
 
 void GuiPropertyComponent::renderProperty(Property* prop, PropertyOwner* owner) {
-    using Func = std::function<void(Property*, const std::string&, ShowToolTip, float)>;
+    using Func = void (*)(Property*, const std::string&, ShowToolTip, float);
     static const std::map<std::string, Func> FunctionMapping = {
         { "BoolProperty", &renderBoolProperty },
         { "DoubleProperty", &renderDoubleProperty },
@@ -410,31 +408,24 @@ void GuiPropertyComponent::renderProperty(Property* prop, PropertyOwner* owner) 
     };
 
     // Check if the visibility of the property is high enough to be displayed
-    using Vis = Property::Visibility;
-    const Vis visibilityFilter = global::openSpaceEngine->visibility();
-    const auto v = static_cast<std::underlying_type_t<Vis>>(visibilityFilter);
-    const auto propV = static_cast<std::underlying_type_t<Vis>>(prop->visibility());
-    if (v >= propV) {
-        auto it = FunctionMapping.find(std::string(prop->className()));
-        if (it != FunctionMapping.end()) {
-            if (owner) {
-                it->second(
-                    prop,
-                    owner->identifier(),
-                    ShowToolTip(_showHelpTooltip),
-                    _tooltipDelay
-                );
-            }
-            else {
-                it->second(
-                    prop,
-                    "",
-                    ShowToolTip(_showHelpTooltip),
-                    _tooltipDelay
-                );
-            }
-        }
+    const Visibility visibilityFilter = global::openSpaceEngine->visibility();
+    const auto v = static_cast<std::underlying_type_t<Visibility>>(visibilityFilter);
+    const auto pV = static_cast<std::underlying_type_t<Visibility>>(prop->visibility());
+    if (v < pV) {
+        return;
     }
+
+    auto it = FunctionMapping.find(std::string(prop->className()));
+    if (it == FunctionMapping.end()) {
+        return;
+    }
+
+    it->second(
+        prop,
+        owner ? owner->identifier() : "",
+        ShowToolTip(_showHelpTooltip),
+        _tooltipDelay
+    );
 }
 
 } // namespace openspace

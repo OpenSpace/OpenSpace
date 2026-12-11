@@ -51,53 +51,73 @@ namespace {
     constexpr std::string_view _loggerCat = "DataCygnet";
     constexpr int MaxTextures = 6;
 
-    constexpr Property::PropertyInfo DataOptionsInfo = {
-        "DataOptions",
-        "Data options",
-        "", // @TODO Missing documentation
-        Property::Visibility::Developer
+    constexpr SelectionPropertyInfo DataOptionsInfo = {
+        .identifier = "DataOptions",
+        .name = "Data options",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::Developer
     };
 
-    constexpr Property::PropertyInfo UseLogInfo = {
-        "UseLog",
-        "Use logarithm",
-        "", // @TODO Missing documentation
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo UseLogInfo = {
+        .identifier = "UseLog",
+        .name = "Use logarithm",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = false
+        }
     };
 
-    constexpr Property::PropertyInfo UseHistogramInfo = {
-        "UseHistogram",
-        "Auto contrast",
-        "", // @TODO Missing documentation
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo UseHistogramInfo = {
+        .identifier = "UseHistogram",
+        .name = "Auto contrast",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = false
+        }
     };
 
-    constexpr Property::PropertyInfo AutoFilterInfo = {
-        "AutoFilter",
-        "Auto filter",
-        "", // @TODO Missing documentation
-        Property::Visibility::Developer
+    constexpr BoolPropertyInfo AutoFilterInfo = {
+        .identifier = "AutoFilter",
+        .name = "Auto filter",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::Developer,
+        .defaults = {
+            .value = true
+        }
     };
 
-    constexpr Property::PropertyInfo NormalizeValuesInfo = {
-        "NormValues",
-        "Normalize values",
-        "", // @TODO Missing documentation
-        Property::Visibility::Developer
+    constexpr Vec2PropertyInfo NormalizeValuesInfo = {
+        .identifier = "NormValues",
+        .name = "Normalize values",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::Developer,
+        .defaults = {
+            .value = glm::vec2(1.f),
+            .minMax = { glm::vec2(0.f), glm::vec2(5.f) }
+        }
     };
 
-    constexpr Property::PropertyInfo BackgroundInfo = {
-        "BackgroundValues",
-        "Background values",
-        "", // @TODO Missing documentation
-        Property::Visibility::Developer
+    constexpr Vec2PropertyInfo BackgroundInfo = {
+        .identifier = "BackgroundValues",
+        .name = "Background values",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::Developer,
+        .defaults = {
+            .value = glm::vec2(0.f),
+            .minMax = { glm::vec2(0.f), glm::vec2(1.f) }
+        }
     };
 
-    constexpr Property::PropertyInfo TransferFunctionsFile = {
-        "Transferfunctions",
-        "Transfer functions",
-        "", // @TODO Missing documentation
-        Property::Visibility::Developer
+    constexpr StringPropertyInfo TransferFunctionsFile = {
+        .identifier = "Transferfunctions",
+        .name = "Transfer functions",
+        .description = "", // @TODO Missing documentation
+        .visibility = Visibility::Developer,
+        .defaults = {
+            .value = "${SCENE}/iswa/tfs/default.tf"
+        }
     };
 
     struct [[codegen::Dictionary(RenderableDataCygnet)]] Parameters {};
@@ -116,12 +136,12 @@ Documentation RenderableDataCygnet::Documentation() {
 RenderableDataCygnet::RenderableDataCygnet(const Dictionary& dictionary)
     : RenderableIswaCygnet(dictionary)
     , _dataOptions(DataOptionsInfo)
-    , _transferFunctionsFile(TransferFunctionsFile, "${SCENE}/iswa/tfs/default.tf")
-    , _backgroundValues(BackgroundInfo, glm::vec2(0.f), glm::vec2(0.f), glm::vec2(1.f))
-    , _normValues(NormalizeValuesInfo, glm::vec2(1.f), glm::vec2(0.f), glm::vec2(5.f))
-    , _useLog(UseLogInfo, false)
-    , _useHistogram(UseHistogramInfo, false)
-    , _autoFilter(AutoFilterInfo, true)
+    , _transferFunctionsFile(TransferFunctionsFile)
+    , _backgroundValues(BackgroundInfo)
+    , _normValues(NormalizeValuesInfo)
+    , _useLog(UseLogInfo)
+    , _useHistogram(UseHistogramInfo)
+    , _autoFilter(AutoFilterInfo)
 {
     addProperty(_dataOptions);
     addProperty(_useLog);
@@ -147,7 +167,7 @@ bool RenderableDataCygnet::updateTexture() {
     const std::vector<std::string>& options = _dataOptions.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);
@@ -211,8 +231,7 @@ bool RenderableDataCygnet::updateTextureResource() {
         return false;
     }
 
-    _dataBuffer = std::string(dataFile.buffer, dataFile.size);
-    delete[] dataFile.buffer;
+    _dataBuffer = std::string(dataFile.buffer.begin(), dataFile.buffer.end());
 
     return true;
 }
@@ -231,7 +250,7 @@ void RenderableDataCygnet::setTextureUniforms() {
     const std::vector<std::string>& options = _dataOptions.options();
     std::vector<int> selectedOptionsIndices;
     for (const std::string& option : selectedOptions) {
-        auto it = std::find(options.begin(), options.end(), option);
+        auto it = std::ranges::find(options, option);
         assert_msg(it != options.end(), "Selected option must be in all options");
         const int idx = static_cast<int>(std::distance(options.begin(), it));
         selectedOptionsIndices.push_back(idx);
@@ -249,7 +268,7 @@ void RenderableDataCygnet::setTextureUniforms() {
     for (int option : selectedOptionsIndices) {
         if (_textures[option]) {
             txUnits[j].bind(*_textures[option]);
-            _shader->setUniform("textures[" + std::to_string(j) + "]", txUnits[j]);
+            _shader->setUniform(std::format("textures[{}]", j), txUnits[j]);
 
             j++;
             if (j >= MaxTextures) {
@@ -276,10 +295,7 @@ void RenderableDataCygnet::setTextureUniforms() {
         for (int option : selectedOptionsIndices) {
             if (static_cast<int>(_transferFunctions.size()) >= option) {
                 tfUnits[j].bind(_transferFunctions[option].texture());
-                _shader->setUniform(
-                    "transferFunctions[" + std::to_string(j) + "]",
-                    tfUnits[j]
-                );
+                _shader->setUniform(std::format("transferFunctions[{}]", j), tfUnits[j]);
 
                 j++;
                 if (j >= MaxTextures) {

@@ -28,15 +28,8 @@
 
 namespace openspace {
 
-Mat2Property::Mat2Property(PropertyInfo info, glm::mat2x2 value, glm::mat2x2 minValue,
-                           glm::mat2x2 maxValue, glm::mat2x2 stepValue)
-    : NumericalProperty<glm::mat2x2>(
-        std::move(info),
-        std::move(value),
-        std::move(minValue),
-        std::move(maxValue),
-        std::move(stepValue)
-    )
+Mat2Property::Mat2Property(Mat2PropertyInfo info)
+    : NumericalProperty<glm::mat2x2>(std::move(info))
 {}
 
 std::string_view Mat2Property::className() const {
@@ -70,6 +63,7 @@ nlohmann::json Mat2Property::Schema() {
           "type": "object",
           "properties": {
             "uri": { "type": "string" },
+            "isEnabled": { "type": "boolean" },
             "value": {
               "type": "array",
               "items": { "type": "number" },

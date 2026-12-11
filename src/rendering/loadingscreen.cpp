@@ -185,14 +185,12 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
             manager.allSynchronizations();
 
         // Filter already synchronized assets so we don't check them anymore
-        auto syncIt = std::remove_if(
-            allSyncs.begin(),
-            allSyncs.end(),
+        std::erase_if(
+            allSyncs,
             [&finishedSynchronizations](const ResourceSynchronization* sync) {
                 return finishedSynchronizations.contains(sync);
             }
         );
-        allSyncs.erase(syncIt, allSyncs.end());
 
         auto it = allSyncs.begin();
         while (it != allSyncs.end()) {
@@ -255,9 +253,8 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
             return;
         }
 
-        const bool finishedLoading = std::all_of(
-            allAssets.begin(),
-            allAssets.end(),
+        const bool finishedLoading = std::ranges::all_of(
+            allAssets,
             [](const Asset* asset) { return asset->isInitialized() || asset->isFailed(); }
         );
 
@@ -296,7 +293,7 @@ void LoadingScreen::render() {
 
     // We need to have a fudge factor for smaller screens or we end up testing all loading
     // texts successfully against the logo as it takes up such a large portion of the
-    // screen. We don't want to incrase the size though and cap it at a screen size of
+    // screen. We don't want to increase the size though and cap it at a screen size of
     // 1920 pixels horizontally
     const float sizeAdjustment = std::min(static_cast<float>(res.x) / 1920.f, 1.f);
 
@@ -359,7 +356,7 @@ void LoadingScreen::render() {
     glm::vec2 messageLl = glm::vec2(0.f);
     glm::vec2 messageUr = glm::vec2(0.f);
     if (_showMessage) {
-        const std::unique_lock lock(_messageMutex);
+        const std::scoped_lock lock(_messageMutex);
 
         const glm::vec2 bboxMessage = _messageFont->boundingBox(_message);
 
@@ -389,7 +386,7 @@ void LoadingScreen::render() {
     }
 
     if (_showNodeNames) {
-        const std::unique_lock lock(_itemsMutex);
+        const std::scoped_lock lock(_itemsMutex);
 
         const auto now = std::chrono::system_clock::now();
 
@@ -543,22 +540,17 @@ void LoadingScreen::render() {
             renderer.render(*_itemFont, item.ll, text, color);
         }
 
-        _items.erase(
-            std::remove_if(
-                _items.begin(),
-                _items.end(),
-                [now](const Item& i) {
-                    if (i.status == ItemStatus::Finished) {
-                        return (i.finishedTime + TTL) < now;
-                    }
-                    else {
-                        return false;
-                    }
+        std::erase_if(
+            _items,
+            [now](const Item& i) {
+                if (i.status == ItemStatus::Finished) {
+                    return (i.finishedTime + TTL) < now;
                 }
-            ),
-            _items.end()
+                else {
+                    return false;
+                }
+            }
         );
-
     }
 
     // Render log messages last to make them slightly more visible if a download item is
@@ -652,7 +644,7 @@ void LoadingScreen::renderLogMessages() const {
 }
 
 void LoadingScreen::postMessage(std::string message) {
-    const std::unique_lock lock(_messageMutex);
+    const std::scoped_lock lock(_messageMutex);
     _message = std::move(message);
 }
 
@@ -661,16 +653,7 @@ void LoadingScreen::setCatastrophicError(CatastrophicError catastrophicError) {
 }
 
 void LoadingScreen::finalize() {
-    _items.erase(
-        std::remove_if(
-            _items.begin(),
-            _items.end(),
-            [](const Item& i) {
-                return i.status != ItemStatus::Failed;
-            }
-        ),
-        _items.end()
-    );
+    std::erase_if(_items, [](const Item& i) { return i.status != ItemStatus::Failed; });
     _log->removeExpiredEntries();
     _showLog = _showLog && !_log->entries().empty();
     render();
@@ -689,14 +672,11 @@ void LoadingScreen::updateItem(const std::string& itemIdentifier,
         // would create any of the text information
         return;
     }
-    const std::unique_lock lock(_itemsMutex);
+    const std::scoped_lock lock(_itemsMutex);
 
-    auto it = std::find_if(
-        _items.begin(),
-        _items.end(),
-        [&itemIdentifier](const Item& i) {
-            return i.identifier == itemIdentifier;
-        }
+    auto it = std::ranges::find_if(
+        _items,
+        [&itemIdentifier](const Item& i) { return i.identifier == itemIdentifier; }
     );
     if (it != _items.end()) {
         it->status = newStatus;

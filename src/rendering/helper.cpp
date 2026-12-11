@@ -57,7 +57,7 @@ namespace {
     std::filesystem::path screenFillingFragmentFile;
 
     constexpr std::string_view XyuvrgbaVertexCode = R"(
-    #version __CONTEXT__
+    #version 460 core
 
     layout(location = 0) in vec2 in_position;
     layout(location = 1) in vec2 in_texCoords;
@@ -83,7 +83,7 @@ namespace {
     )";
 
     constexpr std::string_view ScreenFillingQuadVertexCode = R"(
-    #version __CONTEXT__
+    #version 460 core
 
     out Data {
       vec2 position;
@@ -106,7 +106,7 @@ namespace {
     )";
 
     constexpr std::string_view XyuvrgbaFragmentCode = R"(
-    #version __CONTEXT__
+    #version 460 core
 
     #include "fragment.glsl"
 
@@ -657,7 +657,7 @@ VertexXYZ convertToXYZ(const Vertex& v) {
 
 std::vector<VertexXYZ> convert(std::vector<Vertex> v) {
     std::vector<VertexXYZ> result(v.size());
-    std::transform(v.begin(), v.end(), result.begin(), convertToXYZ);
+    std::ranges::transform(v, result.begin(), convertToXYZ);
     return result;
 }
 
@@ -808,7 +808,7 @@ static VertexIndexListCombo<VertexXYZNormal> createConicalCylinder(unsigned int 
             .normal = glm::vec3(0.f, 0.f, -1.f)
         });
 
-        // Ring 1 - bottom vertices of cylider sides with normals pointing outwards
+        // Ring 1 - bottom vertices of cylinder sides with normals pointing outwards
         verts1.push_back({
             .position = vBot.position,
             .normal = sideNormal
@@ -839,7 +839,7 @@ static VertexIndexListCombo<VertexXYZNormal> createConicalCylinder(unsigned int 
         .normal = glm::vec3(0.f, 0.f, 1.f)
     });
 
-    // Contruct the index list, based on the above vertex rings
+    // Construct the index list, based on the above vertex rings
     std::vector<GLushort> indexArray;
     indexArray.reserve(4 * 3 * nSegments);
 

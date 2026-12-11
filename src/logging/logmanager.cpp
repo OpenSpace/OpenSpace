@@ -35,9 +35,9 @@
 namespace {
     using namespace openspace::logging;
 
-    // The always-present console log. Definining it here as we'd otherwise need to
-    // include the ConsoleLog in every file that wants to use the LogManager. Its fine to
-    // do this as the ConsoleLog has a trivial-enough destructor
+    // The always-present console log. Defining it here as we'd otherwise need to include
+    // the ConsoleLog in every file that wants to use the LogManager. Its fine to do this
+    // as the ConsoleLog has a trivial-enough destructor
     ConsoleLog consoleLog;
 } // namespace
 
@@ -78,9 +78,8 @@ void LogManager::addLog(std::unique_ptr<Log> log) {
 }
 
 void LogManager::removeLog(Log* log) {
-    const auto it = std::find_if(
-        _logs.cbegin(),
-        _logs.cend(),
+    const auto it = std::ranges::find_if(
+        _logs,
         [log](const std::unique_ptr<Log>& l) { return l.get() == log; }
     );
     if (it != _logs.end()) {
@@ -140,7 +139,7 @@ int LogManager::messageCounter(LogLevel level) {
 }
 
 void LogManager::resetMessageCounters() {
-    std::fill(_logCounters.begin(), _logCounters.end(), 0);
+    std::ranges::fill(_logCounters, 0);
 }
 
 } // namespace openspace::logging

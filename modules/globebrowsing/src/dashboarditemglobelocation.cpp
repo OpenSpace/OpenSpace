@@ -36,24 +36,29 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <type_traits>
 #include <utility>
 
 namespace {
     using namespace openspace;
 
-    constexpr Property::PropertyInfo DisplayFormatInfo = {
-        "DisplayFormat",
-        "Display format",
-        "Choosing the format in which the camera location is displayed.",
-        Property::Visibility::AdvancedUser
+    constexpr OptionPropertyInfo DisplayFormatInfo = {
+        .identifier = "DisplayFormat",
+        .name = "Display format",
+        .description = "Choosing the format in which the camera location is displayed.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo SignificantDigitsInfo = {
-        "SignificantDigits",
-        "Significant digits",
-        "Determines the number of significant digits that are shown in the location "
-        "text.",
-        Property::Visibility::AdvancedUser
+    constexpr IntPropertyInfo SignificantDigitsInfo = {
+        .identifier = "SignificantDigits",
+        .name = "Significant digits",
+        .description = "Determines the number of significant digits that are shown in "
+            "the location text.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = 4,
+            .minMax = { 1, 12 }
+        }
     };
 
     // Shows the longitude/latitude location of the camera and its distance to the current
@@ -67,11 +72,9 @@ namespace {
             DegreeMinuteSeconds
         };
 
-        // [[codegen::verbatim(DisplayFormatInfo.description)]]
-        std::optional<DisplayFormat> displayFormat;
+        std::optional<DisplayFormat> displayFormat [[codegen::Info(DisplayFormatInfo)]];
 
-        // [[codegen::verbatim(SignificantDigitsInfo.description)]]
-        std::optional<int> significantDigits;
+        std::optional<int> significantDigits [[codegen::Info(SignificantDigitsInfo)]];
     };
 } // namespace
 #include "dashboarditemglobelocation_codegen.cpp"
@@ -88,20 +91,20 @@ Documentation DashboardItemGlobeLocation::Documentation() {
 DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& dictionary)
     : DashboardTextItem(dictionary)
     , _displayFormat(DisplayFormatInfo)
-    , _significantDigits(SignificantDigitsInfo, 4, 1, 12)
+    , _significantDigits(SignificantDigitsInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
     auto updateFormatString = [this]() {
         switch (_displayFormat.value()) {
-            case static_cast<int>(DisplayFormat::DecimalDegrees):
+            case std::to_underlying(DisplayFormat::DecimalDegrees):
                 _formatString = std::format(
                     "Position: {{:03.{0}f}}, {{:03.{0}f}}  "
                     "Altitude: {{:03.{0}f}} {{}}",
                     _significantDigits.value()
                 );
                 break;
-            case static_cast<int>(DisplayFormat::DegreeMinuteSeconds):
+            case std::to_underlying(DisplayFormat::DegreeMinuteSeconds):
                 _formatString = std::format(
                     "Position: {{}}d {{}}' {{:03.{0}f}}\" {{}}, "
                     "{{}}d {{}}' {{:03.{0}f}}\" {{}}  "
@@ -113,8 +116,11 @@ DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& diction
     };
 
     _displayFormat.addOptions({
-        { static_cast<int>(DisplayFormat::DecimalDegrees), "Decimal Degrees" },
-        { static_cast<int>(DisplayFormat::DegreeMinuteSeconds), "Degree Minute Seconds" }
+        { std::to_underlying(DisplayFormat::DecimalDegrees), "Decimal Degrees" },
+        {
+            std::to_underlying(DisplayFormat::DegreeMinuteSeconds),
+            "Degree Minute Seconds"
+        }
     });
     _displayFormat.onChange(updateFormatString);
     addProperty(_displayFormat);
@@ -122,15 +128,15 @@ DashboardItemGlobeLocation::DashboardItemGlobeLocation(const Dictionary& diction
     if (p.displayFormat.has_value()) {
         switch (*p.displayFormat) {
             case Parameters::DisplayFormat::DecimalDegrees:
-                _displayFormat = static_cast<int>(DisplayFormat::DecimalDegrees);
+                _displayFormat = std::to_underlying(DisplayFormat::DecimalDegrees);
                 break;
             case Parameters::DisplayFormat::DegreeMinuteSeconds:
-                _displayFormat = static_cast<int>(DisplayFormat::DegreeMinuteSeconds);
+                _displayFormat = std::to_underlying(DisplayFormat::DegreeMinuteSeconds);
                 break;
         }
     }
     else {
-        _displayFormat = static_cast<int>(DisplayFormat::DecimalDegrees);
+        _displayFormat = std::to_underlying(DisplayFormat::DecimalDegrees);
     }
 
 
@@ -153,10 +159,10 @@ void DashboardItemGlobeLocation::update() {
 
     std::pair<double, std::string_view> dist = simplifyDistance(altitude);
 
-    std::fill(_localBuffer.begin(), _localBuffer.end(), char(0));
+    std::ranges::fill(_localBuffer, char(0));
     char* end = nullptr;
     switch (_displayFormat.value()) {
-        case static_cast<int>(DisplayFormat::DecimalDegrees):
+        case std::to_underlying(DisplayFormat::DecimalDegrees):
         {
             // @CPP26(abock): This can be replaced with std::runtime_format
             end = std::vformat_to(
@@ -166,7 +172,7 @@ void DashboardItemGlobeLocation::update() {
             );
             break;
         }
-        case static_cast<int>(DisplayFormat::DegreeMinuteSeconds):
+        case std::to_underlying(DisplayFormat::DegreeMinuteSeconds):
         {
             const bool isNorth = lat > 0.0;
             lat = std::abs(lat);

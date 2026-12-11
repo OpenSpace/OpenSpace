@@ -25,35 +25,26 @@
 #ifndef _FLOATOPERATIONS___GLSL_
 #define _FLOATOPERATIONS___GLSL_
 
+#include "depth.glsl"
+
 /**
- * Convert a positive floating point distance [0, 10^27]
- * (size of observable universe)
- * to a float in the range [-1, 1], suitable for depth buffer storage.
- * Note: This needs to be a monotonic function, so that the value can
- * still be used for depth comparison.
+ * Convert a positive distance along the view axis to a reversed depth in (0, 1], suitable
+ * for depth buffer storage. Closer fragments get larger values, and the relative
+ * precision is the same at all distances.
+ * Note: This needs to be a monotonic function, so that the value can still be used for
+ * depth comparison.
  */
-float normalizeFloat(float inpt) {
-  if (inpt > 1.0) {
-    return inpt / pow(10.0, 30.0);
-  }
-  else {
-    return inpt - 1.0;
-  }
+float normalizeFloat(float value) {
+  return depthNear / max(value, depthNear);
 }
 
-float denormalizeFloat(float inpt) {
-  if (inpt < 0.0) {
-    return inpt + 1.0;
-  }
-  else {
-    return inpt * pow(10.0, 30.0);
-  }
+float denormalizeFloat(float value) {
+  return min(depthNear / max(value, MinReversedDepth), MaxViewDistance);
 }
 
 /**
- * Compute the length of a vector.
- * Supporting huge vectors, where the square of any of the components is too large to be
- * represented as a float.
+ * Compute the length of a vector. Supporting huge vectors, where the square of any of the
+ * components is too large to be represented as a float.
  */
 float safeLength(vec4 v) {
   float m = max(max(max(abs(v.x), abs(v.y)), abs(v.z)), abs(v.w));

@@ -70,7 +70,8 @@ void MouseCameraStates::updateVelocitiesFromInput(const MouseInputState& mouseSt
         keyboardState.isKeyPressed(Key::RightAlt);
 
     // @TODO (2025-12-19, emmbr) make this into a keybinding somehow? Or even break out
-    // into the orbital navigator settings so that it can be applied to other input methods
+    // into the orbital navigator settings so that it can be applied to other input
+    // methods
     if (keyboardState.isKeyPressed(Key::Z)) {
         // Increase sensitivity ramp when Z is pressed
         _currentSensitivityRamp += deltaTime;

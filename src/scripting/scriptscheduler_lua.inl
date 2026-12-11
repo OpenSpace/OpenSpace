@@ -46,7 +46,7 @@ namespace {
 
     std::vector<ScriptScheduler::ScheduledScript> scripts;
     for (size_t i = 1; i <= scriptsDict.size(); i++) {
-        Dictionary d = scriptsDict.value<Dictionary>(std::to_string(i));
+        Dictionary d = scriptsDict.value<Dictionary>(std::format("{}", i));
 
         ScriptScheduler::ScheduledScript script = ScriptScheduler::ScheduledScript(d);
         scripts.push_back(script);

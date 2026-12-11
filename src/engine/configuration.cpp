@@ -75,7 +75,7 @@ namespace {
         // global rebinding of keys from the default.
         std::optional<std::vector<std::string>> globalCustomizationScripts;
 
-        enum class [[codegen::map(Property::Visibility)]] Visibility {
+        enum class [[codegen::map(Visibility)]] Visibility {
             NoviceUser = 0,
             User,
             AdvancedUser,
@@ -91,7 +91,7 @@ namespace {
         std::optional<bool> showPropertyConfirmation;
 
         // A list of paths that are automatically registered with the file system. If a
-        // key X is used in the table, it is then useable by referencing ${X} in all other
+        // key X is used in the table, it is then usable by referencing ${X} in all other
         // configuration files or scripts.
         std::map<std::string, std::string> paths;
 
@@ -249,7 +249,7 @@ namespace {
             // Determines whether the OpenGL context should be a debug context.
             bool activate;
 
-            // If this is set to 'true', everytime an OpenGL error is logged, the full
+            // If this is set to 'true', every time an OpenGL error is logged, the full
             // stacktrace leading to the error is printed as well, making debugging under
             // production situations much easier.
             std::optional<bool> printStacktrace;
@@ -317,6 +317,15 @@ namespace {
         // multiprojector setups where a launcher window would be undesired.
         std::optional<bool> bypassLauncher;
 
+        // If this value is set to 'true', the controls to select, edit, and create
+        // window configurations are hidden in the launcher and the default window
+        // configuration will be used instead. This defaults to 'false'.
+        std::optional<bool> hideWindowConfiguration;
+
+        // If this value is set to 'true', the button that opens the settings dialog is
+        // hidden in the launcher. This defaults to 'false'.
+        std::optional<bool> hideSettingsControls;
+
         // Set which layer server should be preferd to be used, the options are
         // \"All\", \"NewYork\", \"Sweden\", and \"None\".
         std::optional<std::string> layerServer [[codegen::inlist("All", "NewYork",
@@ -362,7 +371,7 @@ Dictionary Configuration::createDictionary() {
     Dictionary globalCustomizationScriptsDict;
     for (size_t i = 0; i < globalCustomizationScripts.size(); i++) {
         globalCustomizationScriptsDict.setValue(
-            std::to_string(i),
+            std::format("{}", i),
             globalCustomizationScripts[i]
         );
     }
@@ -393,7 +402,7 @@ Dictionary Configuration::createDictionary() {
 
         Dictionary logsDict;
         for (size_t i = 0; i < logging.logs.size(); i++) {
-            logsDict.setValue(std::to_string(i), logging.logs[i]);
+            logsDict.setValue(std::format("{}", i), logging.logs[i]);
         }
         loggingDict.setValue("Logs", logsDict);
 
@@ -443,6 +452,8 @@ Dictionary Configuration::createDictionary() {
     res.setValue("MasterRotation", static_cast<glm::dvec3>(masterRotation));
     res.setValue("IsConsoleDisabled", isConsoleDisabled);
     res.setValue("BypassLauncher", bypassLauncher);
+    res.setValue("HideWindowConfiguration", isWindowConfigurationHidden);
+    res.setValue("HideSettingsControls", areSettingsControlsHidden);
     res.setValue("LayerServer", layerServerToString(layerServer));
 
     Dictionary moduleConfigurationsDict;
@@ -481,14 +492,14 @@ Dictionary Configuration::createDictionary() {
                 static_cast<int>(openGLDebugContext.identifierFilters[i].identifier)
             );
 
-            identifierFiltersDict.setValue(std::to_string(i), identifierFilterDict);
+            identifierFiltersDict.setValue(std::format("{}", i), identifierFilterDict);
         }
         openGLDebugContextDict.setValue("IdentifierFilters", identifierFiltersDict);
 
         Dictionary severityFiltersDict;
         for (size_t i = 0; i < openGLDebugContext.severityFilters.size(); i++) {
             severityFiltersDict.setValue(
-                std::to_string(i),
+                std::format("{}", i),
                 openGLDebugContext.severityFilters[i]
             );
         }
@@ -551,7 +562,8 @@ void parseLuaState(Configuration& configuration) {
         p.globalCustomizationScripts.value_or(c.globalCustomizationScripts);
 
     if (p.propertyVisibility.has_value()) {
-        c.propertyVisibility = codegen::map<Property::Visibility>(*p.propertyVisibility);
+        c.propertyVisibility =
+            codegen::map<Visibility>(*p.propertyVisibility);
     }
 
     c.showPropertyConfirmation = p.showPropertyConfirmation.value_or(true);
@@ -666,6 +678,10 @@ void parseLuaState(Configuration& configuration) {
     }
 
     c.bypassLauncher = p.bypassLauncher.value_or(c.bypassLauncher);
+    c.isWindowConfigurationHidden =
+        p.hideWindowConfiguration.value_or(c.isWindowConfigurationHidden);
+    c.areSettingsControlsHidden =
+        p.hideSettingsControls.value_or(c.areSettingsControlsHidden);
 
     if (p.layerServer.has_value()) {
         c.layerServer = stringToLayerServer(*p.layerServer);
@@ -731,26 +747,26 @@ Documentation Configuration::Documentation() {
             continue;
         }
 
-        moduleConfiguration->documentations.push_back({
+        moduleConfiguration->documentations.emplace_back(
             name,
             new ReferencingVerifier(id),
             Optional::Yes,
             Private::No,
             mod->Documentation().description
-        });
+        );
     }
-    doc.entries.push_back({
+    doc.entries.emplace_back(
         "ModuleConfigurations",
         std::move(moduleConfiguration),
         Optional::Yes,
         Private::No,
         "Configurations for each module"
-    });
+    );
 
     return doc;
 }
 
-std::filesystem::path findConfiguration(const std::string& filename) {
+std::filesystem::path findConfiguration(std::string_view filename) {
     std::filesystem::path directory = absPath("${BIN}");
 
     while (true) {

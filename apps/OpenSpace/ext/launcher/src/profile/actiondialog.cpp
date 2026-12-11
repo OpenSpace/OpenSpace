@@ -393,7 +393,7 @@ void ActionDialog::createKeyboardWidgets(QGridLayout* layout) {
         "that an action with a specific identifier will exist at runtime, for example if "
         "it is defined in an asset included in this profile, you can enter the "
         "identifier of that action manually here to associate a key with it. If the "
-        "identifer does not exist, an error will be logged when trying to bind the key "
+        "identifier does not exist, an error will be logged when trying to bind the key "
         "at startup"
     );
     _keybindingWidgets.actionText->setEnabled(false);
@@ -598,8 +598,8 @@ void ActionDialog::actionSaved() {
         // new valid identifier, we need to make sure that we update all keybinds that
         // referenced the old value are updated to use the new name instead
 
-        const auto it = std::find_if(
-            _actionData.begin(), _actionData.end(),
+        const auto it = std::ranges::find_if(
+            _actionData,
             [id = newIdentifier](const Profile::Action& a) { return a.identifier == id; }
         );
         if (it != _actionData.end()) {
@@ -607,7 +607,7 @@ void ActionDialog::actionSaved() {
                 this,
                 "Duplicate identifier",
                 "The chosen identifier was already used in another action. Identifiers "
-                "have to be unique. Please choose a different identfier"
+                "have to be unique. Please choose a different identifier"
             );
             return;
         }

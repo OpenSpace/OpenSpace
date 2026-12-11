@@ -28,6 +28,7 @@
 #include <openspace/util/resourcesynchronization.h>
 
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -55,7 +56,7 @@ public:
         std::filesystem::path synchronizationRoot);
 
     /**
-     * Contructor that will terminate the synchronization thread if it is still running.
+     * Constructor that will terminate the synchronization thread if it is still running.
      */
     ~UrlSynchronization() override;
 
@@ -99,8 +100,9 @@ private:
 
     /**
      * Tries to get a reply from the asset URLs and returns that success to the caller.
+     * The transfer is cancelled when a stop is requested on the \p stopToken.
      */
-    bool trySyncUrls();
+    bool trySyncUrls(std::stop_token stopToken);
 
     /// The list of URLs that will be downloaded
     std::vector<std::string> _urls;
@@ -112,11 +114,12 @@ private:
     /// valid if a single URL is specified
     std::string _filename;
 
-    /// Contains a flag whether the current transfer should be cancelled
-    std::atomic_bool _shouldCancel = false;
+    bool _shouldUnzipFiles = false;
+    std::optional<std::string> _unzipFilesDestination = std::nullopt;
 
-    /// The thread that will be doing the synchronization
-    std::thread _syncThread;
+    /// The thread that will be doing the synchronization. Requesting it to stop cancels
+    /// the current transfer
+    std::jthread _syncThread;
 
     /// Determines how long the file is valid before it should be downloaded again
     double _secondsUntilResync = MaxDateAsJ2000;

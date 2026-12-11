@@ -32,6 +32,7 @@
 #include <filesystem>
 #include <future>
 #include <set>
+#include <string_view>
 
 namespace ccmc { class Kameleon; }
 
@@ -78,7 +79,7 @@ public:
     static bool isInitialized();
     static IswaManager& ref();
 
-    void addIswaCygnet(int id, const std::string& type = "Texture",
+    void addIswaCygnet(int id, std::string_view type = "Texture",
         std::string group = "");
     void addKameleonCdf(std::string group, int pos);
     void createFieldline(std::string name, std::filesystem::path cdfPath,

@@ -43,17 +43,17 @@ namespace {
 
     constexpr std::string_view _loggerCat = "RenderablePlaneTimeVaryingImage";
 
-    constexpr Property::PropertyInfo SourceFolderInfo = {
-        "SourceFolder",
-        "Source folder",
-        "An image directory that is loaded from disk and contains the textures to use "
-        "for this plane.",
-       Property::Visibility::AdvancedUser
+    constexpr StringPropertyInfo SourceFolderInfo = {
+        .identifier = "SourceFolder",
+        .name = "Source folder",
+        .description = "An image directory that is loaded from disk and contains the "
+            "textures to use for this plane.",
+        .visibility = Visibility::AdvancedUser
     };
 
     struct [[codegen::Dictionary(RenderablePlaneTimeVaryingImage)]] Parameters {
-        // [[codegen::verbatim(SourceFolderInfo.description)]]
-        std::filesystem::path sourceFolder [[codegen::directory()]];
+        std::filesystem::path sourceFolder
+            [[codegen::Info(SourceFolderInfo), codegen::directory()]];
 
         // If set to `true` the images are only loaded when it is about to be shown
         // instead of preloading them.
@@ -131,7 +131,7 @@ bool RenderablePlaneTimeVaryingImage::extractMandatoryInfoFromDictionary() {
             _sourceFiles.push_back(e.path());
         }
     }
-    std::sort(_sourceFiles.begin(), _sourceFiles.end());
+    std::ranges::sort(_sourceFiles);
     // Ensure that there are available and valid source files left
     if (_sourceFiles.empty()) {
         LERROR(std::format(
@@ -204,7 +204,7 @@ void RenderablePlaneTimeVaryingImage::render(const RenderData& data, RendererTas
     }
 }
 
-// Requires time to be formated as such: 'YYYY-MM-DDTHH-MM-SS-XXX'
+// Requires time to be formatted as such: 'YYYY-MM-DDTHH-MM-SS-XXX'
 void RenderablePlaneTimeVaryingImage::extractTriggerTimesFromFileNames() {
     for (const std::filesystem::path& filePath : _sourceFiles) {
         // Extract the filename from the path (without extension)
@@ -225,7 +225,7 @@ int RenderablePlaneTimeVaryingImage::updateActiveTriggerTimeIndex(
                                                                  double currentTime) const
 {
     int activeIndex = 0;
-    auto iter = std::upper_bound(_startTimes.begin(), _startTimes.end(), currentTime);
+    auto iter = std::ranges::upper_bound(_startTimes, currentTime);
     if (iter != _startTimes.end()) {
         if (iter != _startTimes.begin()) {
             const std::ptrdiff_t idx = std::distance(_startTimes.begin(), iter);

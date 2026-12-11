@@ -29,7 +29,14 @@
 #include <openspace/opengl/texture.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
+#include <functional>
 #include <utility>
+
+namespace {
+    // The uniform blocks that are shared by all programs, together with the uniform
+    // buffer binding that each block is bound to when a program is linked
+    std::map<std::string, GLuint, std::less<>> SharedUniformBlocks;
+} // namespace
 
 namespace openspace::opengl {
 
@@ -64,12 +71,7 @@ ProgramObject::ProgramObject(std::string name)
     if (_id == 0) {
         throw ProgramObjectError("glCreateProgram returned 0");
     }
-    glObjectLabel(
-        GL_PROGRAM,
-        _id,
-        static_cast<GLsizei>(_programName.length() + 1),
-        _programName.c_str()
-    );
+    glObjectLabel(GL_PROGRAM, _id, _programName);
 }
 
 ProgramObject::~ProgramObject() {
@@ -109,7 +111,7 @@ void ProgramObject::setProgramObjectCallback(ProgramObjectCallback changeCallbac
 
 void ProgramObject::attachObject(std::shared_ptr<ShaderObject> shaderObject) {
     assert_msg(shaderObject, "ShaderObject must not be nullptr");
-    auto it = std::find(_shaderObjects.cbegin(), _shaderObjects.cend(), shaderObject);
+    auto it = std::ranges::find(_shaderObjects, shaderObject);
     assert_msg(it == _shaderObjects.cend(), "ShaderObject was already registered");
 
     shaderObject->setShaderObjectCallback([this]() { _programIsDirty = true; });
@@ -120,7 +122,7 @@ void ProgramObject::attachObject(std::shared_ptr<ShaderObject> shaderObject) {
 
 void ProgramObject::detachObject(const std::shared_ptr<ShaderObject>& shaderObject) {
     assert_msg(shaderObject, "ShaderObject must not be nullptr");
-    auto it = std::find(_shaderObjects.begin(), _shaderObjects.end(), shaderObject);
+    auto it = std::ranges::find(_shaderObjects, shaderObject);
     assert_msg(it != _shaderObjects.end(), "ShaderObject must have been registered");
 
     glDetachShader(_id, *shaderObject);
@@ -161,6 +163,11 @@ void ProgramObject::linkProgramObject() {
         if (!log.empty()) {
             LWARNING(log);
         }
+    }
+
+    // Linking resets the uniform block bindings, so they have to be set again here
+    for (const auto& [name, binding] : SharedUniformBlocks) {
+        setUniformBlockBinding(name, binding);
     }
 
     _programIsDirty = false;
@@ -355,13 +362,13 @@ std::unique_ptr<ProgramObject> ProgramObject::Build(const std::string& name,
         dictionary
     ));
     program->attachObject(std::make_unique<ShaderObject>(
-        ShaderObject::ShaderType::TesselationEvaluation,
+        ShaderObject::ShaderType::TessellationEvaluation,
         tessellationEvaluationShaderPath,
         name + " Tessellation Evaluation",
         dictionary
     ));
     program->attachObject(std::make_unique<ShaderObject>(
-        ShaderObject::ShaderType::TesselationControl,
+        ShaderObject::ShaderType::TessellationControl,
         tessellationControlShaderPath,
         name + " Tessellation Control",
         dictionary
@@ -939,6 +946,114 @@ void ProgramObject::setUniform(const std::string& name, const glm::mat4x4& value
     }
 }
 
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat2x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat2x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat2x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat3x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat3x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat3x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat4x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat4x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::mat4x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
 void ProgramObject::setUniform(const std::string& name, const glm::dmat2x2& value,
                                Transpose transpose) const
 {
@@ -1035,6 +1150,114 @@ void ProgramObject::setUniform(const std::string& name, const glm::dmat4x4& valu
     const GLint location = uniformLocation(name);
     if (location != -1) {
         setUniform(location, value, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat2x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat2x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat2x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat3x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat3x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat3x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat4x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat4x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
+    }
+}
+
+void ProgramObject::setUniform(const std::string& name,
+                               const std::vector<glm::dmat4x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!name.empty(), "Name must not be empty");
+
+    const GLint location = uniformLocation(name);
+    if (location != -1) {
+        setUniform(location, values, transpose);
     }
 }
 
@@ -1446,6 +1669,132 @@ void ProgramObject::setUniform(GLint location, const glm::mat4x4& value,
     );
 }
 
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat2x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix2fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat2x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix2x3fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat2x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix2x4fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat3x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix3x2fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat3x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix3fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat3x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix3x4fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat4x2>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix4x2fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat4x3>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix4x3fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::mat4x4>& values,
+                               Transpose transpose) const
+{
+    assert_msg(!values.empty(), "At least one value must be specified");
+
+    glProgramUniformMatrix4fv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
 void ProgramObject::setUniform(GLint location, const glm::dmat2x2& value,
                                Transpose transpose) const
 {
@@ -1554,6 +1903,114 @@ void ProgramObject::setUniform(GLint location, const glm::dmat4x4& value,
     );
 }
 
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat2x2>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix2dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat2x3>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix2x3dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat2x4>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix2x4dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat3x2>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix3x2dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat3x3>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix3dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat3x4>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix3x4dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat4x2>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix4x2dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat4x3>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix4x3dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
+void ProgramObject::setUniform(GLint location, const std::vector<glm::dmat4x4>& values,
+                               Transpose transpose) const
+{
+    glProgramUniformMatrix4dv(
+        _id,
+        location,
+        static_cast<GLsizei>(values.size()),
+        transpose ? GL_TRUE : GL_FALSE,
+        value_ptr(values[0])
+    );
+}
+
 bool ProgramObject::setSsboBinding(std::string_view name, GLuint binding) const {
     const GLuint index = glGetProgramResourceIndex(
         _id,
@@ -1569,6 +2026,26 @@ bool ProgramObject::setSsboBinding(std::string_view name, GLuint binding) const 
 
 void ProgramObject::setSsboBinding(GLuint index, GLuint binding) const {
     glShaderStorageBlockBinding(_id, index, binding);
+}
+
+bool ProgramObject::setUniformBlockBinding(std::string_view name, GLuint binding) const {
+    const GLuint index = glGetUniformBlockIndex(_id, name.data());
+    if (index == GL_INVALID_INDEX) {
+        return false;
+    }
+    glUniformBlockBinding(_id, index, binding);
+    return true;
+}
+
+void ProgramObject::addSharedUniformBlock(std::string name, GLuint binding) {
+    SharedUniformBlocks[std::move(name)] = binding;
+}
+
+void ProgramObject::removeSharedUniformBlock(std::string_view name) {
+    const auto it = SharedUniformBlocks.find(name);
+    if (it != SharedUniformBlocks.end()) {
+        SharedUniformBlocks.erase(it);
+    }
 }
 
 GLuint ProgramObject::attributeLocation(const std::string& name) const {

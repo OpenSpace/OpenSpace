@@ -33,9 +33,9 @@ namespace openspace {
 class Histogram {
 public:
     Histogram() = default;
-    Histogram(float minValue, float maxValue, int numBins, float* data = nullptr);
+    Histogram(float minValue, float maxValue, int numBins,
+        std::vector<float> data = std::vector<float>());
     Histogram(Histogram&& other) = default;
-    ~Histogram();
 
     Histogram& operator=(Histogram&& other) = default;
 
@@ -50,7 +50,7 @@ public:
      *
      * \param value The Value to insert into the histogram
      * \param repeat How many times you want to insert it
-     * \return Returns `true` if succesful insertion, otherwise return `false`
+     * \return Returns `true` if successful insertion, otherwise return `false`
      */
     bool add(float value, float repeat = 1.f);
     bool add(const Histogram& histogram);
@@ -78,7 +78,7 @@ private:
     float _minValue = 0.f;
     float _maxValue = 0.f;
 
-    float* _data = nullptr;
+    std::vector<float> _data;
     std::vector<float> _equalizer;
     int _numValues = 0;
 };

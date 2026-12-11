@@ -80,29 +80,39 @@ namespace {
         {}
     };
 
-    constexpr Property::PropertyInfo RenderPlaybackInfo = {
-        "RenderInfo",
-        "Render playback information",
-        "If enabled, information about a currently played back session recording is "
-        "rendering to screen.",
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo RenderPlaybackInfo = {
+        .identifier = "RenderInfo",
+        .name = "Render playback information",
+        .description = "If enabled, information about a currently played back session "
+            "recording is rendering to screen.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = false
+        }
     };
 
-    constexpr Property::PropertyInfo IgnoreRecordedScaleInfo = {
-        "IgnoreRecordedScale",
-        "Ignore recorded scale",
-        "If this value is enabled, the scale value from a recording is ignored and the "
-        "computed values are used instead.",
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo IgnoreRecordedScaleInfo = {
+        .identifier = "IgnoreRecordedScale",
+        .name = "Ignore recorded scale",
+        .description = "If this value is enabled, the scale value from a recording is "
+            "ignored and the computed values are used instead.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = false
+        }
     };
 
-    constexpr Property::PropertyInfo AddModelMatrixinAsciiInfo = {
-        "AddModelMatrixinAscii",
-        "Add model matrix in ASCII recording",
-        "If this is 'true', the model matrix is written into the ASCII recording format "
-        "in the line before each camera keyframe. The model matrix is the full matrix "
-        "that converts the position into a J2000+Galactic reference frame.",
-        Property::Visibility::Developer
+    constexpr BoolPropertyInfo AddModelMatrixinAsciiInfo = {
+        .identifier = "AddModelMatrixinAscii",
+        .name = "Add model matrix in ASCII recording",
+        .description = "If this is 'true', the model matrix is written into the ASCII "
+            "recording format in the line before each camera keyframe. The model matrix "
+            "is the full matrix that converts the position into a J2000+Galactic "
+            "reference frame.",
+        .visibility = Visibility::Developer,
+        .defaults = {
+            .value = false
+        }
     };
 } // namespace
 
@@ -110,9 +120,9 @@ namespace openspace {
 
 SessionRecordingHandler::SessionRecordingHandler()
     : PropertyOwner({ "SessionRecording", "Session Recording" })
-    , _renderPlaybackInformation(RenderPlaybackInfo, false)
-    , _ignoreRecordedScale(IgnoreRecordedScaleInfo, false)
-    , _addModelMatrixinAscii(AddModelMatrixinAsciiInfo, false)
+    , _renderPlaybackInformation(RenderPlaybackInfo)
+    , _ignoreRecordedScale(IgnoreRecordedScaleInfo)
+    , _addModelMatrixinAscii(AddModelMatrixinAsciiInfo)
 {
     addProperty(_renderPlaybackInformation);
     addProperty(_ignoreRecordedScale);
@@ -460,7 +470,7 @@ void SessionRecordingHandler::setupPlayback(double startTime) {
 
     std::string startFocusNode =
         std::get<SessionRecording::Entry::Camera>(firstCamera->value).focusNode;
-    auto it = std::find(_loadedNodes.begin(), _loadedNodes.end(), startFocusNode);
+    auto it = std::ranges::find(_loadedNodes, startFocusNode);
     if (it == _loadedNodes.end()) {
         global::openSpaceEngine->setMode(OpenSpaceEngine::Mode::UserControl);
         throw SessionRecordingError(std::format(
@@ -475,13 +485,11 @@ void SessionRecordingHandler::setupPlayback(double startTime) {
 }
 
 void SessionRecordingHandler::seek(double recordingTime) {
-    _currentEntry = std::upper_bound(
-        _timeline.entries.begin(),
-        _timeline.entries.end(),
+    _currentEntry = std::ranges::upper_bound(
+        _timeline.entries,
         recordingTime,
-        [](double rt, const SessionRecording::Entry& e) {
-            return rt < e.timestamp;
-        }
+        std::ranges::less{},
+        &SessionRecording::Entry::timestamp
     );
     _playback.elapsedTime = recordingTime;
 }
@@ -620,6 +628,20 @@ void SessionRecordingHandler::savePropertyBaseline(Property& prop) {
     }
 }
 
+void SessionRecordingHandler::savePropertyEnabledBaseline(Property& prop) {
+    assert_msg(prop.isEnablable(), "Property not enablable");
+
+    // The enabled state is stored under a separate key so that it does not collide with
+    // the baseline of the property value. Matching how the dummy time key is written
+    const std::string key = std::format("{}._isEnabled", prop.uri());
+    if (!_savePropertiesBaseline.contains(key)) {
+        _savePropertiesBaseline[key] = std::format(
+            "openspace.propertySetEnabled(\"{}\", {})",
+            prop.uri(), prop.isEnabled() ? "true" : "false"
+        );
+    }
+}
+
 bool SessionRecordingHandler::isRecording() const {
     return _state == SessionState::Recording;
 }
@@ -717,7 +739,7 @@ void SessionRecordingHandler::checkIfScriptUsesScenegraphNode(
             script.substr(script.find(',') + 1)
         );
         if (navNode != "nil") {
-            auto it = std::find(_loadedNodes.begin(), _loadedNodes.end(), navNode);
+            auto it = std::ranges::find(_loadedNodes, navNode);
             if (it == _loadedNodes.end()) {
                 LWARNING(std::format(
                     "Playback file contains a property setting of navigation using "
@@ -761,9 +783,8 @@ SessionRecordingHandler::CallbackHandle SessionRecordingHandler::addStateChangeC
 }
 
 void SessionRecordingHandler::removeStateChangeCallback(CallbackHandle handle) {
-    const auto it = std::find_if(
-        _stateChangeCallbacks.begin(),
-        _stateChangeCallbacks.end(),
+    const auto it = std::ranges::find_if(
+        _stateChangeCallbacks,
         [handle](const std::pair<CallbackHandle, std::function<void()>>& cb) {
             return cb.first == handle;
         }
@@ -802,7 +823,7 @@ std::vector<std::string> SessionRecordingHandler::playbackList() const {
             fileList.push_back(filename);
         }
     }
-    std::sort(fileList.begin(), fileList.end());
+    std::ranges::sort(fileList);
     return fileList;
 }
 

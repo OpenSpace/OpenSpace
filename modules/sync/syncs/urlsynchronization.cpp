@@ -36,6 +36,7 @@
 #include <openspace/util/httprequest.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
+#include <zip/zip.h>
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
@@ -85,6 +86,16 @@ namespace {
         // symbolic value `math.huge` is used, a file is never redownloaded after the
         // first time.
         std::optional<double> secondsUntilResync [[codegen::greaterequal(0.0)]];
+
+        // Determines whether .zip files that are downloaded should automatically be
+        // unzipped. If this value is not specified, no unzipping is performed.
+        std::optional<bool> unzipFiles;
+
+        // The destination for the unzipping. If this value is specified, all zip files
+        // contained in the synchronization will be unzipped into the same specified
+        // folder. If this value is specified, but 'unzipFiles' is false, no extaction
+        // will be performed.
+        std::optional<std::string> unzipFilesDestination;
     };
 } // namespace
 #include "urlsynchronization_codegen.cpp"
@@ -129,7 +140,7 @@ UrlSynchronization::UrlSynchronization(const Dictionary& dictionary,
     if (useHash) {
         // We just merge all of the URLs together to generate a hash that works for this
         std::vector<std::string> urls = _urls;
-        std::sort(urls.begin(), urls.end());
+        std::ranges::sort(urls);
 
         size_t hash = std::hash<std::string>{}(
             std::accumulate(urls.begin(), urls.end(), std::string())
@@ -143,6 +154,11 @@ UrlSynchronization::UrlSynchronization(const Dictionary& dictionary,
             "Optionally, use SecondsUntilResync instead to specify file validity date.",
             p.identifier
         ));
+    }
+
+    _shouldUnzipFiles = p.unzipFiles.value_or(_shouldUnzipFiles);
+    if (p.unzipFilesDestination.has_value()) {
+        _unzipFilesDestination = *p.unzipFilesDestination;
     }
 }
 
@@ -172,8 +188,8 @@ void UrlSynchronization::start() {
         return;
     }
 
-    _syncThread = std::thread([this]() {
-        const bool success = trySyncUrls();
+    _syncThread = std::jthread([this](std::stop_token stopToken) {
+        const bool success = trySyncUrls(std::move(stopToken));
 
         if (success) {
             createSyncFile();
@@ -186,7 +202,7 @@ void UrlSynchronization::start() {
 }
 
 void UrlSynchronization::cancel() {
-    _shouldCancel = true;
+    _syncThread.request_stop();
     _state = State::Unsynced;
 }
 
@@ -229,7 +245,7 @@ bool UrlSynchronization::isEachFileValid() {
 
     if (ossyncVersion == "1.0") {
         // We need to mutex-protect the access to the time conversion for now
-        const std::unique_lock lock(_mutex);
+        const std::scoped_lock lock(_mutex);
 
         openspace::getline(file >> std::ws, line);
         const std::string& fileIsValidToDate = line;
@@ -269,7 +285,7 @@ bool UrlSynchronization::isEachFileValid() {
 
 void UrlSynchronization::createSyncFile(bool) const {
     // We need to mutex-protect the access to the time conversion for now
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
 
     std::filesystem::path dir = directory();
     std::filesystem::create_directories(dir);
@@ -280,7 +296,7 @@ void UrlSynchronization::createSyncFile(bool) const {
     const std::string currentTimeAsISO8601 = Time::currentWallTime();
     const double currentTimeAsJ2000 = Time::convertTime(currentTimeAsISO8601);
 
-    // With the format YYYY-MM... any year thats larger than 4 digits throws an error
+    // With the format YYYY-MM... any year that's larger than 4 digits throws an error
     // Limit the future date to year 9999
     const double futureTimeAsJ2000 = std::min(
         currentTimeAsJ2000 + _secondsUntilResync,
@@ -296,7 +312,7 @@ void UrlSynchronization::createSyncFile(bool) const {
     syncFile << msg;
 }
 
-bool UrlSynchronization::trySyncUrls() {
+bool UrlSynchronization::trySyncUrls(std::stop_token stopToken) {
     struct SizeData {
         int64_t downloadedBytes = 0;
         std::optional<int64_t> totalBytes;
@@ -319,7 +335,7 @@ bool UrlSynchronization::trySyncUrls() {
             std::string name = fn.string();
 
             // We can not create filenames with question marks
-            name.erase(std::remove(name.begin(), name.end(), '?'), name.end());
+            std::erase(name, '?');
             _filename = name;
         }
 
@@ -350,14 +366,14 @@ bool UrlSynchronization::trySyncUrls() {
         sizeData[url] = SizeData();
 
         dl->onProgress(
-            [this, url, &sizeData, &fileSizeMutex](int64_t downloadedBytes,
-                                                std::optional<int64_t> totalBytes)
+            [this, url, &sizeData, &fileSizeMutex, stopToken](
+                int64_t downloadedBytes, std::optional<int64_t> totalBytes)
             {
                 if (!totalBytes.has_value()) {
-                    return !_shouldCancel;
+                    return !stopToken.stop_requested();
                 }
 
-                const std::unique_lock lock(fileSizeMutex);
+                const std::scoped_lock lock(fileSizeMutex);
                 sizeData[url] = { downloadedBytes, totalBytes };
 
                 _nTotalBytesKnown = true;
@@ -378,7 +394,7 @@ bool UrlSynchronization::trySyncUrls() {
                 };
                 global::downloadEventEngine->publish(event);
 
-                return !_shouldCancel;
+                return !stopToken.stop_requested();
             });
 
         DownloadEventEngine::DownloadEvent event = {
@@ -444,6 +460,38 @@ bool UrlSynchronization::trySyncUrls() {
             DownloadEventEngine::DownloadEvent::Type::Finished
         );
         LDEBUG(std::format("Finished downloading '{}'", d->url()));
+
+        if (_shouldUnzipFiles && originalName.extension() == ".zip") {
+            std::string src = originalName.string();
+            const std::filesystem::path dest =
+                _unzipFilesDestination.has_value() ?
+                (originalName.parent_path() / *_unzipFilesDestination) :
+                originalName.parent_path();
+
+            std::error_code ecDir;
+            std::filesystem::create_directories(dest, ecDir);
+
+            struct zip_t* z = zip_open(src.c_str(), 0, 'r');
+            const bool is64 = zip_is64(z) == 1;
+            zip_close(z);
+
+            if (is64) {
+                LERROR(std::format(
+                    "Error while unzipping '{}': Zip64 archives are not supported", src
+                ));
+                failed = true;
+                continue;
+            }
+
+            int ret = zip_extract(src.c_str(), dest.string().c_str(), nullptr, nullptr);
+            if (ret != 0) {
+                LERROR(std::format("Error '{}' while unzipping '{}'", ret, src));
+                failed = true;
+                continue;
+            }
+
+            std::filesystem::remove(src);
+        }
     }
 
     return !failed;

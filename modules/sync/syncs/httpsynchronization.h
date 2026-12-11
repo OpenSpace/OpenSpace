@@ -27,8 +27,9 @@
 
 #include <openspace/util/resourcesynchronization.h>
 
-#include <thread>
 #include <optional>
+#include <stop_token>
+#include <thread>
 #include <vector>
 
 namespace openspace {
@@ -82,7 +83,7 @@ public:
 
     /**
      * Starts the synchronization for this ResourceSynchronization by first trying to find
-     * a synchronization respository that replies to the request, parsing the result and
+     * a synchronization repository that replies to the request, parsing the result and
      * then downloading each of the files that are provided in that result.
      */
     void start() override;
@@ -121,23 +122,22 @@ protected:
 private:
     /**
      * Tries to get a reply from the provided URL and returns that success to the caller.
+     * The transfer is cancelled when a stop is requested on the \p stopToken.
      */
-    SynchronizationState trySyncFromUrl(std::string url);
-
-    /// Contains a flag whether the current transfer should be cancelled
-    std::atomic_bool _shouldCancel = false;
+    SynchronizationState trySyncFromUrl(std::string url, std::stop_token stopToken);
 
     /// The file version for the requested files
     int _version = -1;
 
-    bool _unzipFiles = false;
+    bool _shouldUnzipFiles = false;
     std::optional<std::string> _unzipFilesDestination = std::nullopt;
 
     /// The list of all repositories that we'll try to sync from
     const std::vector<std::string> _syncRepositories;
 
-    /// The thread that will be doing the synchronization
-    std::thread _syncThread;
+    /// The thread that will be doing the synchronization. Requesting it to stop cancels
+    /// the current transfer
+    std::jthread _syncThread;
 
     /// The files that have already been synchronized
     std::vector<std::string> _existingSyncedFiles;

@@ -29,6 +29,7 @@
 #include <glm/gtx/std_based_type.hpp>
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -140,10 +141,10 @@ private:
     Model modelType() const;
     glm::vec4 classifyFieldline(FieldlineEnd fEnd, FieldlineEnd bEnd) const;
 
-    ccmc::Kameleon* _kameleon = nullptr;
+    std::unique_ptr<ccmc::Kameleon> _kameleon;
     ccmc::Model* _model = nullptr;
     Model _type = Model::Unknown;
-    ccmc::Interpolator* _interpolator = nullptr;
+    std::unique_ptr<ccmc::Interpolator> _interpolator;
 
     // Model parameters
     glm::vec3 _min = glm::vec3(0.f);

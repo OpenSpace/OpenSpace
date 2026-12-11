@@ -24,6 +24,7 @@
 
 #include <openspace/engine/globals.h>
 #include <openspace/engine/moduleengine.h>
+#include <format>
 
 using namespace openspace;
 
@@ -74,8 +75,8 @@ namespace {
     else {
         const int v = *version;
 
-        std::filesystem::path folder = base / std::to_string(v);
-        std::string syncFile = std::to_string(v) + ".ossync";
+        std::filesystem::path folder = base / std::format("{}", v);
+        std::string syncFile = std::format("{}", v) + ".ossync";
 
         std::filesystem::remove_all(folder);
         std::filesystem::remove(base / syncFile);

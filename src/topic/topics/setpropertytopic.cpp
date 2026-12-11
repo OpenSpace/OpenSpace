@@ -71,7 +71,7 @@ namespace {
             return value.get<bool>() ? "true" : "false";
         }
         else if (value.is_number()) {
-            return std::to_string(value.get<double>());
+            return std::format("{}", value.get<double>());
         }
         else if (value.is_array()) {
             if (value.empty()) {

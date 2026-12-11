@@ -242,7 +242,7 @@ Win32TouchHook::Win32TouchHook(void* nativeWindow) {
                 gMouseHook = SetWindowsHookExW(
                     WH_MOUSE_LL,
                     LowLevelMouseProc,
-                    GetModuleHandleW(NULL),
+                    GetModuleHandleW(nullptr),
                     0 //<- Global thread id (low-level mouse is global only)
                 );
                 if (!gMouseHook) {
@@ -250,7 +250,7 @@ Win32TouchHook::Win32TouchHook(void* nativeWindow) {
                 }
 
                 MSG msg;
-                while (GetMessage(&msg, NULL, 0, 0)) {
+                while (GetMessage(&msg, nullptr, 0, 0)) {
                     DispatchMessage(&msg);
                 }
             });

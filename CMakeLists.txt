@@ -94,13 +94,15 @@ endif ()
 # Main                                                                                   #
 ##########################################################################################
 
-# Get the current working branch
+# Get the current working branch. The source might not be a git checkout, for example
+# when it was extracted from an archive, so a failure is not fatal
 execute_process(
   COMMAND git rev-parse --abbrev-ref HEAD
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   OUTPUT_VARIABLE OPENSPACE_GIT_BRANCH
   OUTPUT_STRIP_TRAILING_WHITESPACE
-  COMMAND_ERROR_IS_FATAL ANY
+  RESULT_VARIABLE git_branch_result
+  ERROR_QUIET
 )
 
 # Get the latest abbreviated commit hash of the working branch
@@ -109,18 +111,41 @@ execute_process(
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   OUTPUT_VARIABLE OPENSPACE_GIT_COMMIT
   OUTPUT_STRIP_TRAILING_WHITESPACE
-  COMMAND_ERROR_IS_FATAL ANY
+  RESULT_VARIABLE git_commit_result
+  ERROR_QUIET
 )
+
+if (git_branch_result EQUAL 0 AND git_commit_result EQUAL 0)
+  # The values above are only read when CMake configures the project. The reflog of HEAD
+  # changes with every commit, checkout, and reset, so depending on it reconfigures the
+  # project whenever the values would be different
+  execute_process(
+    COMMAND git rev-parse --absolute-git-dir
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE git_dir
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if (EXISTS "${git_dir}/logs/HEAD")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${git_dir}/logs/HEAD")
+  endif ()
+else ()
+  message(WARNING "Could not determine the git branch and commit of the source")
+  set(OPENSPACE_GIT_BRANCH "unknown")
+  set(OPENSPACE_GIT_COMMIT "unknown")
+endif ()
 
 if (MSVC)
   option(OPENSPACE_BREAK_ON_FLOATING_POINT_EXCEPTION "Raise exceptions when encountering Inf's or Nan's in floating point numbers" OFF)
 endif ()
 
+# Single-configuration generators would otherwise build without optimizations
+if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif ()
+
 if (UNIX AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
-  endif ()
-  add_compile_definitions(D_GNU_SOURCE)
+  add_compile_definitions(_GNU_SOURCE)
 endif ()
 
 # Qt is consumed by apps/OpenSpace/ext/launcher and apps/AssetBuilder, both of which call
@@ -144,6 +169,22 @@ if (OPENSPACE_USE_SYSTEM_QT)
   endif ()
   message(STATUS "Using system Qt ${Qt6_VERSION} from ${Qt6_DIR}")
   end_header("Dependency: Qt")
+endif ()
+
+# Point this at a local SGCT checkout to build it as part of this project instead of using
+# the vcpkg port, for example to debug or develop SGCT. Every find_package(sgct) is then
+# redirected to that checkout. The vcpkg port is still installed to provide SGCT's own
+# dependencies
+set(OPENSPACE_SGCT_SOURCE_DIR "" CACHE PATH "Build SGCT from this source checkout instead of the vcpkg port")
+if (OPENSPACE_SGCT_SOURCE_DIR)
+  begin_header("Dependency: SGCT (local checkout)")
+  message(STATUS "Using SGCT from ${OPENSPACE_SGCT_SOURCE_DIR}")
+  set(SGCT_BUILD_CALIBRATOR OFF)
+  set(SGCT_TRACY_SUPPORT ${OPENSPACE_ENABLE_TRACY})
+  include(FetchContent)
+  FetchContent_Declare(sgct SOURCE_DIR "${OPENSPACE_SGCT_SOURCE_DIR}" OVERRIDE_FIND_PACKAGE)
+  FetchContent_MakeAvailable(sgct)
+  end_header("Dependency: SGCT (local checkout)")
 endif ()
 
 add_subdirectory(ext)
@@ -213,7 +254,15 @@ if (OPENSPACE_MODULE_WEBBROWSER AND CEF_ROOT)
   # find CEF to initialize it properly.
   list(APPEND CMAKE_MODULE_PATH "${WEBBROWSER_MODULE_PATH}/cmake")
   include(webbrowser_helpers)
-else ()
+
+  # The CEF helper's vcpkg z-applocal post-build step reads the CEF DLLs from the output
+  # directory. Those files are copied there by the openspace_copy_external_dependencies
+  # target, which runs in parallel on a fresh build. Without this we end up with a race
+  # condition and the build might fail
+  if (TARGET openspace_copy_external_dependencies)
+    add_dependencies(${CEF_HELPER_TARGET} openspace_copy_external_dependencies)
+  endif ()
+elseif (OPENSPACE_MODULE_WEBBROWSER)
   message(WARNING "Web configured to be included, but no CEF_ROOT was found, please try configuring CMake again")
 endif ()
 

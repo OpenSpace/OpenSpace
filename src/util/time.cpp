@@ -157,8 +157,8 @@ std::string Time::advancedTime(const std::string& base, std::string change) {
         change = change.substr(1);
     }
 
-    auto it = std::find_if(
-        change.begin(), change.end(),
+    auto it = std::ranges::find_if(
+        change,
         [](unsigned char c) {
             const bool digit = std::isdigit(c) != 0;
             const bool isDot = c == '.';

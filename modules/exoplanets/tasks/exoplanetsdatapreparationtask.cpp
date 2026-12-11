@@ -32,6 +32,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/coordinateconversion.h>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -72,7 +73,7 @@ namespace {
         // The directory to store the output files in.
         std::string outputDirectory [[codegen::annotation("A valid filepath")]];
 
-        // The name of the .bin file to export data into, inluding the .bin extension,
+        // The name of the .bin file to export data into, including the .bin extension,
         // e.g. 'exoplanets.bin'.
         std::string outputBIN [[codegen::annotation("A valid filename")]];
 
@@ -281,7 +282,7 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
 
     auto readStringData = [](const std::string& str) -> std::string {
         std::string result = str;
-        result.erase(std::remove(result.begin(), result.end(), '\"'), result.end());
+        std::erase(result, '\"');
         return result;
     };
 
@@ -469,7 +470,7 @@ ExoplanetsDataPreparationTask::parseDataRow(const std::string& row,
     };
 }
 
-glm::vec3 ExoplanetsDataPreparationTask::starPosition(const std::string& starName,
+glm::vec3 ExoplanetsDataPreparationTask::starPosition(std::string_view starName,
                                                   const std::filesystem::path& sourceFile)
 {
     glm::vec3 position = glm::vec3(std::numeric_limits<float>::quiet_NaN());

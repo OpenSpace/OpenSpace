@@ -33,6 +33,8 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scripting/scriptengine.h>
 #include <scn/scan.h>
+#include <algorithm>
+#include <format>
 
 using namespace openspace;
 
@@ -69,8 +71,8 @@ std::string prunedIdentifier(std::string identifier) {
  * sent in, it will reload all display copies on that node.
  *
  * \param nodeIndex The index of the node to reload the display copy on
- * \param id An optional browser ID to only reload the display copy for a specific browser.
- *        If "all" or no ID is provided, all display copies will be reloaded
+ * \param id An optional browser ID to only reload the display copy for a specific
+ *        browser. If "all" or no ID is provided, all display copies will be reloaded
  */
 [[codegen::luawrap]] void reloadDisplayCopyOnNode(int nodeIndex, std::string id = "all") {
     if (global::windowDelegate->currentNode() != nodeIndex) {
@@ -123,10 +125,7 @@ std::string prunedIdentifier(std::string identifier) {
         const ImageData& image = found.value();
         std::string str = image.name;
         // Check if character is ASCII - if it isn't, remove
-        str.erase(
-            std::remove_if(str.begin(), str.end(), [](char c) { return c < 0; }),
-            str.end()
-        );
+        std::erase_if(str, [](char c) { return c < 0; });
         LINFO("Loading image " + str);
         selected->selectImage(image);
 
@@ -220,7 +219,7 @@ std::string prunedIdentifier(std::string identifier) {
 }
 
 /**
- * Starts the setup process of the sky browers. This function calls the Lua function
+ * Starts the setup process of the sky browsers. This function calls the Lua function
  * 'sendOutIdsToBrowsers' in all nodes in the cluster.
  */
 [[codegen::luawrap]] void startSetup() {
@@ -483,10 +482,10 @@ std::string prunedIdentifier(std::string identifier) {
     SkyBrowserModule* module = global::moduleEngine->module<SkyBrowserModule>();
 
     int uniqueIdentifier = module->uniqueIdentifierCounter();
-    std::string nameBrowser = "Sky Browser " + std::to_string(uniqueIdentifier);
-    std::string nameTarget = "Sky Target " + std::to_string(uniqueIdentifier);
-    std::string idBrowser = "SkyBrowser" + std::to_string(uniqueIdentifier);
-    std::string idTarget = "SkyTarget" + std::to_string(uniqueIdentifier);
+    std::string nameBrowser = std::format("Sky Browser {}", uniqueIdentifier);
+    std::string nameTarget = std::format("Sky Target {}", uniqueIdentifier);
+    std::string idBrowser = std::format("SkyBrowser{}", uniqueIdentifier);
+    std::string idTarget = std::format("SkyTarget{}", uniqueIdentifier);
     // Determine starting point on screen for the target
     glm::vec3 positionBrowser = glm::vec3(0.f, 0.f, -2.1f);
     glm::vec3 positionTarget = glm::vec3(0.9f, 0.4f, -2.1f);
@@ -495,7 +494,7 @@ std::string prunedIdentifier(std::string identifier) {
         galacticTarget = glm::dvec3(0.0, 0.0, CelestialSphereRadius);
     }
     std::string guiPath = "/Sky Browser";
-    std::string url = "http://wwt.openspaceproject.com/2/openspace/";
+    std::string url = module->wwtBrowserUrl();
     double fov = 70.0;
     double size = sizeFromFov(fov, galacticTarget);
 
@@ -515,11 +514,11 @@ std::string prunedIdentifier(std::string identifier) {
         "Transform = {"
             "Translation = {"
                 "Type = 'StaticTranslation',"
-                "Position = {" +
-                    std::to_string(galacticTarget.x) + ", " +
-                    std::to_string(galacticTarget.y) + ", " +
-                    std::to_string(galacticTarget.z) + ", " +
-                "},"
+                "Position = " +
+                    std::format(
+                        "{{{}, {}, {}}},",
+                        galacticTarget.x, galacticTarget.y, galacticTarget.z
+                    ) +
             "},"
             "Rotation = {"
                 "Type = 'StaticRotation',"
@@ -529,8 +528,8 @@ std::string prunedIdentifier(std::string identifier) {
         "Renderable = {"
             "Identifier = 'RenderableSkyTarget',"
             "Type = 'RenderableSkyTarget',"
-            "Size = " + std::to_string(size) + ","
-            "VerticalFieldOfView = " + std::to_string(fov) + ","
+            "Size = " + std::format("{}", size) + ","
+            "VerticalFieldOfView = " + std::format("{}", fov) + ","
             "Origin = 'Center',"
             "Billboard = true,"
             "Opacity = 0.99"
@@ -541,7 +540,7 @@ std::string prunedIdentifier(std::string identifier) {
         "}"
     "}";
 
-    // No sync or send because this is already inside a Lua script, therefor it has
+    // No sync or send because this is already inside a Lua script, therefore it has
     // already been synced and sent to the connected nodes and peers
     const std::string script = std::format(
         "openspace.addScreenSpaceRenderable({0});"
@@ -570,8 +569,8 @@ std::string prunedIdentifier(std::string identifier) {
         module->removeTargetBrowserPair(identifier);
 
         // Remove from engine. No sync or send because this is already inside a Lua
-        // script, therefor it has already been synced and sent to the connected nodes and
-        // peers
+        // script, therefore it has already been synced and sent to the connected nodes
+        // and peers
         global::scriptEngine->queueScript({
             .code = "openspace.removeScreenSpaceRenderable('" + browser + "');",
             .synchronized = ScriptEngine::Script::ShouldBeSynchronized::No,

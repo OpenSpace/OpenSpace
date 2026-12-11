@@ -29,7 +29,9 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/opengl/texture.h>
 #include <stb_image.h>
+#include <algorithm>
 #include <cstring>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -46,25 +48,6 @@ namespace {
                 message,
                 std::format("Error reading image data: {}", stbi_failure_reason())
             );
-        }
-
-        // This is weird. stb_image.h says that the first pixel loaded is the one in the
-        // upper left. However, if we load the data and just use it, the images are
-        // flipped in y. I assume that there is a 1-t floating around somewhere and
-        // someone should hunt that down.  For now, we just flip these values as well
-
-        // As we only need to flip in y direction, we can take entire scanlines and move
-        // the ith line to the (y-i-1)th line
-        std::vector<std::byte> buffer = std::vector<std::byte>(x * n);
-        for (int i = 0; i < y / 2; i++) {
-            // 1. Save the destination
-            std::memcpy(buffer.data(), data + (i * x * n), x * n);
-
-            // 2. Copy the source to destination
-            std::memcpy(data + (i * x * n), data + (y - i - 1) * x * n, x * n);
-
-            // 3. Copy into the source
-            std::memcpy(data + (y - i - 1) * x * n, buffer.data(), x * n);
         }
 
         // Copy data into vector
@@ -105,13 +88,15 @@ TextureLoadException::TextureLoadException(std::filesystem::path name,
     , errorMessage(std::move(msg))
 {}
 
-InvalidLoadException::InvalidLoadException(void* memory, size_t size)
+InvalidLoadException::InvalidLoadException(std::span<const std::byte> memory)
     : RuntimeError(
-        std::format("Error loading texture at location {} with size {}", memory, size),
+        std::format(
+            "Error loading texture at location {} with size {}",
+            static_cast<const void*>(memory.data()), memory.size()
+        ),
         "IO"
     )
-    , _memory(memory)
-    , _size(size)
+    , _memory(std::move(memory))
 {}
 
 ImageInfo loadImage(const std::filesystem::path& filename) {
@@ -131,7 +116,10 @@ ImageInfo loadImage(const std::filesystem::path& filename) {
     int x = 0;
     int y = 0;
     int n = 0;
+
+    stbi_set_flip_vertically_on_load_thread(1);
     unsigned char* data = stbi_load(f.c_str(), &x, &y, &n, 0);
+    stbi_set_flip_vertically_on_load_thread(0);
 
     return loadImageData(data, x, y, n, f);
 }
@@ -140,25 +128,27 @@ std::future<ImageInfo> loadImageAsync(const std::filesystem::path& filename) {
     return std::async(std::launch::async, [filename]() { return loadImage(filename); });
 }
 
-ImageInfo loadImage(void* memory, size_t size, const std::string& format) {
-    assert_msg(memory, "Memory must not be nullptr");
-    assert_msg(size > 0, "Size must be > 0");
+ImageInfo loadImage(std::span<const std::byte> memory, const std::string& format) {
+    assert_msg(!memory.empty(), "Memory must not be empty");
 
     if (!isSupportedReadExtension(format)) {
-        throw InvalidLoadException(memory, size);
+        throw InvalidLoadException(memory);
     }
 
     int x = 0;
     int y = 0;
     int n = 0;
+
+    stbi_set_flip_vertically_on_load_thread(1);
     unsigned char* data = stbi_load_from_memory(
-        reinterpret_cast<unsigned char*>(memory),
-        static_cast<int>(size),
+        reinterpret_cast<const unsigned char*>(memory.data()),
+        static_cast<int>(memory.size()),
         &x,
         &y,
         &n,
         0
     );
+    stbi_set_flip_vertically_on_load_thread(0);
 
     return loadImageData(data, x, y, n, "Memory");
 }
@@ -201,11 +191,12 @@ std::unique_ptr<opengl::Texture> loadTexture(const std::filesystem::path& filena
     return loadTexture(info, nDimensions, std::move(samplerSettings));
 }
 
-std::unique_ptr<opengl::Texture> loadTexture(void* memory, size_t size, int nDimensions,
+std::unique_ptr<opengl::Texture> loadTexture(std::span<const std::byte> memory,
+                                             int nDimensions,
                                              opengl::Texture::SamplerInit samplerSettings,
-                                                                const std::string& format)
+                                             const std::string& format)
 {
-    ImageInfo info = loadImage(memory, size, format);
+    ImageInfo info = loadImage(memory, format);
     return loadTexture(info, nDimensions, std::move(samplerSettings));
 }
 
@@ -233,10 +224,10 @@ ImageInfo imageInfo(const std::filesystem::path& filename) {
     };
 }
 
-bool isSupportedReadExtension(const std::string& extension) {
+bool isSupportedReadExtension(std::string_view extension) {
     const std::string e = toLowerCase(extension);
     std::vector<std::string> extensions = supportedReadExtensions();
-    return std::find(extensions.begin(), extensions.end(), e) != extensions.end();
+    return std::ranges::find(extensions, e) != extensions.end();
 }
 
 std::vector<std::string> supportedReadExtensions() {

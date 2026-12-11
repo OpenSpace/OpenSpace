@@ -918,6 +918,7 @@ TEST_CASE("Parsing/LuaWrapper/Basic:  Optional parameter", "[Parsing][LuaWrapper
         CHECK(f->documentation.empty());
 
         VariableType* ret = f->returnValue;
+        CHECK(ret == nullptr);
 
         REQUIRE(f->arguments.size() == 1);
         Variable* v = f->arguments[0];

@@ -9,8 +9,8 @@
 vcpkg_from_github(
   OUT_SOURCE_PATH SOURCE_PATH
   REPO sgct/sgct
-  REF 487fac461b1d66b4d79c427d527d98303136ace0
-  SHA512 ad60757440d476f41a8295e3ff834cc5d471fe28fb845f41e2197daddbea80a3ed74dd826d599dd8497419bfb0665e749a21e80bcfd730e26fb9ef8bb135b27b
+  REF 4355a3f3f7b2ca564699711d903872a9ca837c50
+  SHA512 3cf6037753cca8ca9705ed2abbf5943c101baa33fcf2f65c0f3a7f5f3a59df57aab8cfe22fa00ef7ac0773d3d98642cb2ad062501102e767814f419c7c5ab2e6
   HEAD_REF master
 )
 
@@ -20,12 +20,23 @@ vcpkg_check_features(
     calibrator SGCT_BUILD_CALIBRATOR
     ndi        SGCT_NDI_SUPPORT
     scalable   SGCT_SCALABLE_SUPPORT
+    tracy      SGCT_TRACY_SUPPORT
 )
+
+# Spout's SDK is x86-only, which is why the manifest gates spout2 on 'windows & !arm64'.
+# SGCT defaults SGCT_SPOUT_SUPPORT the same way from the target architecture, but it is
+# passed explicitly so the port never depends on that detection succeeding
+if (VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+  set(SPOUT_OPTION -DSGCT_SPOUT_SUPPORT=ON)
+else ()
+  set(SPOUT_OPTION -DSGCT_SPOUT_SUPPORT=OFF)
+endif ()
 
 vcpkg_cmake_configure(
   SOURCE_PATH "${SOURCE_PATH}"
   OPTIONS
     ${FEATURE_OPTIONS}
+    ${SPOUT_OPTION}
     -DSGCT_BUILD_TESTS=OFF
     -DSGCT_ENABLE_EDIT_CONTINUE=OFF
   # Only the release calibrator is shipped, so building it a second time is wasted work.

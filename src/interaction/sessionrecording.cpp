@@ -658,9 +658,8 @@ SessionRecording loadSessionRecording(const std::filesystem::path& filename) {
     }
 
     assert_msg(
-        std::is_sorted(
-            sessionRecording.entries.begin(),
-            sessionRecording.entries.end(),
+        std::ranges::is_sorted(
+            sessionRecording.entries,
             [](const SessionRecording::Entry& lhs, const SessionRecording::Entry& rhs) {
                 return lhs.timestamp < rhs.timestamp;
             }
@@ -674,8 +673,6 @@ SessionRecording loadSessionRecording(const std::filesystem::path& filename) {
 void saveSessionRecording(const std::filesystem::path& filename,
                           const SessionRecording& sessionRecording, DataMode dataMode)
 {
-    assert_msg(!std::filesystem::exists(filename), "filename must not exist");
-
     // Create the intermediate folders if the filename contains multiple subfolders
     std::filesystem::path folder = filename.parent_path();
     std::filesystem::create_directories(folder);

@@ -92,7 +92,6 @@ public:
      */
     enum class WrappingMode : std::underlying_type_t<GLenum> {
         Repeat = static_cast<std::underlying_type_t<GLenum>>(GL_REPEAT),
-        Clamp = static_cast<std::underlying_type_t<GLenum>>(GL_CLAMP),
         ClampToEdge = static_cast<std::underlying_type_t<GLenum>>(GL_CLAMP_TO_EDGE),
         ClampToBorder = static_cast<std::underlying_type_t<GLenum>>(GL_CLAMP_TO_BORDER),
         MirroredRepeat = static_cast<std::underlying_type_t<GLenum>>(GL_MIRRORED_REPEAT)
@@ -146,7 +145,8 @@ public:
         std::variant<WrappingMode, WrappingModes> wrapping = WrappingMode::Repeat;
 
         /// If the \p filter is set to \c LinearMipMap or \c AnisotropicMipMap, this
-        /// specifies the level to be used
+        /// specifies the maximum number of mipmap levels, including the base level. If it
+        /// is not specified, the full mipmap chain down to a size of 1 is created
         std::optional<int> mipMapLevel = std::nullopt;
 
         /// Sets the border color of the texture
@@ -166,7 +166,7 @@ public:
     /**
      * Creates a new Texture. If the \p data pointer is provided, the data will be
      * uploaded to the GPU. The data pointed to by \p data needs to be large enough to
-     * accomodate `format.dimensions` and `format.dataType`.
+     * accommodate `format.dimensions` and `format.dataType`.
      *
      * \param format The initialization struct describing the format of the Texture data
      * \param sampler The initialization struct describing the sampling of the data
@@ -421,16 +421,13 @@ private:
     /// regenerated
     bool _usesMipMapping = false;
 
-    /// The desired mipmap level for this texture. This value is only used if the
-    /// `_filter` used is one of the mip mapping filters
-    const int _mipMapLevel;
+    /// The maximum number of mipmap levels for this texture or `std::nullopt` if the full
+    /// mipmap chain should be created. This value is only used if the `_filter` used is
+    /// one of the mip mapping filters
+    const std::optional<int> _mipMapLevel;
 
     /// The user-friendly name for this texture
     std::string _name;
-
-    /// The maximum anisotropy level for this texture. This value is only set and used if
-    /// the Anisotropic filtering mode was used
-    float _anisotropyLevel = -1.f;
 
     /// The pixel alignment for this texture that was used to upload the last pixel data
     int _pixelAlignment = 1;

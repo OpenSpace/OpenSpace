@@ -179,9 +179,8 @@ void ScriptLogDialog::saveChosenScripts() {
 
     // The selected items are returned in order of **selection** not in row-order, so we
     // need to sort them first
-    std::sort(
-        itemList.begin(),
-        itemList.end(),
+    std::ranges::sort(
+        itemList,
         [this](QListWidgetItem* lhs, QListWidgetItem* rhs) {
             return _scriptlogList->row(lhs) < _scriptlogList->row(rhs);
         }

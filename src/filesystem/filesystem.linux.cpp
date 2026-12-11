@@ -57,13 +57,12 @@ int FileSystem::FileChangeInfo::NextIdentifier = 0;
 
 void FileSystem::initializeInternalLinux() {
     _inotifyHandle = inotify_init();
-    _keepGoing = true;
-    _t = std::thread(inotifyWatcher);
+    _t = std::jthread(inotifyWatcher);
 }
 
 void FileSystem::deinitializeInternalLinux() {
-    _keepGoing = false;
     if (_t.joinable()) {
+        _t.request_stop();
         _t.join();
     }
     close(_inotifyHandle);
@@ -101,14 +100,15 @@ void FileSystem::removeFileListener(int callbackIdentifier) {
     LWARNING(std::format("Could not find callback identifier '{}'", callbackIdentifier));
 }
 
-void FileSystem::inotifyWatcher() {
+void FileSystem::inotifyWatcher(std::stop_token stopToken) {
     const int fd = FileSys._inotifyHandle;
     char buffer[BufferLength];
-    struct timeval tv;
-    tv.tv_sec = 1;
-    tv.tv_usec = 0;
     fd_set rfds;
-    while (FileSys._keepGoing) {
+    while (!stopToken.stop_requested()) {
+        // The timeout has to be reset every iteration as `select` modifies it
+        struct timeval tv;
+        tv.tv_sec = 1;
+        tv.tv_usec = 0;
         FD_ZERO(&rfds);
         FD_SET(fd, &rfds);
         if (select(FD_SETSIZE, &rfds, nullptr, nullptr, &tv) < 1) {

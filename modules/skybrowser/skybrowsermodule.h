@@ -34,6 +34,7 @@
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <filesystem>
+#include <string_view>
 
 namespace openspace {
 
@@ -58,7 +59,7 @@ public:
     void setHoverIndicator(SceneGraphNode* circle);
 
     // Rotation, animation, placement
-    void lookAtTarget(const std::string& id);
+    void lookAtTarget(std::string_view id);
 
     // Pass in galactic coordinate
     void startRotatingCamera(const glm::dvec3& endAnimation);
@@ -67,14 +68,15 @@ public:
     double spaceCraftAnimationTime() const;
 
     std::string wwtImageCollectionUrl() const;
+    std::string wwtBrowserUrl() const;
 
     bool isCameraInSolarSystem() const;
     bool isSelectedPairFacingCamera() const;
     bool isSelectedPairUsingRae() const;
 
     // Managing the target browser pairs
-    void removeTargetBrowserPair(const std::string& id);
-    void addTargetBrowserPair(const std::string& targetId, const std::string& browserId);
+    void removeTargetBrowserPair(std::string_view id);
+    void addTargetBrowserPair(std::string_view targetId, std::string_view browserId);
 
     // Hover indicator
     void moveHoverIndicator(const std::string& imageUrl, bool useScript = true);
@@ -106,6 +108,7 @@ private:
     BoolProperty _synchronizeAim;
     DoubleProperty _spaceCraftAnimationTime;
     StringProperty _wwtImageCollectionUrl;
+    StringProperty _wwtBrowserUrl;
 
     // The browsers and targets
     std::vector<std::unique_ptr<TargetBrowserPair>> _targetsBrowsers;

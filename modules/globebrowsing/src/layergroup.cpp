@@ -45,13 +45,16 @@ namespace {
 
     constexpr std::string_view _loggerCat = "LayerGroup";
 
-    constexpr Property::PropertyInfo BlendTileInfo = {
-        "BlendTileLevels",
-        "Blend between levels",
-        "If this value is enabled, images between different levels are interpolated, "
-        "rather than switching between levels abruptly. This makes transitions smoother "
-        "and more visually pleasing.",
-        Property::Visibility::User
+    constexpr BoolPropertyInfo BlendTileInfo = {
+        .identifier = "BlendTileLevels",
+        .name = "Blend between levels",
+        .description = "If this value is enabled, images between different levels are "
+            "interpolated, rather than switching between levels abruptly. This makes "
+            "transitions smoother and more visually pleasing.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = true
+        }
     };
 } // namespace
 
@@ -60,7 +63,7 @@ namespace openspace {
 LayerGroup::LayerGroup(layers::Group group)
     : PropertyOwner({ std::string(group.identifier), std::string(group.name)})
     , _groupId(group.id)
-    , _levelBlendingEnabled(BlendTileInfo, true)
+    , _levelBlendingEnabled(BlendTileInfo)
 {
     addProperty(_levelBlendingEnabled);
 }
@@ -114,7 +117,7 @@ Layer* LayerGroup::addLayer(const Dictionary& layerDict) {
     const std::string identifier = layerDict.value<std::string>("Identifier");
     if (hasPropertySubOwner(identifier)) {
         LINFO("Layer with identifier '" + identifier + "' already exists");
-        _levelBlendingEnabled.setVisibility(Property::Visibility::User);
+        _levelBlendingEnabled.setVisibility(Visibility::User);
         return nullptr;
     }
 
@@ -126,9 +129,8 @@ Layer* LayerGroup::addLayer(const Dictionary& layerDict) {
     // Re-sort the layer list according to the z-index. Using the stable_sort here is
     // important as we need to keep the same order as it already exists _within_ each
     // z-index grouping
-    std::stable_sort(
-        _layers.begin(),
-        _layers.end(),
+    std::ranges::stable_sort(
+        _layers,
         [](const std::unique_ptr<Layer>& a, const std::unique_ptr<Layer>& b) {
             return a->zIndex() < b->zIndex();
         }
@@ -153,9 +155,9 @@ Layer* LayerGroup::addLayer(const Dictionary& layerDict) {
 
         return aLayer->zIndex() < bLayer->zIndex();
     };
-    std::stable_sort(_subOwners.begin(), _subOwners.end(), compareZIndexSubOwners);
+    std::ranges::stable_sort(_subOwners, compareZIndexSubOwners);
 
-    _levelBlendingEnabled.setVisibility(Property::Visibility::User);
+    _levelBlendingEnabled.setVisibility(Visibility::User);
     return ptr;
 }
 
@@ -184,7 +186,7 @@ void LayerGroup::deleteLayer(const std::string& layerName) {
         LINFO(std::format("Deleted layer {}", lName));
 
         if (_layers.empty()) {
-            _levelBlendingEnabled.setVisibility(Property::Visibility::Hidden);
+            _levelBlendingEnabled.setVisibility(Visibility::Hidden);
         }
         return;
     }
@@ -244,9 +246,8 @@ void LayerGroup::moveLayer(int oldPosition, int newPosition) {
 
     _layers.insert(newLayerPos, std::move(layer));
     assert_msg(
-        std::is_sorted(
-            _layers.cbegin(),
-            _layers.cend(),
+        std::ranges::is_sorted(
+            _layers,
             [](const std::unique_ptr<Layer>& a, const std::unique_ptr<Layer>& b) {
                 return a->zIndex() < b->zIndex();
             }

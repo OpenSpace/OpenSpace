@@ -31,9 +31,24 @@
 #include <openspace/misc/templatefactory.h>
 #include <openspace/topic/topics/topic.h>
 #include <openspace/util/factorymanager.h>
+#include <algorithm>
+#include <string_view>
 
 namespace {
     constexpr std::string_view _loggerCat = "ServerModule: Connection";
+
+    // The number of failed authorization attempts after which a client is disconnected
+    constexpr int MaxFailedAuthorizations = 5;
+
+    // The number of topics that a single connection can keep alive at the same time
+    constexpr size_t MaxTopics = 1024;
+
+    // Returns the beginning of the message. Messages are provided by the client and can
+    // be arbitrarily large, so only this part of them is written to the log
+    std::string_view shortened(std::string_view message) {
+        constexpr size_t MaxLoggedCharacters = 256;
+        return message.substr(0, MaxLoggedCharacters);
+    }
 } // namespace
 
 namespace openspace {
@@ -55,35 +70,46 @@ void Connection::handleMessage(const std::string& message) {
         const nlohmann::json j = nlohmann::json::parse(message.c_str());
         handleJson(j);
     }
-    catch (const std::domain_error& e) {
-        LERROR(std::format("JSON handling error from: {}. {}", message, e.what()));
-    }
-    catch (const std::out_of_range& e) {
-        LERROR(std::format("JSON handling error from: {}. {}", message, e.what()));
-    }
-    catch (const std::exception& e) {
-        LERROR(std::format("Unexpected error {}, from: {}", e.what(), message));
-    }
-    catch (...) {
+    catch (const nlohmann::json::parse_error&) {
         if (!isAuthorized()) {
             _socket->disconnect();
             LERROR(std::format(
                 "Could not parse JSON '{}'. Connection is unauthorized. Disconnecting",
-                message
+                shortened(message)
             ));
             return;
         }
 
-        std::string sanitizedString = message;
-        std::transform(
-            message.begin(),
-            message.end(),
+        // Constructing the locale is expensive, so it is only done once per message
+        // instead of once for every character
+        const std::locale locale = std::locale("");
+        std::string sanitizedString = std::string(shortened(message));
+        std::ranges::transform(
+            sanitizedString,
             sanitizedString.begin(),
-            [](wchar_t c) {
-                return std::isprint(c, std::locale("")) ? char(c) : ' ';
+            [&locale](wchar_t c) {
+                return std::isprint(c, locale) ? char(c) : ' ';
             }
         );
         LERROR(std::format("Could not parse JSON '{}'", sanitizedString));
+    }
+    catch (const std::domain_error& e) {
+        LERROR(std::format(
+            "JSON handling error from: {}. {}", shortened(message), e.what()
+        ));
+    }
+    catch (const std::out_of_range& e) {
+        LERROR(std::format(
+            "JSON handling error from: {}. {}", shortened(message), e.what()
+        ));
+    }
+    catch (const std::exception& e) {
+        LERROR(std::format(
+            "Unexpected error {}, from: {}", e.what(), shortened(message)
+        ));
+    }
+    catch (...) {
+        LERROR(std::format("Unexpected error from: {}", shortened(message)));
     }
 }
 
@@ -97,7 +123,11 @@ void Connection::handleJson(const nlohmann::json& json) {
         auto type = json.find("type");
         if (type != json.end() && *type == "apiHandshake") {
             auto apiVersion = json.find("apiVersion");
-            nlohmann::json version = *apiVersion;
+            if (apiVersion == json.end() || !apiVersion->is_object()) {
+                _socket->disconnect();
+                throw RuntimeError("Handshake did not contain an API version");
+            }
+            const nlohmann::json& version = *apiVersion;
 
             _connectedApiVersion = ApiVersion{
                 .major = version.at("major").get<int>(),
@@ -145,6 +175,11 @@ void Connection::handleJson(const nlohmann::json& json) {
             return;
         }
 
+        if (_topics.size() >= MaxTopics) {
+            LERROR("Connection has too many active topics");
+            return;
+        }
+
         TemplateFactory<Topic>* fTopic = FactoryManager::ref().factory<Topic>();
 
         std::unique_ptr<Topic> topic = std::unique_ptr<Topic>(fTopic->create(type));
@@ -174,7 +209,7 @@ void Connection::handleJson(const nlohmann::json& json) {
 void Connection::sendMessage(const std::string& message) {
     ZoneScoped;
 
-    const std::unique_lock lock(_mutex);
+    const std::scoped_lock lock(_mutex);
     _socket->putMessage(message);
 }
 
@@ -188,11 +223,11 @@ bool Connection::isAuthorized() const {
     return _isAuthorized;
 }
 
-void Connection::setThread(std::thread&& thread) {
+void Connection::setThread(std::jthread&& thread) {
     _thread = std::move(thread);
 }
 
-std::thread& Connection::thread() {
+std::jthread& Connection::thread() {
     return _thread;
 }
 
@@ -204,17 +239,26 @@ void Connection::setAuthorized(bool status) {
     _isAuthorized = status;
 }
 
+void Connection::reportFailedAuthorization() {
+    _nFailedAuthorizations++;
+    if (_nFailedAuthorizations >= MaxFailedAuthorizations) {
+        LERROR(std::format(
+            "Disconnecting '{}' after {} failed authorization attempts",
+            _address, _nFailedAuthorizations
+        ));
+        _socket->disconnect();
+    }
+}
+
 const std::string& Connection::password() const {
     return _password;
 }
 
 Topic* Connection::findTopicByType(const std::string& type) {
-    const auto it = std::find_if(
-        _topics.begin(),
-        _topics.end(),
-        [&type](const auto& pair) {
-            return pair.second->type() == type;
-        });
+    const auto it = std::ranges::find_if(
+        _topics,
+        [&type](const auto& pair) { return pair.second->type() == type; }
+    );
 
     if (it == _topics.end()) {
         return nullptr;

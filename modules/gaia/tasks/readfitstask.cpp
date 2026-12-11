@@ -107,7 +107,7 @@ ReadFitsTask::ReadFitsTask(const Dictionary& dictionary) {
         }
 
         for (const int key : intKeys) {
-            _filterColumnNames.push_back(d.value<std::string>(std::to_string(key)));
+            _filterColumnNames.push_back(d.value<std::string>(std::format("{}", key)));
         }
     }
 }

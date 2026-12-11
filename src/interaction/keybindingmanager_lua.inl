@@ -46,7 +46,7 @@ namespace {
     if (std::holds_alternative<Dictionary>(action)) {
         const Dictionary& d = std::get<Dictionary>(action);
         if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError("Provided action table must have an Identifer");
+            throw lua::LuaError("Provided action table must have an Identifier");
         }
         identifier = d.value<std::string>("Identifier");
     }
@@ -102,7 +102,8 @@ namespace {
         }
 
         // Actions might be bound to different actions
-        res.erase(std::unique(res.begin(), res.end()), res.end());
+        auto sub = std::ranges::unique(res);
+        res.erase(sub.begin(), sub.end());
     }
     return res;
 }

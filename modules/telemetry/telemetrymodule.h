@@ -31,9 +31,9 @@
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <openspace/properties/misc/stringproperty.h>
-#include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 
 namespace openspace {
@@ -105,7 +105,7 @@ public:
     AngleCalculationMode angleCalculationMode() const;
 
     /**
-     * Return whether any elevation angles are being caclulated and sent to the Open Sound
+     * Return whether any elevation angles are being calculated and sent to the Open Sound
      * Control receiver or not.
      *
      * \return `true` if elevation angles are being calculated and sent to the Open Sound
@@ -118,9 +118,9 @@ private:
      * Main update function that keeps track of all telemetries and keeps the update
      * thread running and synced to the OpenSpace main thread.
      *
-     * \param isRunning Whether the thread should be kept running or shut down and joined
+     * \param stopToken The token that signals that the thread should be shut down
      */
-    void update(std::atomic<bool>& isRunning);
+    void update(std::stop_token stopToken);
 
     /**
      * Function that gets called when the angle calculation mode is changed in the GUI.
@@ -129,7 +129,9 @@ private:
 
     /// To sync the sonification thread with the main thread
     std::mutex mutexLock;
-    std::condition_variable syncToMain;
+    std::condition_variable_any syncToMain;
+    /// Set by the main thread when a new frame starts, protected by #mutexLock
+    bool _hasNewFrame = false;
 
     BoolProperty _enabled;
     StringProperty _ipAddress;
@@ -147,8 +149,7 @@ private:
     /// to 0.0
     BoolProperty _includeElevationAngle;
 
-    std::thread _updateThread;
-    std::atomic<bool> _isRunning = false;
+    std::jthread _updateThread;
     std::vector<std::unique_ptr<TelemetryBase>> _telemetries;
     AngleCalculationMode _angleCalculationMode = AngleCalculationMode::Horizontal;
 };

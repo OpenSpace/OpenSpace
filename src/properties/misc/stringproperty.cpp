@@ -29,8 +29,11 @@
 
 namespace openspace {
 
-StringProperty::StringProperty(PropertyInfo info, std::string value)
-    : TemplateProperty<std::string>(std::move(info), std::move(value))
+StringProperty::StringProperty(StringPropertyInfo info)
+    : TemplateProperty<std::string>(
+        std::move(info),
+        std::string(info.defaults.value.data(), info.defaults.value.size())
+    )
 {}
 
 std::string_view StringProperty::className() const {
@@ -66,6 +69,7 @@ nlohmann::json StringProperty::Schema() {
           "type": "object",
           "properties": {
             "uri": { "type": "string" },
+            "isEnabled": { "type": "boolean" },
             "value": { "type": "string" }
           },
           "additionalProperties": false,

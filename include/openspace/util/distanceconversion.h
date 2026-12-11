@@ -31,6 +31,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -82,7 +83,7 @@ struct DistanceUnitName {
     std::string_view abbreviation;
 };
 
-constexpr std::array<DistanceUnit, static_cast<int>(DistanceUnit::Yottameter) + 1>
+constexpr std::array<DistanceUnit, std::to_underlying(DistanceUnit::Yottameter) + 1>
 DistanceUnits = {
     DistanceUnit::Nanometer, DistanceUnit::Micrometer, DistanceUnit::Millimeter,
     DistanceUnit::Centimeter, DistanceUnit::Decimeter, DistanceUnit::Meter,
@@ -99,7 +100,7 @@ DistanceUnits = {
 
 // Note that the syntax here is required when initializing constexpr std::arrays with
 // structs
-constexpr std::array<DistanceUnitName, static_cast<int>(DistanceUnit::Yottameter) + 1>
+constexpr std::array<DistanceUnitName, std::to_underlying(DistanceUnit::Yottameter) + 1>
 DistanceUnitNames { {
     { "Nanometer", "Nanometers", "nm" },
     { "Micrometer", "Micrometers", "um" },
@@ -176,9 +177,8 @@ constexpr DistanceUnit distanceUnitFromString(std::string_view unitName) {
 
 constexpr std::vector<std::string> distanceUnitList() {
     std::vector<std::string> res(DistanceUnits.size());
-    std::transform(
-        DistanceUnits.begin(),
-        DistanceUnits.end(),
+    std::ranges::transform(
+        DistanceUnits,
         res.begin(),
         [](DistanceUnit unit) {
             return std::string(nameForDistanceUnit(unit));

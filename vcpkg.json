@@ -2,38 +2,28 @@
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "openspace",
   "version-string": "0.22.0-dev",
-  "description": [
-    "OpenSpace."
-  ],
+  "description": ["OpenSpace."],
   "homepage": "https://www.openspaceproject.com",
   "license": "MIT",
   "supports": "!(osx | uwp | android)",
   "vcpkg-configuration": {
     "default-registry": {
       "kind": "builtin",
-      "baseline": "04a9d8e5212d01ee1dd9478eadd9caade4f8b0d4"
+      "baseline": "20cea6e1fcc975e6c3cc4dc406b8030e12bcbe31"
     },
-    "overlay-ports": [
-      "./support/vcpkg/ports"
-    ],
-    "overlay-triplets": [
-      "./support/vcpkg/triplets"
-    ]
+    "overlay-ports": ["./support/vcpkg/ports"],
+    "overlay-triplets": ["./support/vcpkg/triplets"]
   },
   "dependencies": [
     {
       "name": "assimp",
-      "features": [
-        "draco"
-      ]
+      "features": ["draco"]
     },
     "catch2",
     "ccfits",
     {
       "name": "cfitsio",
-      "features": [
-        "curl"
-      ]
+      "features": ["curl"]
     },
     "curl",
     {
@@ -57,27 +47,27 @@
     "kubazip",
     "lua",
     "lz4",
-    "mold",
+    {
+      "name": "mold",
+      "platform": "!arm64"
+    },
     "nlohmann-json",
     "openjpeg",
     "oscpack",
     "scnlib",
     {
       "name": "sgct",
-      "features": [
-        "calibrator"
-      ]
+      "features": ["calibrator"]
     },
     "soloud",
     "spice",
     {
       "name": "spout2",
-      "platform": "windows"
+      "platform": "windows & !arm64"
     },
     "stbimage",
     "tiny-process-library",
     "tinyxml2",
-    "tracy",
     "tuio",
     {
       "name": "vcpkg-cmake",
@@ -96,23 +86,12 @@
         {
           "name": "qtbase",
           "default-features": false,
-          "features": [
-            "gui",
-            "widgets",
-            "network",
-            "png",
-            "freetype",
-            "harfbuzz"
-          ]
+          "features": ["gui", "widgets", "network", "png", "freetype", "harfbuzz"]
         },
         {
           "name": "qtbase",
           "default-features": false,
-          "features": [
-            "xcb",
-            "wayland",
-            "fontconfig"
-          ],
+          "features": ["xcb", "wayland", "fontconfig"],
           "platform": "linux"
         },
         {
@@ -123,21 +102,21 @@
     },
     "tests": {
       "description": "Build the unit tests",
-      "dependencies": [
-        "catch2"
-      ]
+      "dependencies": ["catch2", "glslang"]
     },
     "profiling": {
       "description": "Enable profiling support through Tracy",
       "dependencies": [
-        "tracy"
+        "tracy",
+        {
+          "name": "sgct",
+          "features": ["tracy"]
+        }
       ]
     },
     "openvr": {
       "description": "Build the OpenSpace application with OpenVR/SteamVR support",
-      "dependencies": [
-        "openvr"
-      ]
+      "dependencies": ["openvr"]
     }
   }
 }

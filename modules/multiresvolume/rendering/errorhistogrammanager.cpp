@@ -32,6 +32,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <utility>
+#include <vector>
 
 namespace openspace {
 
@@ -195,19 +197,17 @@ bool ErrorHistogramManager::loadFromFile(const std::filesystem::path& filename) 
     file.read(reinterpret_cast<char*>(&_maxBin), sizeof(float));
 
     int nFloats = _numInnerNodes * _numBins;
-    float* histogramData = new float[nFloats];
-    file.read(reinterpret_cast<char*>(histogramData), sizeof(float) * nFloats);
+    std::vector<float> histogramData = std::vector<float>(nFloats);
+    file.read(reinterpret_cast<char*>(histogramData.data()), sizeof(float) * nFloats);
 
     _histograms = std::vector<Histogram>(_numInnerNodes);
 
     for (int i = 0; i < static_cast<int>(_numInnerNodes); i++) {
-        int offset = i * _numBins;
-        float* data = new float[_numBins];
-        memcpy(data, &histogramData[offset], _numBins * sizeof(float));
-        _histograms[i] = Histogram(_minBin, _maxBin, _numBins, data);
+        const auto begin = histogramData.begin() + i * _numBins;
+        std::vector<float> data = std::vector<float>(begin, begin + _numBins);
+        _histograms[i] = Histogram(_minBin, _maxBin, _numBins, std::move(data));
     }
 
-    delete[] histogramData;
     return true;
 }
 
@@ -223,15 +223,14 @@ bool ErrorHistogramManager::saveToFile(const std::filesystem::path& filename) {
     file.write(reinterpret_cast<char*>(&_maxBin), sizeof(float));
 
     int nFloats = _numInnerNodes * _numBins;
-    float* histogramData = new float[nFloats];
+    std::vector<float> histogramData = std::vector<float>(nFloats);
 
     for (unsigned int i = 0; i < _numInnerNodes; i++) {
         int offset = i * _numBins;
         memcpy(&histogramData[offset], _histograms[i].data(), _numBins * sizeof(float));
     }
 
-    file.write(reinterpret_cast<char*>(histogramData), nFloats * sizeof(float));
-    delete[] histogramData;
+    file.write(reinterpret_cast<char*>(histogramData.data()), nFloats * sizeof(float));
     return true;
 }
 

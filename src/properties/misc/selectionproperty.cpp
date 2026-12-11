@@ -36,8 +36,11 @@ namespace {
 
 namespace openspace {
 
-SelectionProperty::SelectionProperty(PropertyInfo info)
-    : TemplateProperty(std::move(info), std::set<std::string>())
+SelectionProperty::SelectionProperty(SelectionPropertyInfo info)
+    : TemplateProperty(
+        info,
+        std::set<std::string>(info.defaults.value.begin(), info.defaults.value.end())
+    )
 {}
 
 std::string_view SelectionProperty::className() const {
@@ -62,13 +65,13 @@ void SelectionProperty::setValue(std::set<std::string> val) {
     _isValueDirty = true;
 }
 
-bool SelectionProperty::hasOption(const std::string& key) const {
-    auto it = std::find(_options.begin(), _options.end(), key);
+bool SelectionProperty::hasOption(std::string_view key) const {
+    auto it = std::ranges::find(_options, key);
     return it != _options.end();
 }
 
-bool SelectionProperty::isSelected(const std::string& key) const {
-    auto it = std::find(_value.begin(), _value.end(), key);
+bool SelectionProperty::isSelected(std::string_view key) const {
+    auto it = std::ranges::find(_value, key);
     return it != _value.end();
 }
 
@@ -168,6 +171,7 @@ nlohmann::json SelectionProperty::Schema() {
           "type": "object",
           "properties": {
             "uri": { "type": "string" },
+            "isEnabled": { "type": "boolean" },
             "value": {
               "type": "array",
               "items": { "type": "string" }
@@ -186,7 +190,7 @@ nlohmann::json SelectionProperty::Schema() {
 }
 
 void SelectionProperty::sortOptions() {
-    std::sort(_options.begin(), _options.end());
+    std::ranges::sort(_options);
 }
 
 bool SelectionProperty::removeInvalidKeys(std::set<std::string>& keys) const {

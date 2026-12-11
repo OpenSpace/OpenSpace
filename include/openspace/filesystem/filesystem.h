@@ -32,9 +32,11 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef WIN32
+#include <stop_token>
 #include <thread>
 #endif // WIN32
 
@@ -74,7 +76,7 @@ public:
      *
      * \param token The token in the form `${...}`
      * \param path The path the token should point to
-     * \param override If `true` an existing token will be silently overriden
+     * \param override If `true` an existing token will be silently overridden
      *
      * \pre \p token must not be empty
      * \pre \p token must start with `{` and end with `}`
@@ -119,7 +121,7 @@ public:
      *
      * \pre \p path must not be empty
      */
-    bool containsToken(const std::string& path) const;
+    bool containsToken(std::string_view path) const;
 
     /**
      * Creates a CacheManager for this FileSystem. If a CacheManager already exists, this
@@ -262,12 +264,13 @@ private:
 
     /**
      * Function that run by the watcher thread.
+     *
+     * \param stopToken The token that signals that the watcher thread should stop
      */
-    static void inotifyWatcher();
+    static void inotifyWatcher(std::stop_token stopToken);
 
     int _inotifyHandle;
-    bool _keepGoing;
-    std::thread _t;
+    std::jthread _t;
 
     struct FileChangeInfo {
         static int NextIdentifier;
@@ -301,10 +304,10 @@ BooleanType(Sorted);
  * \param sorted If this value is `true`, the resulting list will be alphabetically
  *        sorted. If it is `false`, the list will be returned in the order as the
  *        operating system determines
- * \param filter This filter function will be executed for each encounted path, both files
- *        and directories (if \p recursive is `true`). If the filter function returns
- *        `false` for a path, it will not be included in the final list, if it was a file,
- *        and its contents will not be considered, if it was a directory
+ * \param filter This filter function will be executed for each encountered path, both
+ *        files and directories (if \p recursive is `true`). If the filter function
+ *        returns `false` for a path, it will not be included in the final list, if it was
+ *        a file, and its contents will not be considered, if it was a directory
  *
  * \pre \p path must be a valid and existing directory
  */

@@ -27,12 +27,12 @@
 
 #include <modules/solarbrowsing/util/structs.h>
 
-#include <atomic>
 #include <condition_variable>
 #include <filesystem>
 #include <functional>
 #include <mutex>
 #include <queue>
+#include <stop_token>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -90,8 +90,10 @@ private:
      *
      * Continuously waits for queued decode requests and processes them until the decoder
      * is stopped.
+     *
+     * \param stopToken The token that signals that the decoder is being stopped
      */
-    void workerThread();
+    void workerThread(std::stop_token stopToken);
 
     /**
      * Performs the actual decoding for a single request.
@@ -105,15 +107,15 @@ private:
 
     bool _isVerbose = false;
 
-    // Thread management
-    std::vector<std::thread> _workers;
-    std::atomic<bool> _stopRequest = false;
-
     // Request queue
     std::mutex _queueMutex;
-    std::condition_variable _queueCV;
+    std::condition_variable_any _queueCV;
     std::queue<DecodeRequest> _requestQueue;
     std::unordered_map<std::filesystem::path, bool> _activeRequests;
+
+    // The workers have to be declared last so that they are destroyed, which stops and
+    // joins them, before the members they access are destroyed
+    std::vector<std::jthread> _workers;
 };
 
 } // namespace openspace

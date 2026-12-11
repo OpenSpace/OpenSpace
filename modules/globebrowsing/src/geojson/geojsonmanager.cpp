@@ -58,11 +58,7 @@ void GeoJsonManager::deinitializeGL() {
 }
 
 bool GeoJsonManager::isReady() const {
-    return std::all_of(
-        _geoJsonObjects.cbegin(),
-        _geoJsonObjects.cend(),
-        std::mem_fn(&GeoJsonComponent::isReady)
-    );
+    return std::ranges::all_of(_geoJsonObjects, std::mem_fn(&GeoJsonComponent::isReady));
 }
 
 void GeoJsonManager::addGeoJsonLayer(const Dictionary& layerDict) {
@@ -95,7 +91,7 @@ void GeoJsonManager::addGeoJsonLayer(const Dictionary& layerDict) {
     }
 }
 
-void GeoJsonManager::deleteLayer(const std::string& layerIdentifier) {
+void GeoJsonManager::deleteLayer(std::string_view layerIdentifier) {
     ZoneScoped;
 
     for (auto it = _geoJsonObjects.begin(); it != _geoJsonObjects.end(); it++) {

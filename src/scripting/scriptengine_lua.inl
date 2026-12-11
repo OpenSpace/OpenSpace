@@ -149,7 +149,7 @@ bool openFileLocation(const std::filesystem::path& path) {
 }
 
 /**
- * Passes the argument to FileSystem::absolutePath, which resolves occuring path tokens
+ * Passes the argument to FileSystem::absolutePath, which resolves occurring path tokens
  * and returns the absolute path.
  */
 [[codegen::luawrap("absPath")]] std::filesystem::path absolutePath(std::string path) {
@@ -260,7 +260,7 @@ bool openFileLocation(const std::filesystem::path& path) {
                                                                    bool recursive = false,
                                                                       bool sorted = false)
 {
-    if (!std::filesystem::exists(path) && !std::filesystem::is_directory(path)) {
+    if (!std::filesystem::is_directory(path)) {
         return std::vector<std::filesystem::path>();
     }
 
@@ -285,7 +285,7 @@ bool openFileLocation(const std::filesystem::path& path) {
                                                                    bool recursive = false,
                                                                       bool sorted = false)
 {
-    if (!std::filesystem::exists(path) && !std::filesystem::is_directory(path)) {
+    if (!std::filesystem::is_directory(path)) {
         return std::vector<std::filesystem::path>();
     }
 
@@ -310,7 +310,7 @@ bool openFileLocation(const std::filesystem::path& path) {
                                                                    bool recursive = false,
                                                                       bool sorted = false)
 {
-    if (!std::filesystem::exists(path) && !std::filesystem::is_directory(path)) {
+    if (!std::filesystem::is_directory(path)) {
         return std::vector<std::filesystem::path>();
     }
 

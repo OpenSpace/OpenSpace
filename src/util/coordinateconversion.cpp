@@ -43,8 +43,8 @@ namespace {
     // Galactic longitude of the equatorial north pole
     constexpr double L0 = glm::radians(122.9320);
 
-    std::tuple<int, int, double> parseString(const std::string& str) {
-        // Find hms or dms indicies
+    std::tuple<int, int, double> parseString(std::string_view str) {
+        // Find hms or dms indices
         const size_t hOrDIndex = str.contains('h') ? str.find('h') : str.find('d');
         const size_t mIndex = str.find('m');
         const size_t sIndex = str.find('s');
@@ -58,9 +58,11 @@ namespace {
         }
 
         // Construct the number strings
-        const std::string sHoursOrDegrees = str.substr(0, hOrDIndex);
-        const std::string sMinutes = str.substr(hOrDIndex + 1, mIndex - hOrDIndex - 1);
-        const std::string sSeconds = str.substr(mIndex + 1, sIndex - mIndex - 1);
+        const std::string sHoursOrDegrees = std::string(str.substr(0, hOrDIndex));
+        const std::string sMinutes =
+            std::string(str.substr(hOrDIndex + 1, mIndex - hOrDIndex - 1));
+        const std::string sSeconds =
+            std::string(str.substr(mIndex + 1, sIndex - mIndex - 1));
 
         // Convert the strings to numbers
         try {
@@ -97,7 +99,7 @@ namespace {
         }
     }
 
-    std::tuple<int, int, double> parseRa(const std::string& ra) {
+    std::tuple<int, int, double> parseRa(std::string_view ra) {
         if (ra.contains('d')) {
             throw lua::LuaRuntimeException(std::format(
                 "Ra '{}' format is incorrect. Correct format is: 'XhYmZs'", ra
@@ -106,7 +108,7 @@ namespace {
         return parseString(ra);
     }
 
-    std::tuple<int, int, double> parseDec(const std::string& dec) {
+    std::tuple<int, int, double> parseDec(std::string_view dec) {
         if (dec.contains('h')) {
             throw lua::LuaRuntimeException(std::format(
                 "Dec '{}' format is incorrect. Correct format is: 'XdYmZs'", dec
@@ -213,7 +215,7 @@ glm::dvec3 icrsToGalacticCartesian(double ra, double dec, double distance) {
  * https://math.stackexchange.com/questions/15323/how-do-i-calculate-the-cartesian-
  * coordinates-of-stars
  */
-glm::dvec2 icrsToDecimalDegrees(const std::string& ra, const std::string& dec) {
+glm::dvec2 icrsToDecimalDegrees(std::string_view ra, std::string_view dec) {
     if (ra.size() < 6 || dec.size() < 6) {
         throw lua::LuaRuntimeException(std::format(
             "Ra '{}' or Dec '{}' format is incorrect. Correct format is: Ra 'XhYmZs', "

@@ -146,16 +146,16 @@ void HelioviewerDownloadTask::perform(const Task::ProgressCallback& progressCall
     std::vector<double> frames;
     try {
         nlohmann::json json = nlohmann::json::parse(listingString.c_str());
-		std::string* error = json["error"].get_ptr<std::string*>();
-		if (error && !error->empty()) {
-			LERROR(*error);
-			return;
-		}
+        std::string* error = json["error"].get_ptr<std::string*>();
+        if (error && !error->empty()) {
+            LERROR(*error);
+            return;
+        }
 
         frames = json["frames"].get<std::vector<double>>();
         if (frames.empty()) {
             LERROR("Failed to acquire frames");
-			return;
+            return;
         }
 
         // Display the optional message from HelioViewer which contains important
@@ -242,7 +242,7 @@ void HelioviewerDownloadTask::perform(const Task::ProgressCallback& progressCall
             if (std::filesystem::exists(absPath(outFilename))) {
                 size_t done = ++i;
                 {
-                    std::lock_guard lock(progressMutex);
+                    std::scoped_lock lock(progressMutex);
                     progressCallback(done / static_cast<float>(totalFrames));
                 }
                 return;
@@ -259,7 +259,7 @@ void HelioviewerDownloadTask::perform(const Task::ProgressCallback& progressCall
 
             size_t done = ++i;
             {
-                std::lock_guard lock(progressMutex);
+                std::scoped_lock lock(progressMutex);
                 progressCallback(done / static_cast<float>(totalFrames));
             }
         }

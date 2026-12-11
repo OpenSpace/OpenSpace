@@ -36,8 +36,8 @@
 #include <Windows.h>
 #pragma comment(lib, "User32.lib")
 #pragma comment(lib, "Kernel32.lib")
-typedef void (WINAPI *PGNSI)(LPSYSTEM_INFO);
-typedef BOOL (WINAPI *PGPI)(DWORD, DWORD, DWORD, DWORD, DWORD);
+using PGNSI = void (WINAPI*)(LPSYSTEM_INFO);
+using PGPI = BOOL (WINAPI*)(DWORD, DWORD, DWORD, DWORD, DWORD);
 #else // ^^^^ WIN32 | !WIN32 vvvv
 #include <sys/utsname.h>
 #endif // WIN32
@@ -65,7 +65,7 @@ void OpenGLCapabilitiesComponent::detectCapabilities() {
     detectGLRenderer();
     detectExtensions();
     try {
-        // This function might fail if the process has insufficient priviledges to access
+        // This function might fail if the process has insufficient privileges to access
         // the WMI on Windows
         detectDriverInformation();
     }
@@ -169,30 +169,34 @@ std::vector<SystemCapabilitiesComponent::CapabilityInformation>
 OpenGLCapabilitiesComponent::capabilities() const
 {
     std::vector<SystemCapabilitiesComponent::CapabilityInformation> res;
-    res.push_back({ "OpenGL Version", to_string(_glVersion), Verbosity::Minimal });
-    res.push_back({ "OpenGL Compiler", _glslCompiler, Verbosity::Minimal });
-    res.push_back({ "OpenGL Renderer", _glRenderer, Verbosity::Minimal });
-    res.push_back({ "GPU Vendor", std::string(gpuVendorString()), Verbosity::Minimal });
-    res.push_back({"GLEW Version", to_string(_glewVersion),Verbosity::Minimal});
+    res.emplace_back("OpenGL Version", to_string(_glVersion), Verbosity::Minimal);
+    res.emplace_back("OpenGL Compiler", _glslCompiler, Verbosity::Minimal);
+    res.emplace_back("OpenGL Renderer", _glRenderer, Verbosity::Minimal);
+    res.emplace_back("GPU Vendor", std::string(gpuVendorString()), Verbosity::Minimal);
+    res.emplace_back("GLEW Version", to_string(_glewVersion),Verbosity::Minimal);
 #ifdef WIN32
-    res.push_back({ "GPU Name", _adapterName, Verbosity::Minimal });
-    res.push_back({ "GPU Driver Version", _driverVersion, Verbosity::Minimal });
-    res.push_back({ "GPU Driver Date", _driverDate, Verbosity::Minimal });
-    res.push_back({ "GPU RAM", to_string(_adapterRAM) + " MB",Verbosity::Minimal });
+    res.emplace_back("GPU Name", _adapterName, Verbosity::Minimal);
+    res.emplace_back("GPU Driver Version", _driverVersion, Verbosity::Minimal);
+    res.emplace_back("GPU Driver Date", _driverDate, Verbosity::Minimal);
+    res.emplace_back("GPU RAM", to_string(_adapterRAM) + " MB",Verbosity::Minimal);
 #endif // WIN32
 
-    res.push_back({ "Max Texture Size", to_string(_maxTextureSize), Verbosity::Default });
-    res.push_back({
-        "Max 3D Texture Size", to_string(_maxTextureSize3D), Verbosity::Default }
+    res.emplace_back("Max Texture Size", to_string(_maxTextureSize), Verbosity::Default);
+    res.emplace_back(
+        "Max 3D Texture Size",
+        to_string(_maxTextureSize3D),
+        Verbosity::Default
     );
-    res.push_back({
-        "Num of Texture Units", to_string(_nTextureUnits), Verbosity::Default }
+    res.emplace_back(
+        "Num of Texture Units",
+        to_string(_nTextureUnits),
+        Verbosity::Default
     );
-    res.push_back({
+    res.emplace_back(
         "FBO Color Attachments",
         to_string(_maxFramebufferColorAttachments),
         Verbosity::Default
-    });
+    );
 
     std::stringstream s;
     if (!_extensions.empty()) {
@@ -201,7 +205,7 @@ OpenGLCapabilitiesComponent::capabilities() const
         }
         s << _extensions[_extensions.size() - 1] << "\n";
     }
-    res.push_back({ "Extensions", s.str(), Verbosity::Full });
+    res.emplace_back("Extensions", s.str(), Verbosity::Full);
     return res;
 }
 
@@ -222,7 +226,7 @@ const std::vector<std::string>& OpenGLCapabilitiesComponent::extensions() const 
 }
 
 bool OpenGLCapabilitiesComponent::isExtensionSupported(std::string_view extension) const {
-    const auto result = std::find(_extensions.cbegin(), _extensions.cend(), extension);
+    const auto result = std::ranges::find(_extensions, extension);
     return (result != _extensions.cend());
 }
 

@@ -24,7 +24,7 @@
 
 #include "path.h"
 
-PathType detectPathType(const std::string& path) {
+PathType detectPathType(std::string_view path) {
     // Jasset-relative: ./foo, ../foo
     if (path.starts_with("./") || path.starts_with("../")) {
         return PathType::Relative;
@@ -36,12 +36,12 @@ PathType detectPathType(const std::string& path) {
     return PathType::Data;
 }
 
-std::filesystem::path resolvePath(const std::string& dependency,
+std::filesystem::path resolvePath(std::string_view dependency,
                                   const std::filesystem::path& dataRoot,
                                   const std::filesystem::path& assetDirectory)
 {
     const PathType type = detectPathType(dependency);
-    std::filesystem::path resolved(dependency);
+    std::filesystem::path resolved = std::filesystem::path(dependency);
 
     // Resolve relative paths against the appropriate root directory
     if (type == PathType::Data && !dataRoot.empty()) {

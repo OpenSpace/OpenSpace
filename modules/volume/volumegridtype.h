@@ -26,6 +26,7 @@
 #define __OPENSPACE_MODULE_VOLUME___VOLUMEGRIDTYPE___H__
 
 #include <string>
+#include <string_view>
 
 namespace openspace {
 
@@ -34,7 +35,7 @@ enum class VolumeGridType : int {
     Spherical = 1
 };
 
-VolumeGridType parseGridType(const std::string& gridType);
+VolumeGridType parseGridType(std::string_view gridType);
 std::string gridTypeToString(VolumeGridType gridType);
 
 } // namespace openspace

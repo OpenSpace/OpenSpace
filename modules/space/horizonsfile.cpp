@@ -82,7 +82,7 @@ std::string constructHorizonsUrl(HorizonsType type, const std::string& target,
                                  const std::string& observer,
                                  const std::string& startTime,
                                  const std::string& stopTime, const std::string& stepSize,
-                                 const std::string& unit)
+                                 std::string_view unit)
 {
     // Construct URL for request
     std::string url;
@@ -199,7 +199,10 @@ HorizonsResultCode isValidHorizonsAnswer(const nlohmann::json& answer) {
         const std::string errorMsg = it->get<std::string>();
 
         // Projected output length (~X) exceeds 90024 line max -- change step-size
-        if (errorMsg.contains("Projected output length")) {
+        // Output length exceeded, X times requested, max. is 90000
+        if (errorMsg.contains("Projected output length") ||
+            errorMsg.contains("Output length exceeded"))
+        {
             return HorizonsResultCode::ErrorSize;
         }
         // STEP_SIZE too big, exceeds available span
@@ -260,8 +263,10 @@ HorizonsResultCode isValidHorizonsFile(const std::filesystem::path& file) {
     std::string line;
     bool foundTarget = false;
     openspace::getline(fileStream, line);
-    // First line is just stars (*) no information, skip
-    openspace::getline(fileStream, line);
+    if (line.find_first_not_of('*') == std::string::npos) {
+        // First line is just stars (*) no information, skip
+        openspace::getline(fileStream, line);
+    }
 
     // Valid Target?
     if (fileStream.good() && (line.contains("Revised") || line.contains("JPL"))) {
@@ -277,7 +282,7 @@ HorizonsResultCode isValidHorizonsFile(const std::filesystem::path& file) {
             return HorizonsResultCode::ErrorSize;
         }
 
-        // Selected time range too big for avalable time span?
+        // Selected time range too big for available time span?
         if (line.contains("STEP_SIZE too big")) {
             return HorizonsResultCode::ErrorSpan;
         }
@@ -470,7 +475,7 @@ void HorizonsFile::displayErrorMessage(HorizonsResultCode code) const {
             break;
         }
         case HorizonsResultCode::UnknownError:
-            LERROR("An unknown error occured");
+            LERROR("An unknown error occurred");
             break;
         default:
             LERROR("Unknown result type");

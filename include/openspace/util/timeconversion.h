@@ -32,6 +32,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -56,7 +57,7 @@ struct TimeUnitName {
     std::string_view abbreviation;
 };
 
-constexpr std::array<TimeUnit, static_cast<int>(TimeUnit::Year) + 1> TimeUnits = {
+constexpr std::array<TimeUnit, std::to_underlying(TimeUnit::Year) + 1> TimeUnits = {
     TimeUnit::Nanosecond, TimeUnit::Microsecond, TimeUnit::Millisecond,
     TimeUnit::Second, TimeUnit::Minute, TimeUnit::Hour, TimeUnit::Day,
     TimeUnit::Month, TimeUnit::Year
@@ -64,7 +65,7 @@ constexpr std::array<TimeUnit, static_cast<int>(TimeUnit::Year) + 1> TimeUnits =
 
 // Note that the syntax here is required when initializing constexpr std::arrays
 // with structs
-constexpr std::array<TimeUnitName, static_cast<int>(TimeUnit::Year) + 1>
+constexpr std::array<TimeUnitName, std::to_underlying(TimeUnit::Year) + 1>
 TimeUnitNames { {
     { "Nanosecond", "Nanoseconds", "ns" },
     { "Microsecond", "Microseconds", "us" },
@@ -115,9 +116,8 @@ constexpr TimeUnit timeUnitFromString(std::string_view unitName) {
 
 constexpr std::vector<std::string> timeUnitList() {
     std::vector<std::string> res(TimeUnits.size());
-    std::transform(
-        TimeUnits.begin(),
-        TimeUnits.end(),
+    std::ranges::transform(
+        TimeUnits,
         res.begin(),
         [](TimeUnit unit) {
             return std::string(nameForTimeUnit(unit));

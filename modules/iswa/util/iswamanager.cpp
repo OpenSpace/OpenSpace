@@ -92,10 +92,10 @@ namespace {
     }
 
     void createScreenSpace(int id) {
-        std::string idStr = std::to_string(id);
-        global::scriptEngine->queueScript(
-            "openspace.iswa.addScreenSpaceCygnet({CygnetId =" + idStr + "});"
-        );
+        std::string idStr = std::format("{}", id);
+        global::scriptEngine->queueScript(std::format(
+            "openspace.iswa.addScreenSpaceCygnet({{CygnetId={}}});", idStr
+        ));
     }
 } // namespace
 
@@ -150,7 +150,7 @@ IswaManager& IswaManager::ref() {
     return *_instance;
 }
 
-void IswaManager::addIswaCygnet(int id, const std::string& type, std::string group) {
+void IswaManager::addIswaCygnet(int id, std::string_view type, std::string group) {
     if (id > 0) {
         createScreenSpace(id);
     }
@@ -178,7 +178,7 @@ void IswaManager::addIswaCygnet(int id, const std::string& type, std::string gro
         auto metadataCallback =
             [this, &metaFuture](const DownloadManager::MemoryFile& file) {
                 // Create a string from downloaded file
-                std::string res(file.buffer, file.buffer + file.size);
+                std::string res(file.buffer.begin(), file.buffer.end());
                 metaFuture.json = res;
 
                 // Convert to json
@@ -198,7 +198,7 @@ void IswaManager::addIswaCygnet(int id, const std::string& type, std::string gro
 
         // Download metadata
         global::downloadManager->fetchFile(
-            _baseUrl + std::to_string(-id),
+            std::format("{}{}", _baseUrl, -id),
             metadataCallback,
             [id](const std::string& err) {
                 LDEBUG(std::format(
@@ -230,16 +230,14 @@ std::future<DownloadManager::MemoryFile> IswaManager::fetchImageCygnet(int id,
     return global::downloadManager->fetchFile(
         iswaUrl(id, timestamp, "image"),
         [id](const DownloadManager::MemoryFile&) {
-            LDEBUG(
-                "Download to memory finished for image cygnet with id: " +
-                std::to_string(id)
-            );
+            LDEBUG(std::format(
+                "Download to memory finished for image cygnet with id: {}", id
+            ));
         },
         [id](const std::string& err) {
-            LDEBUG(
-                "Download to memory was aborted for image cygnet with id " +
-                std::to_string(id) + ": " + err
-            );
+            LDEBUG(std::format(
+                "Download to memory was aborted for image cygnet with id {}: {}", id, err
+            ));
         }
     );
 }
@@ -269,7 +267,7 @@ std::string IswaManager::iswaUrl(int id, double timestamp, const std::string& ty
     }
     else {
         url = "http://iswa3.ccmc.gsfc.nasa.gov/IswaSystemWebApp/iSWACygnetStreamer?"
-              "window=-1&cygnetId="+ std::to_string(id) +"&timestamp=";
+              "window=-1&cygnetId="+ std::format("{}", id) +"&timestamp=";
     }
 
     std::stringstream ss;
@@ -290,7 +288,7 @@ std::string IswaManager::iswaUrl(int id, double timestamp, const std::string& ty
 
 void IswaManager::registerGroup(std::string groupName, std::string type) {
     if (_groups.find(groupName) != _groups.end()) {
-        LWARNING("Can't add cygnet to groups with diffent type");
+        LWARNING("Can't add cygnet to groups with different type");
         return;
     }
 
@@ -337,9 +335,9 @@ std::shared_ptr<MetadataFuture> IswaManager::downloadMetadata(int id) {
     auto metaFuture = std::make_shared<MetadataFuture>();
     metaFuture->id = id;
     global::downloadManager->fetchFile(
-        _baseUrl + std::to_string(-id),
+        std::format("{}{}", _baseUrl, -id),
         [&metaFuture](const DownloadManager::MemoryFile& file) {
-            metaFuture->json = std::string(file.buffer, file.buffer + file.size);
+            metaFuture->json = std::string(file.buffer.begin(), file.buffer.end());
             metaFuture->isFinished = true;
         },
         [](const std::string& err) {
@@ -502,7 +500,7 @@ std::string IswaManager::jsonSphereToLuaTable(MetadataFuture& data) {
     "Parent = '" + parent + "', "
     "Renderable = {"
         "Type = '" + _cygnetType[data.type] + _geom[data.geom] + "', "
-        "Id = " + std::to_string(data.id) + ", "
+        "Id = " + std::format("{}", data.id) + ", "
         "Frame = '" + frame + "' , "
         "GridMin = " + to_string(min) + ", "
         "GridMax = " + to_string(max) + ", "
@@ -675,7 +673,7 @@ void IswaManager::fillCygnetInfo(std::string jsonString) {
             nlohmann::json jCygnet = jsonList.at(i);
 
             std::string name = jCygnet["cygnetDisplayTitle"].get<std::string>();
-            std::replace(name.begin(), name.end(),'.', ',');
+            std::ranges::replace(name,'.', ',');
 
             CygnetInfo info = {
                 .name = name,

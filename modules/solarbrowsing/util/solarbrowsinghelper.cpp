@@ -30,12 +30,14 @@
 #include <openspace/filesystem/cachemanager.h>
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/stringhelper.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/distanceconstants.h>
 #include <openspace/util/progressbar.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/timemanager.h>
 #include <scn/scan.h>
+#include <algorithm>
 #include <execution>
 #include <format>
 #include <fstream>
@@ -221,7 +223,7 @@ namespace {
         }
         else {
             LERROR(std::format(
-                "Recieved unknown spacecraft image '{}'. Supported spacecrafts are {}, "
+                "Received unknown spacecraft image '{}'. Supported spacecrafts are {}, "
                 "{}, {}", *telescop, "SOHO", "SDO", "STEREO"
             ));
             return std::nullopt;
@@ -354,7 +356,7 @@ namespace {
 
                 myfile >> std::ws; // Skip the rest of the line
                 std::string date;
-                std::getline(myfile, date);
+                openspace::getline(myfile, date);
 
                 if (date.empty()) {
                     LERROR(std::format(
@@ -566,16 +568,12 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
         }
     }
 
-    sequencePaths.erase(
-        std::remove_if(
-            sequencePaths.begin(),
-            sequencePaths.end(),
-            [](const std::filesystem::path& path) {
-                std::filesystem::path ext = path.extension();
-                return (ext != ".jp2") && (ext != ".j2k");
-            }
-        ),
-        sequencePaths.end()
+    std::erase_if(
+        sequencePaths,
+        [](const std::filesystem::path& path) {
+            std::filesystem::path ext = path.extension();
+            return (ext != ".jp2") && (ext != ".j2k");
+        }
     );
 
     LDEBUG("Processing metadata");
@@ -624,7 +622,7 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
             std::optional<ImageMetadata> im = parseJ2kMetadata(seqPath);
 
             if (im.has_value()) {
-                std::lock_guard lock(spiceAndPushMutex);
+                std::scoped_lock lock(spiceAndPushMutex);
                 result[instrumentName].addKeyframe(
                     global::timeManager->time().convertTime(dateTime),
                     std::move(*im)
@@ -644,7 +642,7 @@ ImageMetadataMap loadImageMetadata(const std::filesystem::path& rootDir) {
 
         size_t done = ++count;
         if (done % 20 == 0) { // Reduce spam on the callback
-            std::lock_guard lock(onProgressMutex);
+            std::scoped_lock lock(onProgressMutex);
             onProgress(done / static_cast<float>(totalImages));
         }
     };

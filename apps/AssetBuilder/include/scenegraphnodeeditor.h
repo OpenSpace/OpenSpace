@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__
-#define __OPENSPACE_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__
+#define __OPENSPACE_APP_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__
 
 #include <QWidget>
 
@@ -120,4 +120,4 @@ private:
     std::shared_ptr<PropertyMap> _localProperties;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___SCENEGRAPHNODEEDITOR___H__

@@ -25,6 +25,7 @@
 #include <openspace/misc/thread.h>
 
 #include <openspace/misc/assert.h>
+#include <format>
 
 #ifdef WIN32
 #include <Windows.h>
@@ -111,7 +112,7 @@ void setPriority(std::thread& t, ThreadPriorityClass priorityClass,
     int res = pthread_getschedparam(t.native_handle(), &policy, &param);
     if (res != 0) {
         throw RuntimeError(
-            "Error accessing scheduling parameters with error " + std::to_string(res),
+            std::format("Error accessing scheduling parameters with error {}", res),
             "Thread"
         );
     }
@@ -120,7 +121,7 @@ void setPriority(std::thread& t, ThreadPriorityClass priorityClass,
     res = pthread_setschedparam(t.native_handle(), policy, &param);
     if (res != 0) {
         throw RuntimeError(
-            "Error setting scheduling parameters with error " + std::to_string(res),
+            std::format("Error setting scheduling parameters with error {}", res),
             "Thread"
         );
     }

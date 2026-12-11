@@ -73,6 +73,12 @@ uniform vec4 override_color;
 
 
 Fragment getFragment() {
+  // The manual depth test below can discard the fragment before the textures are
+  // sampled, which makes the control flow non-uniform. Implicit derivatives are
+  // undefined in that case, so they are computed here and passed in explicitly
+  vec2 texCoordsDx = dFdx(in_data.texCoords);
+  vec2 texCoordsDy = dFdy(in_data.texCoords);
+
   Fragment frag;
   frag.depth = in_data.screenSpaceDepth;
   frag.gPosition = in_data.positionCameraSpace;
@@ -108,7 +114,9 @@ Fragment getFragment() {
 
   // Base color
   vec4 diffuseAlbedo =
-    has_texture_diffuse ? texture(texture_diffuse, in_data.texCoords) : color_diffuse;
+    has_texture_diffuse ?
+    textureGrad(texture_diffuse, in_data.texCoords, texCoordsDx, texCoordsDy) :
+    color_diffuse;
 
   // Multiply with vertex color if specified
   if (use_vertex_colors) {
@@ -122,7 +130,12 @@ Fragment getFragment() {
     // Specular color
     vec3 specularAlbedo;
     if (has_texture_specular) {
-      specularAlbedo = texture(texture_specular, in_data.texCoords).rgb;
+      specularAlbedo = textureGrad(
+        texture_specular,
+        in_data.texCoords,
+        texCoordsDx,
+        texCoordsDy
+      ).rgb;
     }
     else {
       specularAlbedo = has_color_specular ? color_specular.rgb : diffuseAlbedo.rgb;
@@ -131,7 +144,12 @@ Fragment getFragment() {
     // Bump mapping
     vec3 normal;
     if (has_texture_normal) {
-      vec3 normalAlbedo = texture(texture_normal, in_data.texCoords).rgb;
+      vec3 normalAlbedo = textureGrad(
+        texture_normal,
+        in_data.texCoords,
+        texCoordsDx,
+        texCoordsDy
+      ).rgb;
       normalAlbedo = normalize(normalAlbedo * 2.0 - 1.0);
       normal = normalize(in_data.tbn * normalAlbedo);
     }
@@ -140,7 +158,7 @@ Fragment getFragment() {
     }
     frag.gNormal = vec4(normal, 0.0);
 
-    // Could be seperated into ambient, diffuse and specular and passed in as uniforms
+    // Could be separated into ambient, diffuse and specular and passed in as uniforms
     const vec3 LightColor = vec3(1.0);
 
     // Ambient light
@@ -168,8 +186,12 @@ Fragment getFragment() {
 
     if (has_shadow_depth_map) {
       const float Bias = 0.0005;
-      vec3 coords =
-        0.5 + 0.5 * in_data.lightspacePosition.xyz / in_data.lightspacePosition.w;
+      // The shadow map uses reversed depth, so z is already in [0, 1] with 1 at the near
+      // plane of the light
+      vec3 coords = vec3(
+        0.5 + 0.5 * in_data.lightspacePosition.xy / in_data.lightspacePosition.w,
+        in_data.lightspacePosition.z / in_data.lightspacePosition.w
+      );
 
       // Any fragment that is behind the stored depth is in shadow, multisampling for
       // smoother shadows
@@ -182,7 +204,7 @@ Fragment getFragment() {
             shadow_depth_map,
             coords.xy + vec2(x * stepSize.x, y * stepSize.y)
           ).r;
-          if (coords.z < 1.0 && depth > coords.z - Bias) {
+          if (coords.z > 0.0 && depth < coords.z + Bias) {
             accum++;
           }
         }

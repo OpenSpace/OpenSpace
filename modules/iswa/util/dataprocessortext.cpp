@@ -42,7 +42,7 @@ std::vector<std::string> DataProcessorText::readMetadata(const std::string& data
         return std::vector<std::string>();
     }
 
-    // The intresting part of the file looks like this:
+    // The interesting part of the file looks like this:
     //
     // # Output data: field with 61x61=3721 elements
     // # x           y           z           N           V_x         B_x
@@ -97,7 +97,7 @@ void DataProcessorText::addDataValues(const std::string& data,
     std::string line;
     std::stringstream memorystream = std::stringstream(data);
 
-    // For standard diviation in the add() function
+    // For standard deviation in the add() function
     std::vector<float> sum(numOptions, 0.f);
     std::vector<std::vector<float>> optionValues(numOptions);
 
@@ -164,7 +164,7 @@ std::vector<std::vector<float>> DataProcessorText::processData(const std::string
     std::vector<std::vector<float>> dataOptions =
         std::vector<std::vector<float>>(options.options().size());
     for (const std::string& o : selectedOptions) {
-        auto it = std::find(allOptions.begin(), allOptions.end(), o);
+        auto it = std::ranges::find(allOptions, o);
         assert_msg(
             it != allOptions.end(),
             "Selected option must be in list of all options"
@@ -189,11 +189,7 @@ std::vector<std::vector<float>> DataProcessorText::processData(const std::string
             last = static_cast<int>(line.find_first_of(" \t", first));
             last = (last > 0)? last : lineSize;
 
-            const auto it = std::find(
-                selectedOptionsIndices.begin(),
-                selectedOptionsIndices.end(),
-                option
-            );
+            const auto it = std::ranges::find(selectedOptionsIndices, option);
             if (option >= 0 && it != selectedOptionsIndices.end()) {
                 const float value = std::stof(line.substr(first, last));
                 dataOptions[option][numValues] = processDataPoint(value, option);

@@ -28,72 +28,72 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/io/socket/tcpsocketserver.h>
 #include <openspace/io/socket/websocketserver.h>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
 
-    constexpr Property::PropertyInfo IdentifierInfo = {
-        "Identifier",
-        "Identifier",
-        "The identifier for this interface.",
-        Property::Visibility::AdvancedUser
+    constexpr BoolPropertyInfo EnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Enabled",
+        .description = "This setting determines whether this server interface is enabled "
+            "or not.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo EnabledInfo = {
-        "Enabled",
-        "Enabled",
-        "This setting determines whether this server interface is enabled or not.",
-        Property::Visibility::AdvancedUser
+    constexpr OptionPropertyInfo TypeInfo = {
+        .identifier = "Type",
+        .name = "Type",
+        .description = "Whether the interface is using a Socket or a WebSocket.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo TypeInfo = {
-        "Type",
-        "Type",
-        "Whether the interface is using a Socket or a WebSocket.",
-        Property::Visibility::AdvancedUser
+    constexpr IntPropertyInfo PortInfo = {
+        .identifier = "Port",
+        .name = "Port",
+        .description = "The network port to use for this server interface.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = 0
+        }
     };
 
-    constexpr Property::PropertyInfo PortInfo = {
-        "Port",
-        "Port",
-        "The network port to use for this server interface.",
-        Property::Visibility::AdvancedUser
+    constexpr OptionPropertyInfo DefaultAccessInfo = {
+        .identifier = "DefaultAccess",
+        .name = "Default access",
+        .description = "Sets the default access policy.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo DefaultAccessInfo = {
-        "DefaultAccess",
-        "Default access",
-        "Sets the default access policy.",
-        Property::Visibility::AdvancedUser
+    constexpr StringListPropertyInfo AllowAddressesInfo = {
+        .identifier = "AllowAddresses",
+        .name = "Allow addresses",
+        .description = "IP addresses or domains that should always be allowed access to "
+            "this interface.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo AllowAddressesInfo = {
-        "AllowAddresses",
-        "Allow addresses",
-        "IP addresses or domains that should always be allowed access to this interface.",
-        Property::Visibility::AdvancedUser
+    constexpr StringListPropertyInfo RequirePasswordAddressesInfo = {
+        .identifier = "RequirePasswordAddresses",
+        .name = "Require password addresses",
+        .description = "IP addresses or domains that should be allowed access if they "
+            "provide a password.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo RequirePasswordAddressesInfo = {
-        "RequirePasswordAddresses",
-        "Require password addresses",
-        "IP addresses or domains that should be allowed access if they provide a "
-        "password.",
-        Property::Visibility::AdvancedUser
+    constexpr StringListPropertyInfo DenyAddressesInfo = {
+        .identifier = "DenyAddresses",
+        .name = "Deny addresses",
+        .description = "IP addresses or domains that should never be allowed access to "
+            "this interface.",
+        .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Property::PropertyInfo DenyAddressesInfo = {
-        "DenyAddresses",
-        "Deny addresses",
-        "IP addresses or domains that should never be allowed access to this interface.",
-        Property::Visibility::AdvancedUser
-    };
-
-    constexpr Property::PropertyInfo PasswordInfo = {
-        "Password",
-        "Password",
-        "Password for connecting to this interface.",
-        Property::Visibility::AdvancedUser
+    constexpr StringPropertyInfo PasswordInfo = {
+        .identifier = "Password",
+        .name = "Password",
+        .description = "Password for connecting to this interface.",
+        .visibility = Visibility::AdvancedUser
     };
 
     struct [[codegen::Dictionary(ServerInterface)]] Parameters {
@@ -103,36 +103,31 @@ namespace {
             RequirePassword
         };
 
-        // [[codegen::verbatim(DefaultAccessInfo.description)]]
-        std::optional<Access> defaultAccess;
+        std::optional<Access> defaultAccess [[codegen::Info(DefaultAccessInfo)]];
 
-        // [[codegen::verbatim(IdentifierInfo.description)]]
+        // The identifier for this interface.
         std::string identifier;
 
-        // [[codegen::verbatim(AllowAddressesInfo.description)]]
-        std::optional<std::vector<std::string>> allowAddresses;
+        std::optional<std::vector<std::string>> allowAddresses
+            [[codegen::Info(AllowAddressesInfo)]];
 
-        // [[codegen::verbatim(DenyAddressesInfo.description)]]
-        std::optional<std::vector<std::string>> denyAddresses;
+        std::optional<std::vector<std::string>> denyAddresses
+            [[codegen::Info(DenyAddressesInfo)]];
 
-        // [[codegen::verbatim(RequirePasswordAddressesInfo.description)]]
-        std::optional<std::vector<std::string>> requirePasswordAddresses;
+        std::optional<std::vector<std::string>> requirePasswordAddresses
+            [[codegen::Info(RequirePasswordAddressesInfo)]];
 
         enum class [[codegen::stringify()]] Type {
             TcpSocket,
             WebSocket
         };
-        // [[codegen::verbatim(TypeInfo.description)]]
-        Type type;
+        Type type [[codegen::Info(TypeInfo)]];
 
-        // [[codegen::verbatim(PasswordInfo.description)]]
-        std::optional<std::string> password;
+        std::optional<std::string> password [[codegen::Info(PasswordInfo)]];
 
-        // [[codegen::verbatim(PortInfo.description)]]
-        int port;
+        int port [[codegen::Info(PortInfo)]];
 
-        // [[codegen::verbatim(EnabledInfo.description)]]
-        bool enabled;
+        bool enabled [[codegen::Info(EnabledInfo)]];
     };
 } // namespace
 #include "serverinterface_codegen.cpp"
@@ -146,15 +141,14 @@ Documentation ServerInterface::Documentation() {
 std::unique_ptr<ServerInterface> ServerInterface::createFromDictionary(
                                                              const Dictionary& dictionary)
 {
-    // TODO: Use documentation to verify dictionary
-    auto si = std::make_unique<ServerInterface>(dictionary);
-    return si;
+    // The dictionary is verified against the documentation in the constructor
+    return std::make_unique<ServerInterface>(dictionary);
 }
 
 ServerInterface::ServerInterface(const Dictionary& dictionary)
     : PropertyOwner({ "", "", "" })
     , _socketType(TypeInfo)
-    , _port(PortInfo, 0)
+    , _port(PortInfo)
     , _enabled(EnabledInfo)
     , _allowAddresses(AllowAddressesInfo)
     , _requirePasswordAddresses(RequirePasswordAddressesInfo)
@@ -164,26 +158,26 @@ ServerInterface::ServerInterface(const Dictionary& dictionary)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    _socketType.addOption(static_cast<int>(InterfaceType::TcpSocket), "TcpSocket");
-    _socketType.addOption(static_cast<int>(InterfaceType::WebSocket), "WebSocket");
+    _socketType.addOption(std::to_underlying(InterfaceType::TcpSocket), "TcpSocket");
+    _socketType.addOption(std::to_underlying(InterfaceType::WebSocket), "WebSocket");
 
-    _defaultAccess.addOption(static_cast<int>(Access::Deny), "Deny");
+    _defaultAccess.addOption(std::to_underlying(Access::Deny), "Deny");
     _defaultAccess.addOption(
-        static_cast<int>(Access::RequirePassword),
+        std::to_underlying(Access::RequirePassword),
         "RequirePassword"
     );
-    _defaultAccess.addOption(static_cast<int>(Access::Allow), "Allow");
+    _defaultAccess.addOption(std::to_underlying(Access::Allow), "Allow");
 
     if (p.defaultAccess.has_value()) {
         switch (*p.defaultAccess) {
             case Parameters::Access::Allow:
-                _defaultAccess.setValue(static_cast<int>(Access::Allow));
+                _defaultAccess.setValue(std::to_underlying(Access::Allow));
                 break;
             case Parameters::Access::Deny:
-                _defaultAccess.setValue(static_cast<int>(Access::Deny));
+                _defaultAccess.setValue(std::to_underlying(Access::Deny));
                 break;
             case Parameters::Access::RequirePassword:
-                _defaultAccess.setValue(static_cast<int>(Access::RequirePassword));
+                _defaultAccess.setValue(std::to_underlying(Access::RequirePassword));
                 break;
         }
     }
@@ -199,10 +193,10 @@ ServerInterface::ServerInterface(const Dictionary& dictionary)
 
     switch (p.type) {
         case Parameters::Type::TcpSocket:
-            _socketType = static_cast<int>(InterfaceType::TcpSocket);
+            _socketType = std::to_underlying(InterfaceType::TcpSocket);
             break;
         case Parameters::Type::WebSocket:
-            _socketType = static_cast<int>(InterfaceType::WebSocket);
+            _socketType = std::to_underlying(InterfaceType::WebSocket);
             break;
     }
 
@@ -249,11 +243,12 @@ void ServerInterface::initialize() {
 }
 
 void ServerInterface::deinitialize() {
-    if (!_enabled) {
+    if (!_socketServer) {
         return;
     }
 
     _socketServer->close();
+    _socketServer = nullptr;
 }
 
 bool ServerInterface::isEnabled() const {
@@ -261,7 +256,7 @@ bool ServerInterface::isEnabled() const {
 }
 
 bool ServerInterface::isActive() const {
-    return _socketServer->isListening();
+    return _socketServer && _socketServer->isListening();
 }
 
 int ServerInterface::port() const {
@@ -273,7 +268,7 @@ std::string ServerInterface::password() const {
 }
 
 bool ServerInterface::clientHasAccessWithoutPassword(
-                                                   const std::string& clientAddress) const
+                                                   std::string_view clientAddress) const
 {
     for (const std::string& address : _allowAddresses.value()) {
         if (clientAddress == address) {
@@ -287,12 +282,19 @@ bool ServerInterface::clientHasAccessWithoutPassword(
                 return false;
             }
         }
+        // Addresses that are explicitly listed as requiring a password have to provide
+        // it even if all other addresses are allowed by default
+        for (const std::string& address : _requirePasswordAddresses.value()) {
+            if (clientAddress == address) {
+                return false;
+            }
+        }
         return true;
     }
     return false;
 }
 
-bool ServerInterface::clientIsBlocked(const std::string& clientAddress) const {
+bool ServerInterface::clientIsBlocked(std::string_view clientAddress) const {
     for (const std::string& address : _denyAddresses.value()) {
         if (clientAddress == address) {
             return true;

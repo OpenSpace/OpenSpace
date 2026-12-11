@@ -142,7 +142,7 @@ namespace {
         constexpr float chroma = 0.8f;
         constexpr float luminance = 1.0f;
         const uint32_t mod = nBins == 0 ? 0xFFFFFFFFU : nBins;
-        const float hue = (hash % mod) / (float)mod;
+        const float hue = (hash % mod) / static_cast<float>(mod);
         const vec3_t rgb = hclToRgb(hue, chroma, luminance);
 
         return vec4_from_vec3(rgb, 1);

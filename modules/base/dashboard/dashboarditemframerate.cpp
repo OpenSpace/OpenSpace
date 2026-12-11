@@ -33,6 +33,7 @@
 #include <openspace/misc/profiling.h>
 #include <optional>
 #include <algorithm>
+#include <type_traits>
 
 namespace {
     using namespace openspace;
@@ -47,19 +48,20 @@ namespace {
         FPSAvg
     };
 
-    constexpr Property::PropertyInfo FrametimeInfo = {
-        "FrametimeType",
-        "Type of the frame time display",
-        "This value determines the units in which the frame time is displayed.",
-        Property::Visibility::User
+    constexpr OptionPropertyInfo FrametimeInfo = {
+        .identifier = "FrametimeType",
+        .name = "Type of the frame time display",
+        .description = "This value determines the units in which the frame time is "
+            "displayed.",
+        .visibility = Visibility::User
     };
 
-    constexpr Property::PropertyInfo ClearCacheInfo = {
-        "ClearCache",
-        "Clear cache",
-        "Clears the cache of this DashboardItemFramerate item. If the selected option "
-        "does not use any caching, this trigger does not do anything.",
-        Property::Visibility::AdvancedUser
+    constexpr TriggerPropertyInfo ClearCacheInfo = {
+        .identifier = "ClearCache",
+        .name = "Clear cache",
+        .description = "Clears the cache of this item. If the selected option does not "
+            "use any caching, this trigger does not do anything.",
+        .visibility = Visibility::AdvancedUser
     };
 
     [[nodiscard]] char* formatDt(std::vector<char>& buffer) {
@@ -179,8 +181,7 @@ namespace {
             FPSAvg [[codegen::key("Average frames per second")]]
         };
 
-        // [[codegen::verbatim(FrametimeInfo.description)]]
-        std::optional<Type> frametimeType;
+        std::optional<Type> frametimeType [[codegen::Info(FrametimeInfo)]];
     };
 } // namespace
 #include "dashboarditemframerate_codegen.cpp"
@@ -202,26 +203,26 @@ DashboardItemFramerate::DashboardItemFramerate(const Dictionary& dictionary)
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
     _frametimeType.addOptions({
-        { static_cast<int>(FrametimeType::DtTime), "Deltatime" },
-        { static_cast<int>(FrametimeType::DtTimeAvg), "Average Deltatime" },
-        { static_cast<int>(FrametimeType::DtTimeExtremes), "Deltatime extremes" },
+        { std::to_underlying(FrametimeType::DtTime), "Deltatime" },
+        { std::to_underlying(FrametimeType::DtTimeAvg), "Average Deltatime" },
+        { std::to_underlying(FrametimeType::DtTimeExtremes), "Deltatime extremes" },
         {
-            static_cast<int>(FrametimeType::DtStandardDeviation),
+            std::to_underlying(FrametimeType::DtStandardDeviation),
             "Deltatime standard deviation"
         },
         {
-            static_cast<int>(FrametimeType::DtCoefficientOfVariation),
+            std::to_underlying(FrametimeType::DtCoefficientOfVariation),
             "Deltatime coefficient of variation"
         },
-        { static_cast<int>(FrametimeType::FPS), "Frames per second" },
-        { static_cast<int>(FrametimeType::FPSAvg), "Average frames per second" }
+        { std::to_underlying(FrametimeType::FPS), "Frames per second" },
+        { std::to_underlying(FrametimeType::FPSAvg), "Average frames per second" }
     });
 
     if (p.frametimeType.has_value()) {
         _frametimeType = codegen::map<FrametimeType>(*p.frametimeType);
     }
     else {
-        _frametimeType = static_cast<int>(FrametimeType::FPSAvg);
+        _frametimeType = std::to_underlying(FrametimeType::FPSAvg);
     }
     addProperty(_frametimeType);
 
@@ -250,7 +251,7 @@ void DashboardItemFramerate::update() {
 
     const FrametimeType frametimeType = FrametimeType(_frametimeType.value());
 
-    std::fill(_localBuffer.begin(), _localBuffer.end(), char(0));
+    std::ranges::fill(_localBuffer, char(0));
     char* end = format(
         _localBuffer,
         frametimeType,

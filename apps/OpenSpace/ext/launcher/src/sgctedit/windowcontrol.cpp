@@ -27,7 +27,6 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <sgct/config.h>
-#include <sgct/math.h>
 #include "windowcolors.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -108,13 +107,12 @@ namespace {
     }
 
     int indexForQuality(int quality) {
-        auto it = std::find_if(
-            Quality.cbegin(),
-            Quality.cend(),
+        auto it = std::ranges::find_if(
+            Quality,
             [quality](const std::pair<int, std::string>& p) { return p.first == quality; }
         );
         assert_msg(it != Quality.cend(), "Combobox has too many values");
-        return static_cast<int>(std::distance(Quality.cbegin(), it));
+        return static_cast<int>(std::distance(Quality.begin(), it));
     }
 } // namespace
 
@@ -754,7 +752,7 @@ void WindowControl::resetToDefaults() {
     _spoutOutput->setChecked(false);
     _render2D->setChecked(true);
     _render3D->setChecked(true);
-    _projectionType->setCurrentIndex(static_cast<int>(ProjectionIndices::Planar));
+    _projectionType->setCurrentIndex(std::to_underlying(ProjectionIndices::Planar));
     _planar.fovV->setValue(DefaultFovLongEdge);
     _planar.fovV->setValue(DefaultFovShortEdge);
     _cylindrical.heightOffset->setValue(DefaultHeightOffset);
@@ -768,10 +766,14 @@ void WindowControl::resetToDefaults() {
     emit windowChanged(_monitorIndexDefault, _windowIndex, _windowDimensions);
 }
 
-void WindowControl::setDimensions(int x, int y, int width, int height) {
-    _windowDimensions = QRect(x, y, width, height);
+void WindowControl::setSize(int width, int height) {
+    _windowDimensions.setSize(QSize(width, height));
     _sizeX->setValue(width);
     _sizeY->setValue(height);
+}
+
+void WindowControl::setPosition(int x, int y) {
+    _windowDimensions.moveTo(x, y);
     _offsetX->setValue(x);
     _offsetY->setValue(y);
 }
@@ -808,7 +810,7 @@ void WindowControl::generateWindowInformation(sgct::config::Window& window) cons
     window.size = { _sizeX->value(), _sizeY->value() };
     window.monitor = _monitor->currentIndex();
     const QRect resolution = _monitorResolutions[_monitor->currentIndex()];
-    window.pos = sgct::ivec2(
+    window.pos = glm::ivec2(
         resolution.x() + _offsetX->value(),
         resolution.y() + _offsetY->value()
     );
@@ -835,17 +837,27 @@ void WindowControl::generateWindowInformation(sgct::config::Window& window) cons
 
     sgct::config::Viewport vp;
     vp.isTracked = true;
-    vp.position = sgct::vec2(0.f, 0.f);
-    vp.size = sgct::vec2(1.f, 1.f);
+    vp.position = glm::vec2(0.f, 0.f);
+    vp.size = glm::vec2(1.f, 1.f);
 
     switch (static_cast<ProjectionIndices>(_projectionType->currentIndex())) {
         case ProjectionIndices::Fisheye:
-            vp.projection = sgct::config::FisheyeProjection {
-                .fov = static_cast<float>(_fisheye.fov->value()),
-                .quality = Quality[_fisheye.quality->currentIndex()].first,
-                .tilt = static_cast<float>(_fisheye.tilt->value()),
-            };
-            break;
+            {
+                sgct::config::FisheyeProjection projection = {
+                    .fov = static_cast<float>(_fisheye.fov->value()),
+                    .quality = Quality[_fisheye.quality->currentIndex()].first
+                };
+                const float tilt = static_cast<float>(_fisheye.tilt->value());
+                if (tilt != 0.f) {
+                    // A tilt of t degrees is the same as pitching the projection by -t
+                    projection.orientation = glm::angleAxis(
+                        glm::radians(-tilt),
+                        glm::vec3(1.f, 0.f, 0.f)
+                    );
+                }
+                vp.projection = projection;
+                break;
+            }
         case ProjectionIndices::SphericalMirror:
             vp.projection = sgct::config::SphericalMirrorProjection {
                 .quality = Quality[_sphericalMirror.quality->currentIndex()].first
@@ -896,33 +908,33 @@ void WindowControl::generateWindowInformation(sgct::config::Window& window) cons
 void WindowControl::setProjectionPlanar(float hfov, float vfov) {
     _planar.fovH->setValue(hfov);
     _planar.fovV->setValue(vfov);
-    _projectionType->setCurrentIndex(static_cast<int>(ProjectionIndices::Planar));
+    _projectionType->setCurrentIndex(std::to_underlying(ProjectionIndices::Planar));
 }
 
 void WindowControl::setProjectionFisheye(int quality, float tilt, float fov) {
     _fisheye.quality->setCurrentIndex(indexForQuality(quality));
     _fisheye.tilt->setValue(tilt);
     _fisheye.fov->setValue(fov);
-    _projectionType->setCurrentIndex(static_cast<int>(ProjectionIndices::Fisheye));
+    _projectionType->setCurrentIndex(std::to_underlying(ProjectionIndices::Fisheye));
 }
 
 void WindowControl::setProjectionSphericalMirror(int quality) {
     _sphericalMirror.quality->setCurrentIndex(indexForQuality(quality));
     _projectionType->setCurrentIndex(
-        static_cast<int>(ProjectionIndices::SphericalMirror)
+        std::to_underlying(ProjectionIndices::SphericalMirror)
     );
 }
 
 void WindowControl::setProjectionCylindrical(int quality, float heightOffset) {
     _cylindrical.quality->setCurrentIndex(indexForQuality(quality));
     _cylindrical.heightOffset->setValue(heightOffset);
-    _projectionType->setCurrentIndex(static_cast<int>(ProjectionIndices::Cylindrical));
+    _projectionType->setCurrentIndex(std::to_underlying(ProjectionIndices::Cylindrical));
 }
 
 void WindowControl::setProjectionEquirectangular(int quality) {
     _equirectangular.quality->setCurrentIndex(indexForQuality(quality));
     _projectionType->setCurrentIndex(
-        static_cast<int>(ProjectionIndices::Equirectangular)
+        std::to_underlying(ProjectionIndices::Equirectangular)
     );
 }
 
@@ -933,7 +945,7 @@ void WindowControl::setProjectionBlit(int windowBlitId) {
     assert_msg(idx != -1, "Could not find window blit id");
     _blit.windowId->setCurrentIndex(idx);
     _projectionType->setCurrentIndex(
-        static_cast<int>(ProjectionIndices::Blit)
+        std::to_underlying(ProjectionIndices::Blit)
     );
 }
 

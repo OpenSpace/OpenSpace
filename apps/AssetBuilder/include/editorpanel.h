@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___EDITORPANEL___H__
-#define __OPENSPACE_ASSETBUILDER___EDITORPANEL___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___EDITORPANEL___H__
+#define __OPENSPACE_APP_ASSETBUILDER___EDITORPANEL___H__
 
 #include <QWidget>
 
@@ -101,4 +101,4 @@ private:
     bool _isDeferredRestorePending = false;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___EDITORPANEL___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___EDITORPANEL___H__

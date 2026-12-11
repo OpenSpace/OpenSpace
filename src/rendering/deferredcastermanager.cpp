@@ -42,11 +42,7 @@ void DeferredcasterManager::attachDeferredcaster(Deferredcaster& deferredcaster)
 }
 
 void DeferredcasterManager::detachDeferredcaster(Deferredcaster& deferredcaster) {
-    const auto it = std::find(
-        _deferredcasters.begin(),
-        _deferredcasters.end(),
-        &deferredcaster
-    );
+    const auto it = std::ranges::find(_deferredcasters, &deferredcaster);
     if (it == _deferredcasters.end()) {
         return;
     }
@@ -61,23 +57,19 @@ void DeferredcasterManager::detachDeferredcaster(Deferredcaster& deferredcaster)
 }
 
 bool DeferredcasterManager::isAttached(Deferredcaster& deferredcaster) {
-    const auto it = std::find(
-        _deferredcasters.begin(),
-        _deferredcasters.end(),
-        &deferredcaster
-    );
+    const auto it = std::ranges::find(_deferredcasters, &deferredcaster);
     return it != _deferredcasters.end();
 }
 
 void DeferredcasterManager::addListener(DeferredcasterListener& listener) {
-    const auto it = std::find(_listeners.begin(), _listeners.end(), &listener);
+    const auto it = std::ranges::find(_listeners, &listener);
     if (it == _listeners.end()) {
         _listeners.push_back(&listener);
     }
 }
 
 void DeferredcasterManager::removeListener(DeferredcasterListener& listener) {
-    const auto it = std::find(_listeners.begin(), _listeners.end(), &listener);
+    const auto it = std::ranges::find(_listeners, &listener);
     if (it != _listeners.end()) {
         _listeners.erase(it);
     }

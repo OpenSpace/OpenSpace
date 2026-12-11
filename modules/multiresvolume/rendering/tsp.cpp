@@ -30,6 +30,7 @@
 #include <openspace/glm.h>
 #include <openspace/logging/logmanager.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <list>
 #include <numeric>
@@ -68,7 +69,7 @@ bool TSP::load() {
             return false;
         }
     }
-    initalizeSSO();
+    initializeSSO();
 
     return true;
 }
@@ -186,7 +187,7 @@ bool TSP::construct() {
     return true;
 }
 
-bool TSP::initalizeSSO() {
+bool TSP::initializeSSO() {
     if (!_dataSSBO) {
         glCreateBuffers(1, &_dataSSBO);
     }
@@ -339,7 +340,7 @@ bool TSP::calculateSpatialError() {
         medianArray[brick] = stdDev;
     }
 
-    std::sort(medianArray.begin(), medianArray.end());
+    std::ranges::sort(medianArray);
 
     // "Normalize" errors
     float minNorm = 1e20f;
@@ -357,7 +358,7 @@ bool TSP::calculateSpatialError() {
         }
     }
 
-    std::sort(stdDevs.begin(), stdDevs.end());
+    std::ranges::sort(stdDevs);
     float medNorm = stdDevs[stdDevs.size() / 2];
 
     _minSpatialError = minNorm;
@@ -447,7 +448,7 @@ bool TSP::calculateTemporalError() {
         }
     }
 
-    std::sort(meanArray.begin(), meanArray.end());
+    std::ranges::sort(meanArray);
 
     // Adjust errors using user-provided exponents
     float minNorm = 1e20f;
@@ -465,7 +466,7 @@ bool TSP::calculateTemporalError() {
         }
     }
 
-    std::sort(errors.begin(), errors.end());
+    std::ranges::sort(errors);
     float medNorm = errors[errors.size() / 2];
 
     _minTemporalError = minNorm;
@@ -544,11 +545,11 @@ bool TSP::writeCache() {
 }
 
 float TSP::spatialError(unsigned int brickIndex) const {
-    return *reinterpret_cast<const float*>(&_data[brickIndex*NUM_DATA + SPATIAL_ERR]);
+    return std::bit_cast<float>(_data[brickIndex*NUM_DATA + SPATIAL_ERR]);
 }
 
 float TSP::temporalError(unsigned int brickIndex) const {
-    return *reinterpret_cast<const float*>(&_data[brickIndex*NUM_DATA + TEMPORAL_ERR]);
+    return std::bit_cast<float>(_data[brickIndex*NUM_DATA + TEMPORAL_ERR]);
 }
 
 unsigned int TSP::firstOctreeChild(unsigned int brickIndex) const {

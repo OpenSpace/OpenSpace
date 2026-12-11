@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___DOCUMENTATION___H__
-#define __OPENSPACE_ASSETBUILDER___DOCUMENTATION___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___DOCUMENTATION___H__
+#define __OPENSPACE_APP_ASSETBUILDER___DOCUMENTATION___H__
 
 #include <QString>
 
@@ -44,4 +44,4 @@ struct Documentation {
     QString documentation;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___DOCUMENTATION___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___DOCUMENTATION___H__

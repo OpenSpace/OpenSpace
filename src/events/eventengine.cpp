@@ -98,8 +98,8 @@ void EventEngine::unregisterEventAction(Event::Type type, const std::string& ide
 {
     const auto it = _eventActions.find(type);
     if (it != _eventActions.end()) {
-        const auto jt = std::find_if(
-            it->second.begin(), it->second.end(),
+        const auto jt = std::ranges::find_if(
+            it->second,
             [identifier, filter](const ActionInfo& ai) {
                 const bool a = ai.action == identifier;
                 const bool f = !filter.has_value() || *filter == ai.filter;
@@ -119,7 +119,7 @@ void EventEngine::unregisterEventAction(uint32_t identifier) {
                 it->second.erase(jt);
 
                 // This might have been the last action so we might need to remove the
-                // entry alltogether
+                // entry altogether
                 if (it->second.empty()) {
                     _eventActions.erase(it);
                 }
@@ -143,16 +143,15 @@ void EventEngine::unregisterEventTopic(size_t topicId, Event::Type type) {
         return;
     }
 
-    const auto jt = std::find_if(
-        it->second.begin(),
-        it->second.end(),
+    const auto jt = std::ranges::find_if(
+        it->second,
         [topicId](const TopicInfo& ti) { return ti.id == topicId; }
     );
     if (jt != it->second.end()) {
         it->second.erase(jt);
 
         // This might have been the last action so we might need to remove the entry
-        // alltogether
+        // altogether
         if (it->second.empty()) {
             _eventTopics.erase(it);
         }

@@ -22,7 +22,9 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version __CONTEXT__
+#version 460 core
+
+#include "powerscaling/powerscalingmath.glsl"
 
 layout(location = 0) in vec3 in_position;
 
@@ -40,6 +42,5 @@ void main() {
   gl_Position = projectionTransform * out_data.positionViewSpace;
   out_data.depth = gl_Position.w;
 
-  // Set z to 0 to disable near and far plane, unique handling for perspective in space
-  gl_Position.z = 0.0;
+  gl_Position = z_normalization(gl_Position);
 }

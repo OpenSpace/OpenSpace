@@ -30,6 +30,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace openspace {
 
@@ -45,7 +46,7 @@ struct Settings {
     std::optional<std::string> profile;
     std::optional<std::vector<std::string>> profileAddons;
     std::optional<bool> rememberLastProfile;
-    std::optional<Property::Visibility> visibility;
+    std::optional<Visibility> visibility;
     std::optional<bool> bypassLauncher;
     std::optional<Configuration::LayerServer> layerServer;
 
@@ -60,7 +61,7 @@ struct Settings {
     bool operator==(const Settings&) const noexcept = default;
 };
 
-std::filesystem::path findSettings(const std::string& filename = "settings.json");
+std::filesystem::path findSettings(std::string_view filename = "settings.json");
 
 Settings loadSettings(const std::filesystem::path& filename = findSettings());
 void saveSettings(const Settings& settings, const std::filesystem::path& filename);

@@ -287,7 +287,7 @@ Dictionary ExoplanetSystem::toDataDictionary() const {
             std::string sEpoch;
             if (!std::isnan(data.tt)) {
                 Time epoch;
-                epoch.setTime("JD " + std::to_string(data.tt));
+                epoch.setTime(std::format("JD {}", data.tt));
                 sEpoch = std::string(epoch.ISO8601());
             }
             else {

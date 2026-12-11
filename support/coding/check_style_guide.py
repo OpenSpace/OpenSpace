@@ -485,7 +485,7 @@ def check_inline_file(file, component):
       print(file, '\t', 'Line length exceeded: ', line_length)
 
     if (not '_doc.inl' in file and not '_lua.inl'):
-      # The _doc.inl files are allowed to use using namespace as they are inclued
+      # The _doc.inl files are allowed to use using namespace as they are included
       # from the cpp files and thus don't leak it
       using_namespaces = check_using_namespace(lines)
       if using_namespaces:
@@ -618,6 +618,8 @@ check_files(
   [
     basePath + 'modules/**/ext/**/*.h',
     basePath + 'modules/**/node_modules/**/*.h',
+    basePath + 'modules/molecule/shaders/**/*.h',
+    basePath + 'modules/solarbrowsing/util/format_defs.h',
     basePath + 'modules/webbrowser/resource.h'
   ],
   'openspace_module',
@@ -661,7 +663,10 @@ if not is_silent_mode:
 
 check_files(
   [basePath + 'src/**/*.cpp'],
-  [basePath + 'src/**/*_codegen.cpp'],
+  [
+    basePath + 'src/**/*_codegen.cpp',
+    basePath + 'src/misc/levmarqsolver.cpp'
+  ],
   'openspace_core',
   check_source_file
 )

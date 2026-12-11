@@ -22,7 +22,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version __CONTEXT__
+#version 460 core
 
 #include "blending.glsl"
 #include "rand.glsl"
@@ -135,7 +135,9 @@ void main() {
     (accumulatedAlpha.r + accumulatedAlpha.g + accumulatedAlpha.b) / 3.0
   );
 
-  out_color.rgb /= out_color.a;
+  if (out_color.a > 0.0) {
+    out_color.rgb /= out_color.a;
+  }
 
   gl_FragDepth = normalizeFloat(entryDepth);
 }

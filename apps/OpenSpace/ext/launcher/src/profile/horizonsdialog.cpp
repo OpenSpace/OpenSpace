@@ -48,6 +48,7 @@
 #include <limits>
 #include <sstream>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace openspace;
@@ -102,18 +103,20 @@ std::filesystem::path HorizonsDialog::file() const {
 }
 
 void HorizonsDialog::openSaveAs() {
-    const QString filename = QFileDialog::getSaveFileName(
+    QFileDialog dialog = QFileDialog(
         this,
         "Choose a file path where the generated Horizons file will be saved",
         QString::fromStdString(absPath("${USER}").string()),
-        "Horizons data file (*.hrz)",
-        nullptr
-#ifdef __linux__
-        // Linux in Qt6 crashes when trying to access the native dialog here
-        , QFileDialog::DontUseNativeDialog
-#endif // __linux__
+        "Horizons data file (*.hrz)"
     );
-    _fileEdit->setText(filename);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    // Without this, the non-native dialog does not add the extension of the filter
+    dialog.setDefaultSuffix("hrz");
+
+    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty()) {
+        return;
+    }
+    _fileEdit->setText(dialog.selectedFiles().first());
 }
 
 void HorizonsDialog::typeOnChange(int index) {
@@ -557,7 +560,7 @@ nlohmann::json HorizonsDialog::handleReply(QNetworkReply* reply) {
 bool HorizonsDialog::checkHttpStatus(const QVariant& statusCode) {
     bool isKnown = true;
     if (statusCode.isValid() &&
-        statusCode.toInt() != static_cast<int>(HorizonsDialog::HTTPCodes::Ok))
+        statusCode.toInt() != std::to_underlying(HorizonsDialog::HTTPCodes::Ok))
     {
         std::string message;
         const HorizonsDialog::HTTPCodes code =
@@ -690,7 +693,7 @@ std::pair<std::string, std::string> HorizonsDialog::readTimeRange() {
             else {
                 const std::string msg = std::format(
                     "Could not find all time range information. Latest Horizons "
-                    "mesage: {}", _latestHorizonsError
+                    "message: {}", _latestHorizonsError
                 );
                 appendLog(msg, LogLevel::Warning);
             }
@@ -1083,7 +1086,7 @@ bool HorizonsDialog::handleResult(HorizonsResultCode& result) {
         }
         case HorizonsResultCode::News: {
             std::string msg = std::format(
-                "The target '{}' is too simlar to the Horizons command 'NEWS'",
+                "The target '{}' is too similar to the Horizons command 'NEWS'",
                 _targetName
             );
             appendLog(msg, HorizonsDialog::LogLevel::Error);
@@ -1198,7 +1201,7 @@ bool HorizonsDialog::handleResult(HorizonsResultCode& result) {
                 );
                 appendLog(msg, LogLevel::Error);
             }
-            QMessageBox::critical(this, "Error", "An unknown error occured");
+            QMessageBox::critical(this, "Error", "An unknown error occurred");
             break;
         }
         default: {

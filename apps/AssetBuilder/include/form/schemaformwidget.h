@@ -22,8 +22,8 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
-#define __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#define __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__
 
 #include <QWidget>
 
@@ -73,7 +73,8 @@ public:
 
     /**
      * Cross-connects the field identified by \p memberName between this form and \p other
-     * so that text edits and optional-field toggles stay in sync.
+     * so that text changes (both user edits and programmatic) and optional-field toggles
+     * stay in sync.
      *
      * \param memberName The schema member name present in both forms
      * \param other The other SchemaFormWidget to sync with
@@ -259,4 +260,4 @@ private:
     const IdentifierRegistry* _registry = nullptr;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___SCHEMAFORMWIDGET___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___SCHEMAFORMWIDGET___H__

@@ -95,7 +95,7 @@ void FlightControllerTopic::handleJson(const nlohmann::json& json) {
 
     if (event == "connect") {
         _isDone = false;
-        std::fill(_inputState.axes.begin(), _inputState.axes.end(), 0.f);
+        std::ranges::fill(_inputState.axes, 0.f);
         return;
     }
 
@@ -110,8 +110,6 @@ void FlightControllerTopic::handleJson(const nlohmann::json& json) {
 void FlightControllerTopic::disconnect() {
     // Reset global websocketInputStates
     global::interactionHandler->websocketInputStates().erase(_topicId);
-    // @TODO (emmbr, 2026-04-02): This assumes only one state. Remove?
-    //global::interactionHandler->websocketInputStates() = interaction::WebsocketInputStates();
     _isDone = true;
 }
 
@@ -184,7 +182,7 @@ Schema FlightControllerTopic::Schema() {
 }
 
 void FlightControllerTopic::processInputState(const nlohmann::json& json) {
-    std::fill(_inputState.axes.begin(), _inputState.axes.end(), 0.f);
+    std::ranges::fill(_inputState.axes, 0.f);
     _inputState.isConnected = true;
 
     nlohmann::json inputState = json.at("inputState");

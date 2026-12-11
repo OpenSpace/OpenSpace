@@ -340,9 +340,12 @@ TestResult DateTimeVerifier::operator()(const Dictionary& dict,
     }
 
     const std::string dateTime = dict.value<std::string>(key);
-    const std::string format = "%Y %b %d %H:%M:%S"; // YYYY MMM DD hh:mm:ss
-    const std::string format2 = "%Y %m %d %H:%M:%S"; // YYYY MM DD hh:mm:ss
-    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}"; // YYYY-MM-DDThh:mm:ss.xxx
+    // YYYY MMM DD hh:mm:ss
+    const std::string format = "%Y %b %d %H:%M:%S";
+    // YYYY MM DD hh:mm:ss
+    const std::string format2 = "%Y %m %d %H:%M:%S";
+    // YYYY-MM-DDThh:mm:ss.xxx
+    constexpr std::string_view format3 = "{}-{}-{}T{}:{}:{}.{}";
 
     // It fails if it is neither of the formats
     bool valid = false;
@@ -690,12 +693,12 @@ TestResult TableVerifier::operator()(const Dictionary& dictionary,
         const Documentation doc = { .entries = documentations };
         TestResult res = testSpecification(doc, d);
 
-        // Add the 'key' as a prefix to make the new offender a fully qualified identifer
+        // Add the 'key' as a prefix to make the new offender a fully qualified identifier
         for (TestResult::Offense& o : res.offenses) {
             o.offender = std::format("{}.{}", key, o.offender);
         }
 
-        // Add the 'key' as a prefix to make the new warning a fully qualified identifer
+        // Add the 'key' as a prefix to make the new warning a fully qualified identifier
         for (TestResult::Warning& w : res.warnings) {
             w.offender = std::format("{}.{}", key, w.offender);
         }
@@ -791,9 +794,8 @@ TestResult ReferencingVerifier::operator()(const Dictionary& dictionary,
 
     std::vector<Documentation> docs = DocEng.documentations();
 
-    auto it = std::find_if(
-        docs.begin(),
-        docs.end(),
+    auto it = std::ranges::find_if(
+        docs,
         [this](const Documentation& doc) { return doc.id == identifier; }
     );
 
@@ -810,12 +812,12 @@ TestResult ReferencingVerifier::operator()(const Dictionary& dictionary,
     const Dictionary d = dictionary.value<Dictionary>(key);
     TestResult r = testSpecification(*it, d);
 
-    // Add the 'key' as a prefix to make the offender a fully qualified identifer
+    // Add the 'key' as a prefix to make the offender a fully qualified identifier
     for (TestResult::Offense& s : r.offenses) {
         s.offender = std::format("{}.{}", key, s.offender);
     }
 
-    // Add the 'key' as a prefix to make the warning a fully qualified identifer
+    // Add the 'key' as a prefix to make the warning a fully qualified identifier
     for (TestResult::Warning& w : r.warnings) {
         w.offender = std::format("{}.{}", key, w.offender);
     }
@@ -845,20 +847,15 @@ TestResult OrVerifier::operator()(const Dictionary& dictionary,
                                   const std::string& key) const
 {
     std::vector<TestResult> res(values.size());
-    std::transform(
-        values.cbegin(),
-        values.cend(),
+    std::ranges::transform(
+        values,
         res.begin(),
         [dictionary, key](const std::shared_ptr<Verifier>& v) {
             return v->operator()(dictionary, key);
         }
     );
 
-    const bool success = std::any_of(
-        res.cbegin(),
-        res.cend(),
-        std::mem_fn(&TestResult::success)
-    );
+    const bool success = std::ranges::any_of(res, std::mem_fn(&TestResult::success));
 
     if (success) {
         return {

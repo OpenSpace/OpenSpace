@@ -50,7 +50,6 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
-#include <limits>
 #include <source_location>
 #include <stack>
 #include <utility>
@@ -118,9 +117,11 @@ namespace {
     PropertyValueType propertyValueType(const std::string& value) {
         auto isFloatValue = [](const std::string& s) {
             try {
-                float converted = std::numeric_limits<float>::min();
-                converted = std::stof(s);
-                return (converted != std::numeric_limits<float>::min());
+                // Only accept the value if the entire string is a finite number, so that
+                // strings such as "3 apples", "nan", or "inf" are not treated as numbers
+                size_t nProcessed = 0;
+                const float converted = std::stof(s, &nProcessed);
+                return nProcessed == s.size() && std::isfinite(converted);
             }
             catch (...) {
                 return false;
@@ -136,7 +137,7 @@ namespace {
         else if (value == "nil") {
             return PropertyValueType::Nil;
         }
-        else if ((value.front() == '{') && (value.back() == '}')) {
+        else if (!value.empty() && value.front() == '{' && value.back() == '}') {
             return PropertyValueType::Table;
         }
         else {
@@ -363,14 +364,7 @@ void Scene::registerNode(SceneGraphNode* node) {
 }
 
 void Scene::unregisterNode(SceneGraphNode* node) {
-    _topologicallySortedNodes.erase(
-        std::remove(
-            _topologicallySortedNodes.begin(),
-            _topologicallySortedNodes.end(),
-            node
-        ),
-        _topologicallySortedNodes.end()
-    );
+    std::erase(_topologicallySortedNodes, node);
     _nodesByIdentifier.erase(node->identifier());
     // Just try to remove all properties; if the property doesn't exist, the
     // removeInterpolation will not do anything
@@ -520,19 +514,6 @@ void Scene::render(const RenderData& data, RendererTasks& tasks) {
             (*global::callback::webBrowserPerformanceHotfix)();
         }
     }
-
-    {
-        ZoneScopedN("Get Error Hack");
-
-        // @TODO(abock 2019-08-19) This glGetError call is a hack to prevent the GPU
-        // thread and the CPU thread from diverging too much, particularly the uploading
-        // of a lot of textures for the globebrowsing planets can cause a hard stuttering
-        // effect. Asking for a glGetError after every rendering call will force the
-        // threads to implicitly synchronize and thus prevent the stuttering.  The better
-        // solution would be to reduce the number of uploads per frame, use a staggered
-        // buffer, or something else like that preventing a large spike in uploads
-        glGetError();
-    }
 }
 
 SceneGraphNode* Scene::root() {
@@ -593,7 +574,7 @@ SceneGraphNode* Scene::loadNode(const Dictionary& nodeDictionary) {
         if (!nodeDictionary.hasValue<Dictionary>(SceneGraphNode::KeyDependencies))
         {
             // TODO: Throw exception
-            LERROR("Dependencies did not have the corrent type");
+            LERROR("Dependencies did not have the correct type");
         }
         const Dictionary nodeDependencies =
             nodeDictionary.value<Dictionary>(SceneGraphNode::KeyDependencies);
@@ -645,9 +626,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
     precondition(prop != nullptr, "prop must not be nullptr");
     precondition(durationSeconds > 0.f, "durationSeconds must be positive");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop && !info.isExpired;
             }
@@ -692,9 +672,8 @@ void Scene::addPropertyInterpolation(Property* prop, float durationSeconds,
 void Scene::removePropertyInterpolation(Property* prop) {
     precondition(prop != nullptr, "prop must not be nullptr");
     postcondition(
-        std::find_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
+        std::ranges::find_if(
+            _propertyInterpolationInfos,
             [prop](const PropertyInterpolationInfo& info) {
                 return info.prop == prop;
             }
@@ -702,13 +681,9 @@ void Scene::removePropertyInterpolation(Property* prop) {
         "No interpolation record exists for prop"
     );
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 }
 
@@ -758,8 +733,8 @@ void Scene::updateInterpolations() {
 
 
         // This method might crash if someone deleted the property underneath us. We take
-        // care of removing entire PropertyOwners, but we assume that Propertys live as
-        // long as their SceneGraphNodes. This is true in general, but if Propertys are
+        // care of removing entire PropertyOwners, but we assume that Property%s live as
+        // long as their SceneGraphNodes. This is true in general, but if Property%s are
         // created and destroyed often by the SceneGraphNode, this might become a problem
         i.prop->interpolateValue(finalT, i.easingFunction);
 
@@ -788,22 +763,17 @@ void Scene::updateInterpolations() {
         }
     }
 
-    _propertyInterpolationInfos.erase(
-        std::remove_if(
-            _propertyInterpolationInfos.begin(),
-            _propertyInterpolationInfos.end(),
-            std::mem_fn(&PropertyInterpolationInfo::isExpired)
-        ),
-        _propertyInterpolationInfos.end()
+    std::erase_if(
+        _propertyInterpolationInfos,
+        std::mem_fn(&PropertyInterpolationInfo::isExpired)
     );
 }
 
 void Scene::stopBouncing(Property* prop) {
     assert_msg(prop, "No property provided");
 
-    auto it = std::find_if(
-        _propertyInterpolationInfos.begin(),
-        _propertyInterpolationInfos.end(),
+    auto it = std::ranges::find_if(
+        _propertyInterpolationInfos,
         [prop](const PropertyInterpolationInfo& info) { return info.prop == prop; }
     );
 
@@ -1027,6 +997,79 @@ provided new value, then back to the original value, until manually stopped.
                     std::source_location::current().line()
                 }
             },
+            {
+                "propertyEnabled",
+                &luascriptfunctions::propertyGetEnabled,
+                {
+                    { "uri", "String" }
+                },
+                "Boolean",
+                "Returns true if the property identified by the provided URI is enabled "
+                "and false otherwise. This function will provide an error message if no "
+                "property matching the URI is found, or if the property is not "
+                "enablable.",
+                {
+                    std::source_location::current().file_name(),
+                    std::source_location::current().line()
+                }
+            },
+            {
+                "propertyEnablable",
+                &luascriptfunctions::propertyGetEnablable,
+                {
+                    { "uri", "String" }
+                },
+                "Boolean",
+                "Returns true if the property identified by the provided URI is "
+                "enablable and false otherwise. This function will provide an error "
+                "message if no property matching the URI is found.",
+                {
+                    std::source_location::current().file_name(),
+                    std::source_location::current().line()
+                }
+            },
+            {
+                "setPropertyEnabled",
+                &luascriptfunctions::setPropertyEnabled<false>,
+                {
+                    { "uri", "String" },
+                    { "value", "Boolean" }
+                },
+                "",
+                "Sets the enabled setting for the property with the provided URI. The "
+                "`uri` identifies which property or properties are affected by this "
+                "function call and can include both wildcards `*` which match anything, "
+                "as well as tags(`{tag }`) which match scene graph nodes that have this "
+                "tag. There is also the ability to combine two tags through the `&`, "
+                "`|`, and `~` operators. `{tag1& tag2}` will match anything that has the "
+                "tag1 and the tag2. `{tag1 | tag2}` will match anything that has the "
+                "tag1 or the tag 2, and `{tag1~tag2}` will match anything that has tag1 "
+                "but not tag2.If no wildcards or tags are provided at most one property "
+                "value will be changed.With wildcards or tags all properties that match "
+                "the URI are changed instead.",
+                {
+                    std::source_location::current().file_name(),
+                    std::source_location::current().line()
+                }
+            },
+            {
+                "setPropertyEnabledSingle",
+                &luascriptfunctions::setPropertyEnabled<true>,
+                {
+                    { "uri", "String" },
+                    { "value", "Boolean" }
+                },
+                "",
+                "Sets the enabled setting for the property with the provided URI. If "
+                "you want to change multiple property values simultaneously, also see "
+                "the #propertySetEnabled function.The `propertySetEnabledSingle` "
+                "function however will work more efficiently for individual property "
+                "values.",
+                {
+                    std::source_location::current().file_name(),
+                    std::source_location::current().line()
+                }
+            },
             codegen::lua::StopPropertyBouncing,
             codegen::lua::HasProperty,
             codegen::lua::Property,
@@ -1057,15 +1100,14 @@ provided new value, then back to the original value, until manually stopped.
 std::string makeIdentifier(std::string str) {
     // Note that we want to preserve '-' and '_', but replace any other punctuation
     // marks. Hence, we first convert '_' to whitespaces to avoid them being replaced
-    // in the puncutation check
-    std::replace(str.begin(), str.end(), '_', ' ');
-    std::replace_if(
-        str.begin(),
-        str.end(),
+    // in the punctuation check
+    std::ranges::replace(str, '_', ' ');
+    std::ranges::replace_if(
+        str,
         [](unsigned char c) { return std::ispunct(c) != 0; },
         '-'
     );
-    std::replace(str.begin(), str.end(), ' ', '_');
+    std::ranges::replace(str, ' ', '_');
     return str;
 }
 

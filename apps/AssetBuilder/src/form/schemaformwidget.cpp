@@ -53,6 +53,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
+#include <QStandardItemModel>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <functional>
@@ -145,9 +146,9 @@ namespace {
                 // Current character is upper; previous character is lower.
                 // This is a camelCase space (e.g. "Time|Frame" -> "Time Frame")
                 const bool camelCaseBoundary = previousLower;
-                // previousUpper && nextLower: end of acronym run, split before the new word
-                // (e.g. "GUI|Name" -> "GUI Name"), but keep consecutive uppercase together
-                // (e.g. "GUI" stays as "GUI")
+                // previousUpper && nextLower: end of acronym run, split before the new
+                // word (e.g. "GUI|Name" -> "GUI Name"), but keep consecutive uppercase
+                // together (e.g. "GUI" stays as "GUI")
                 const bool endOfAcronym = previousUpper && nextLower;
                 if (camelCaseBoundary|| endOfAcronym) {
                     result += ' ';
@@ -259,9 +260,9 @@ namespace {
         else if (auto* matrix = qobject_cast<MatrixWidget*>(widget);  matrix) {
             matrix->blockSignals(true);
             if (propertyValue.isList()) {
-                PropertyList list = propertyValue.toList();
+                const PropertyList& lst = propertyValue.toList();
                 std::vector<double> param;
-                for (const PropertyValue& value : list) {
+                for (const PropertyValue& value : lst) {
                     param.push_back(value.toDouble());
                 }
                 matrix->setValues(param);
@@ -803,9 +804,8 @@ SchemaFormWidget::SchemaFormWidget(std::vector<SchemaMember> members,
 
     if (_shouldSortMembers) {
         // Order: 1) Flat before Table 2) required before optional 3) alphabetical
-        std::sort(
-            displayOrder.begin(),
-            displayOrder.end(),
+        std::ranges::sort(
+            displayOrder,
             [this](int a, int b) {
                 const bool aTable = (_members[a].member.type == "Table");
                 const bool bTable = (_members[b].member.type == "Table");
@@ -896,7 +896,7 @@ void SchemaFormWidget::addMemberToGrid(QGridLayout* grid, int row, int memberInd
                 .type = QString::fromStdString(member.type),
                 .isOptional = member.isOptional,
                 .description = QString::fromStdString(member.description),
-                .documentation = QString::fromStdString(member.documentation)
+                .documentation = QString::fromStdString(std::string(member.documentation))
             };
             QPushButton* button = new QPushButton("i", labelContainer);
             button->setObjectName("field-info-button");
@@ -1017,9 +1017,8 @@ QWidget* SchemaFormWidget::createOptionalWrapper(MemberInfo& member, QWidget* fi
 }
 
 QWidget* SchemaFormWidget::widgetForMember(const std::string& name) const {
-    auto it = std::find_if(
-        _members.begin(),
-        _members.end(),
+    auto it = std::ranges::find_if(
+        _members,
         [name](const MemberInfo& member) { return member.member.name == name; }
     );
     if (it == _members.end() || it->member.type == "Table") {
@@ -1042,9 +1041,8 @@ void SchemaFormWidget::setOptionalFieldActive(MemberInfo& member, bool active) {
 }
 
 void SchemaFormWidget::setFieldActive(const std::string& memberName, bool active) {
-    auto it = std::find_if(
-        _members.begin(),
-        _members.end(),
+    auto it = std::ranges::find_if(
+        _members,
         [&](const MemberInfo& member) { return member.member.name == memberName; }
     );
     if (it == _members.end()) {
@@ -1074,16 +1072,15 @@ void SchemaFormWidget::setFieldActive(const std::string& memberName, bool active
 void SchemaFormWidget::syncFieldWith(const std::string& memberName,
                                      SchemaFormWidget* other)
 {
-    // Cross-connect text edits so typing in one form updates the other. setText() emits
-    // textChanged but NOT textEdited, so the cross-connections cannot loop. Signals are
-    // left unblocked so that other textChanged listeners (e.g. identifier
-    // auto-generation) still fire
+    // Cross-connect text changes so that changing one form updates the other.
+    // QLineEdit::setText only emits textChanged when the new text is different from the
+    // old, so the cross-connections cannot get into an infinite loop
     QLineEdit* thisEdit = resolveLineEdit(widgetForMember(memberName));
     QLineEdit* otherEdit = resolveLineEdit(other->widgetForMember(memberName));
 
     if (thisEdit && otherEdit) {
-        connect(thisEdit, &QLineEdit::textEdited, otherEdit, &QLineEdit::setText);
-        connect(otherEdit, &QLineEdit::textEdited, thisEdit, &QLineEdit::setText);
+        connect(thisEdit, &QLineEdit::textChanged, otherEdit, &QLineEdit::setText);
+        connect(otherEdit, &QLineEdit::textChanged, thisEdit, &QLineEdit::setText);
     }
 
     // Cross-connect optional field toggle state so adding/removing the field in one form
@@ -1113,7 +1110,7 @@ QWidget* SchemaFormWidget::createTableSection(const SchemaMember& member) {
         !member.isOptional,
         std::pair(
             QString::fromStdString(member.name),
-            QString::fromStdString(member.documentation)
+            QString::fromStdString(std::string(member.documentation))
         ),
         QString::fromStdString(member.name)
     );
@@ -2033,7 +2030,7 @@ QWidget* SchemaFormWidget::createFlatWidget(const SchemaMember& member) {
         horizontalLayout->setSpacing(4);
 
         // Returns identifiers excluding this node's own
-        QStringList filteredIdentifiers = [this]() {
+        auto filteredIdentifiers = [this]() {
             QStringList identifiers = _registry->knownIdentifiers();
             std::shared_ptr<PropertyMap> lockedProperties = _properties.lock();
             if (!lockedProperties) {
@@ -2044,11 +2041,30 @@ QWidget* SchemaFormWidget::createFlatWidget(const SchemaMember& member) {
                 identifiers.removeAll(QString::fromStdString(it->second.toString()));
             }
             return identifiers;
-        }();
+        };
 
         QComboBox* combo = new QComboBox(container);
         combo->setEditable(true);
-        combo->addItems(filteredIdentifiers);
+        // Fills the combo, or shows a disabled placeholder entry so that the dropdown
+        // still opens when there are no identifiers
+        auto fillCombo = [filteredIdentifiers](QComboBox* box) {
+            const QStringList identifiers = filteredIdentifiers();
+            if (identifiers.isEmpty()) {
+                box->addItem("No identifiers available");
+                // Make it disabled looking so you can't select it
+                auto* model = qobject_cast<QStandardItemModel*>(box->model());
+                if (model) {
+                    model->item(0)->setEnabled(false);
+                }
+            }
+            else {
+                box->addItems(identifiers);
+            }
+        };
+        fillCombo(combo);
+        // An editable combo selects the first entry when filled; start empty and let
+        // populateWidget set the stored value
+        combo->setCurrentIndex(-1);
         if (!member.description.empty()) {
             combo->lineEdit()->setPlaceholderText(
                 QString::fromStdString(member.description)
@@ -2059,12 +2075,16 @@ QWidget* SchemaFormWidget::createFlatWidget(const SchemaMember& member) {
             _registry,
             &IdentifierRegistry::registryChanged,
             combo,
-            [combo, filteredIdentifiers]() {
+            [combo, fillCombo]() {
                 const QString current = combo->currentText();
+                // The line edit has its own signals that blockSignals on the combo does
+                // not cover. Block them both while updating
                 combo->blockSignals(true);
+                combo->lineEdit()->blockSignals(true);
                 combo->clear();
-                combo->addItems(filteredIdentifiers);
+                fillCombo(combo);
                 combo->setCurrentText(current);
+                combo->lineEdit()->blockSignals(false);
                 combo->blockSignals(false);
             }
         );

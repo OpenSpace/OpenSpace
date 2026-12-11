@@ -70,7 +70,7 @@ namespace {
         if (!existingEntries.contains(fileName)) {
             std::ofstream outFile = std::ofstream(syncFilePath, std::ios::app);
             if (outFile.is_open()) {
-                outFile << filePath << std::endl;
+                outFile << filePath << "\n";
             }
         }
     }
@@ -91,7 +91,7 @@ namespace {
 
         return std::format("{}{}&time.min={}&time.max={}", baseUrl, dataID, min, max);
     }
-} // namepace
+} // namespace
 
 namespace openspace {
 
@@ -164,7 +164,7 @@ DynamicFileSequenceDownloader::parseAvailableFilesResponse(const nlohmann::json&
 }
 
 DynamicFileSequenceDownloader::DynamicFileSequenceDownloader(int dataID,
-                                                            const std::string& identifier,
+                                                            std::string_view identifier,
                                                             std::string infoUrl,
                                                             std::string dataUrl,
                                                             size_t nOfFilesToQueue)
@@ -186,7 +186,7 @@ DynamicFileSequenceDownloader::DynamicFileSequenceDownloader(int dataID,
     {
         std::ofstream file(_trackSynced, std::ios::app);
     }
-    // Delete the files in the folder whos file name is not in the _trackSynced file
+    // Delete the files in the folder whose file name is not in the _trackSynced file
     std::unordered_set<std::string> keepFiles;
     std::ifstream listFile = std::ifstream(_trackSynced);
     std::string filename;
@@ -206,7 +206,7 @@ DynamicFileSequenceDownloader::DynamicFileSequenceDownloader(int dataID,
         }
     }
 
-    std::string httpInfoRequest = _infoUrl + std::to_string(_dataID);
+    std::string httpInfoRequest = std::format("{}{}", _infoUrl, _dataID);
     requestDataInfo(httpInfoRequest);
     std::string httpDataRequest = buildDataHttpRequest(
         _dataMinTime,
@@ -543,11 +543,11 @@ void DynamicFileSequenceDownloader::checkForFinishedDownloads() {
 
 std::vector<File>::iterator DynamicFileSequenceDownloader::closestFileToNow(double time) {
     ZoneScoped;
-    std::vector<File>::iterator it = std::lower_bound(
-        _availableData.begin(),
-        _availableData.end(),
+    std::vector<File>::iterator it = std::ranges::lower_bound(
+        _availableData,
         time,
-        [](const File& file, double t) { return file.time < t; }
+        std::ranges::less{},
+        &File::time
     );
 
     if (it == _availableData.end()) {

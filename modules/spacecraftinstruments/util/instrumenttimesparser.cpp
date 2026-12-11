@@ -72,7 +72,7 @@ InstrumentTimesParser::InstrumentTimesParser(std::string name,
             KeyInstrument
         );
         for (size_t i = 0; i < files.size(); i++) {
-            std::string filename = files.value<std::string>(std::to_string(i + 1));
+            std::string filename = files.value<std::string>(std::format("{}", i + 1));
             _instrumentFiles[ps.first].push_back(std::move(filename));
         }
     }
@@ -152,10 +152,9 @@ bool InstrumentTimesParser::create() {
         }
     }
 
-    std::stable_sort(_captureProgression.begin(), _captureProgression.end());
-    std::stable_sort(
-        _targetTimes.begin(),
-        _targetTimes.end(),
+    std::ranges::stable_sort(_captureProgression);
+    std::ranges::stable_sort(
+        _targetTimes,
         [](const std::pair<double, std::string>& a,
            const std::pair<double, std::string>& b)
         {

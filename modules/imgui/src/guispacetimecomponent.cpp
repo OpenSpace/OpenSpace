@@ -49,7 +49,7 @@ namespace {
     const ImVec2 Size = ImVec2(350, 500);
 
     void showTooltip(const std::string& message, double delay) {
-        // Hackish way to enfore a window size for TextWrapped (SetNextWindowSize did not
+        // Hackish way to enforce a window size for TextWrapped (SetNextWindowSize did not
         // do the trick)
         constexpr std::string::size_type FirstLineLength = 64;
         if (!ImGui::IsItemHovered() || GImGui->HoveredIdTimer <= delay) {
@@ -96,9 +96,8 @@ void GuiSpaceTimeComponent::render() {
     std::vector<SceneGraphNode*> nodes =
         global::renderEngine->scene()->allSceneGraphNodes();
 
-    std::sort(
-        nodes.begin(),
-        nodes.end(),
+    std::ranges::sort(
+        nodes,
         [](SceneGraphNode* lhs, SceneGraphNode* rhs) {
             return lhs->guiName() < rhs->guiName();
         }
@@ -111,7 +110,7 @@ void GuiSpaceTimeComponent::render() {
     // Buttons for important SceneGraphNodes
     for (SceneGraphNode* n : nodes) {
         const std::vector<std::string>& tags = n->tags();
-        const auto it = std::find(tags.begin(), tags.end(), "GUI.Interesting");
+        const auto it = std::ranges::find(tags, "GUI.Interesting");
         if (it != tags.end()) {
             const bool pressed = ImGui::Button(n->guiName().c_str());
             ImGui::SameLine();
@@ -137,7 +136,7 @@ void GuiSpaceTimeComponent::render() {
         nodeNames += n->identifier() + '\0';
     }
 
-    const auto iCurrentFocus = std::find(nodes.begin(), nodes.end(), currentFocus);
+    const auto iCurrentFocus = std::ranges::find(nodes, currentFocus);
     if (!nodes.empty()) {
         // Only check if we found the current focus node if we have any nodes at all only
         // then it would be a real error
@@ -145,7 +144,7 @@ void GuiSpaceTimeComponent::render() {
     }
     int currentPosition = static_cast<int>(std::distance(nodes.begin(), iCurrentFocus));
 
-    const bool hasChanged = ImGui::Combo("", &currentPosition, nodeNames.c_str());
+    const bool hasChanged = ImGui::Combo("Anchor", &currentPosition, nodeNames.c_str());
     if (hasChanged) {
         const std::string script = std::format(
             "openspace.setPropertyValue('{}', '{}');"
@@ -241,7 +240,7 @@ void GuiSpaceTimeComponent::render() {
             // send because time settings are always synced and sent to the connected
             // nodes and peers
             global::scriptEngine->queueScript(
-                "openspace.time.setTime(" + std::to_string(newTime) + ")"
+                std::format("openspace.time.setTime({})", newTime)
             );
         }
         else {

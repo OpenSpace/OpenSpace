@@ -67,9 +67,9 @@ namespace {
 namespace openspace {
 
 PropertyOwner::PropertyOwner(PropertyOwnerInfo info)
-    : _identifier(std::move(info.identifier))
-    , _guiName(std::move(info.guiName))
-    , _description(std::move(info.description))
+    : _identifier(std::string(info.identifier))
+    , _name(std::string(info.name))
+    , _description(std::string(info.description))
 {
     precondition(
         _identifier.find_first_of("\t\n ") == std::string::npos,
@@ -108,9 +108,8 @@ std::vector<PropertyOwner*> PropertyOwner::subownersRecursive() const {
 }
 
 Property* PropertyOwner::property(std::string_view uri) const {
-    auto it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    auto it = std::ranges::find_if(
+        _properties,
         [&uri](Property* prop) { return prop->identifier() == uri; }
     );
 
@@ -187,12 +186,7 @@ PropertyOwner* PropertyOwner::owner() const {
 bool PropertyOwner::hasProperty(const Property* prop) const {
     precondition(prop != nullptr, "prop must not be nullptr");
 
-    std::vector<Property*>::const_iterator it = std::find(
-        _properties.begin(),
-        _properties.end(),
-        prop
-    );
-
+    std::vector<Property*>::const_iterator it = std::ranges::find(_properties, prop);
     return it != _properties.end();
 }
 
@@ -201,16 +195,15 @@ const std::vector<PropertyOwner*>& PropertyOwner::propertySubOwners() const {
 }
 
 PropertyOwner* PropertyOwner::propertySubOwner(std::string_view identifier) const {
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [&identifier](PropertyOwner* owner) { return owner->identifier() == identifier; }
     );
 
     return it != _subOwners.end() && (*it)->identifier() == identifier ? *it : nullptr;
 }
 
-bool PropertyOwner::hasPropertySubOwner(const std::string& identifier) const {
+bool PropertyOwner::hasPropertySubOwner(std::string_view identifier) const {
     return propertySubOwner(identifier) != nullptr;
 }
 
@@ -233,9 +226,8 @@ void PropertyOwner::addProperty(Property* prop) {
         return;
     }
     // See if we can find the identifier of the property to add in the properties list
-    std::vector<Property*>::const_iterator it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    std::vector<Property*>::const_iterator it = std::ranges::find_if(
+        _properties,
         [id = prop->identifier()](Property* p) { return p->identifier() == id; }
     );
 
@@ -284,9 +276,8 @@ void PropertyOwner::addPropertySubOwner(PropertyOwner* owner) {
     );
 
     // See if we can find the name of the propertyowner to add using the lower bound
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [identifier = owner->identifier()](PropertyOwner* o) {
             return o->identifier() == identifier;
         }
@@ -333,9 +324,8 @@ void PropertyOwner::removeProperty(Property* prop) {
     precondition(prop != nullptr, "prop must not be nullptr");
 
     // See if we can find the identifier of the property to add in the properties list
-    std::vector<Property*>::const_iterator it = std::find_if(
-        _properties.begin(),
-        _properties.end(),
+    std::vector<Property*>::const_iterator it = std::ranges::find_if(
+        _properties,
         [id = prop->identifier()](Property* p) { return p->identifier() == id; }
     );
 
@@ -365,9 +355,8 @@ void PropertyOwner::removePropertySubOwner(PropertyOwner* owner) {
     precondition(owner != nullptr, "owner must not be nullptr");
 
     // See if we can find the name of the PropertyOwner to add
-    std::vector<PropertyOwner*>::const_iterator it = std::find_if(
-        _subOwners.begin(),
-        _subOwners.end(),
+    std::vector<PropertyOwner*>::const_iterator it = std::ranges::find_if(
+        _subOwners,
         [identifier = owner->identifier()](PropertyOwner* o) {
             return o->identifier() == identifier;
         }
@@ -391,6 +380,8 @@ void PropertyOwner::removePropertySubOwner(PropertyOwner* owner) {
 
     // Notify the change so the UI can update
     publishPropertyTreePrunedEvent(owner->uri());
+
+    owner->setPropertyOwner(nullptr);
 
     // When a PropertyOwner is removed as a subowner, it means that it will probably be
     // deleted soon and we wouldn't need to invalidate the cache, but we can't be 100%
@@ -425,12 +416,12 @@ const std::string& PropertyOwner::type() const {
     return _type;
 }
 
-void PropertyOwner::setGuiName(std::string guiName) {
-    _guiName = std::move(guiName);
+void PropertyOwner::setGuiName(std::string name) {
+    _name = std::move(name);
 }
 
 const std::string& PropertyOwner::guiName() const {
-    return _guiName.empty() ? _identifier : _guiName;
+    return _name.empty() ? _identifier : _name;
 }
 
 void PropertyOwner::setDescription(std::string description) {
@@ -449,8 +440,8 @@ void PropertyOwner::addTag(std::string tag) {
     _tags.push_back(std::move(tag));
 }
 
-void PropertyOwner::removeTag(const std::string& tag) {
-    _tags.erase(std::remove(_tags.begin(), _tags.end(), tag), _tags.end());
+void PropertyOwner::removeTag(std::string_view tag) {
+    std::erase(_tags, tag);
 }
 
 void PropertyOwner::updateUriCaches() {

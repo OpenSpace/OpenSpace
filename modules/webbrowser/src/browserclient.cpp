@@ -29,7 +29,11 @@
 #include <modules/webbrowser/include/webkeyboardhandler.h>
 #include <openspace/engine/globals.h>
 #include <openspace/engine/windowdelegate.h>
+#include <openspace/format.h>
+#include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
+#include <iostream>
+#include <string_view>
 
 namespace openspace {
 
@@ -84,6 +88,10 @@ CefRefPtr<CefFocusHandler> BrowserClient::GetFocusHandler() {
     return _focusHandler;
 }
 
+void BrowserClient::setZoomLevel(double zoomLevel) {
+    _loadHandler->setZoomLevel(zoomLevel);
+}
+
 bool BrowserClient::NoContextMenuHandler::RunContextMenu(CefRefPtr<CefBrowser>,
                                                          CefRefPtr<CefFrame>,
                                                          CefRefPtr<CefContextMenuParams>,
@@ -103,6 +111,18 @@ bool BrowserClient::FocusHandler::OnSetFocus(CefRefPtr<CefBrowser>, FocusSource)
     return false;
 }
 
+void BrowserClient::LoadHandler::setZoomLevel(double zoomLevel) {
+    _zoomLevel = zoomLevel;
+}
+
+void BrowserClient::LoadHandler::OnLoadStart(CefRefPtr<CefBrowser> browser,
+                                             CefRefPtr<CefFrame> frame, TransitionType)
+{
+    if (frame->IsMain()) {
+        browser->GetHost()->SetZoomLevel(_zoomLevel);
+    }
+}
+
 void BrowserClient::LoadHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser,
                                            CefRefPtr<CefFrame>, int)
 {
@@ -110,6 +130,25 @@ void BrowserClient::LoadHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser,
     if (_hasFocus && browser && browser->GetHost()) {
         browser->GetHost()->SetFocus(true);
     }
+}
+
+void BrowserClient::LoadHandler::OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>,
+                                             ErrorCode errorCode,
+                                             const CefString& errorText,
+                                             const CefString& failedUrl)
+{
+    // The loading might be aborted which we don't want to log as a warning since it
+    // happens naturally at statup
+    if (errorCode == ERR_ABORTED) {
+        return;
+    }
+
+    // Using std::cout here instead of the logging macros as we don't want to pass the
+    // error straight back to the CEF context
+    std::cout << std::format(
+        "CEF load error ({}): {} for '{}'\n",
+        static_cast<int>(errorCode), errorText.ToString(), failedUrl.ToString()
+    );
 }
 
 bool BrowserClient::DisplayHandler::OnCursorChange(CefRefPtr<CefBrowser>, CefCursorHandle,
@@ -170,6 +209,26 @@ bool BrowserClient::DisplayHandler::OnCursorChange(CefRefPtr<CefBrowser>, CefCur
             break;
     }
     global::windowDelegate->setMouseCursor(newCursor);
+    return false;
+}
+
+bool BrowserClient::DisplayHandler::OnConsoleMessage(CefRefPtr<CefBrowser>,
+                                                     cef_log_severity_t level,
+                                                     const CefString& message,
+                                                     const CefString& source, int line)
+{
+    static std::unordered_map<cef_log_severity_t, std::string_view> Severity = {
+        { LOGSEVERITY_ERROR, "error" },
+        { LOGSEVERITY_FATAL, "fatal" },
+        { LOGSEVERITY_WARNING, "warning" },
+        { LOGSEVERITY_INFO, "info" }
+    };
+
+    std::string_view s = Severity.contains(level) ? Severity[level] : "";
+
+    std::cout << std::format(
+        "CEF console ({} {}:{}): {}\n", s, source.ToString(), line, message.ToString()
+    );
     return false;
 }
 

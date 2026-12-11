@@ -22,6 +22,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
+#include <algorithm>
 #include <utility>
 
 namespace openspace {
@@ -35,7 +36,7 @@ void SynchronousEvent<T...>::subscribe(std::string name, std::string topic,
         _topics.insert({ std::move(topic), { { std::move(name), std::move(callback) } }});
     }
     else {
-        it->second.push_back({ std::move(name), std::move(callback) });
+        it->second.emplace_back(std::move(name), std::move(callback));
     }
 }
 
@@ -57,13 +58,9 @@ void SynchronousEvent<T...>::unsubscribe(const std::string& name,
     if (_topics.find(topic) != _topics.end()) {
         // Search through the whole array of subscribers to given topic and remove all
         // callbacks that the corresponds to the subscribers name
-        _topics[topic].erase(
-            std::remove_if(
-                _topics[topic].begin(),
-                _topics[topic].end(),
-                [name](const Subscriber& subscriber) { return (subscriber.name == name); }
-            ),
-            _topics[topic].end()
+        std::erase_if(
+            _topics[topic],
+            [name](const Subscriber& subscriber) { return (subscriber.name == name); }
         );
     }
 }
@@ -73,12 +70,9 @@ void SynchronousEvent<T...>::unsubscribe(const std::string& name) {
     // Search through all topics to erase all callbacks that belong to the object with
     // given name
     for (std::pair<const std::string, std::vector<Subscriber>>& topic : _topics) {
-        topic.second.erase(
-            std::remove_if(
-                topic.second.begin(), topic.second.end(),
-                [name](const Subscriber& subscriber) { return (subscriber.name == name); }
-            ),
-            topic.second.end()
+        std::erase_if(
+            topic.second,
+            [name](const Subscriber& subscriber) { return (subscriber.name == name); }
         );
     }
 }

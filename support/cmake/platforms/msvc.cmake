@@ -27,14 +27,14 @@
 
 
 function (internal__set_compile_options target)
-  target_compile_options(${target} INTERFACE
+  target_compile_options(${target} PRIVATE
     "/MP"              # Multi-threading support
     "/permissive-"     # Enable conformance mode
     "/EHsc"            # Exception handling
     "/Zc:__cplusplus"  # Correctly set the __cplusplus macro
   )
 
-  target_compile_options(${target} INTERFACE
+  target_compile_options(${target} PRIVATE
     "/W4"       # Highest warning level
     "/w44062"   # missing case label
     "/w44165"   # 'HRESULT' is being converted to 'bool'
@@ -110,30 +110,49 @@ function (internal__set_compile_options target)
     "/w45309"   #	literal suffix 'name' requires at least 'language version'
   )
 
-  target_compile_options(${target} INTERFACE
+  target_compile_options(${target} PRIVATE
     "/wd4068"   # unknown pragma
     "/wd5030"   # attribute 'attribute' is not recognized  [raised by: codegen]
   )
 
-  target_compile_definitions(${target} INTERFACE
+  target_compile_definitions(${target} PRIVATE
     "_CRT_SECURE_NO_WARNINGS"
     "NOMINMAX"
     "VC_EXTRALEAN"
     "WIN32_LEAN_AND_MEAN"
   )
 
-  target_compile_options(${target} INTERFACE "/arch:AVX2")
+  # /arch: selects an x86 instruction set extension, so it only applies to the x86 and
+  # x64 targets. The ARM64 compiler answers it with "command line warning D9002:
+  # ignoring unknown option", once per translation unit.
+  #
+  # CMAKE_CXX_COMPILER_ARCHITECTURE_ID is what identifies the target: on an ARM64 host
+  # CMAKE_SYSTEM_PROCESSOR reports the *host* (ARM64) even for an x64 build, which would
+  # drop the flag from the x64 builds made on such a machine
+  if (CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^([xX]86|[xX]64)$")
+    target_compile_options(${target} PRIVATE "/arch:AVX2")
+  endif ()
 
-  if (OPENSPACE_OPTIMIZATION_ENABLE_OTHER_OPTIMIZATIONS)
-    target_compile_options(${target} INTERFACE
-      "/Oi" # usage of intrinsic functions
-      "/GL" # Whole program optimization
+  # Whole program optimization for the optimized configurations. CMake adds /GL to the
+  # compiler, /LTCG to the librarian, and /LTCG /INCREMENTAL:NO to the linker
+  set_target_properties(${target} PROPERTIES
+    INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
+    INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO ON
+  )
+
+  # /DEBUG changes the linker defaults to /OPT:NOREF and /OPT:NOICF, so RelWithDebInfo has
+  # to ask for them explicitly. Release already uses them by default
+  target_link_options(${target} PRIVATE
+    "$<$<CONFIG:RelWithDebInfo>:/OPT:REF>"  # Remove unreferenced functions and data
+    "$<$<CONFIG:RelWithDebInfo>:/OPT:ICF>"  # Fold identical functions
+  )
+
+  # Edit and Continue requires incremental linking, which /LTCG rules out, so it is only
+  # available in Debug builds
+  if (OPENSPACE_ENABLE_EDIT_CONTINUE)
+    set_target_properties(${target} PROPERTIES
+      MSVC_DEBUG_INFORMATION_FORMAT
+        "$<$<CONFIG:Debug>:EditAndContinue>$<$<CONFIG:RelWithDebInfo>:ProgramDatabase>"
     )
-  else ()
-    if (OPENSPACE_ENABLE_EDIT_CONTINUE)
-      target_compile_options(${target} INTERFACE
-        "/ZI" # Edit and continue support
-      )
-    endif ()
   endif ()
 endfunction()

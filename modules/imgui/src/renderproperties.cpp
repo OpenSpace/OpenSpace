@@ -56,7 +56,6 @@
 #include <openspace/scripting/scriptengine.h>
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <iterator>
 #include <limits>
 #include <set>
@@ -133,9 +132,8 @@ void renderOptionProperty(Property* prop, const std::string& ownerName,
 
     int idx = static_cast<int>(std::distance(
         options.begin(),
-        std::find_if(
-            options.begin(),
-            options.end(),
+        std::ranges::find_if(
+            options,
             [value](const OptionProperty::Option& o) { return o.value == value; }
         )
     ));
@@ -150,7 +148,7 @@ void renderOptionProperty(Property* prop, const std::string& ownerName,
     }
 
     if (value != p->value() && !isReadOnly) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
     ImGui::PopID();
 }
@@ -211,11 +209,9 @@ void renderStringProperty(Property* prop, const std::string& ownerName,
 
     static constexpr int BufferSize = 256;
     static std::array<char, BufferSize> buffer;
-#ifdef _MSC_VER
-    strcpy_s(buffer.data(), value.length() + 1, value.c_str());
-#else // ^^^^ _MSC_VER // !_MSC_VER vvvv
-    strcpy(buffer.data(), value.c_str());
-#endif // _MSC_VER
+    // Truncate values that do not fit into the buffer
+    const size_t nCopied = value.copy(buffer.data(), BufferSize - 1);
+    buffer[nCopied] = '\0';
     const bool hasNewValue = ImGui::InputText(name.c_str(), buffer.data(), BufferSize);
     if (showTooltip) {
         renderTooltip(prop, tooltipDelay);
@@ -236,11 +232,9 @@ void renderListProperty(const std::string& name, std::string_view fullIdentifier
 
     static constexpr int BufferSize = 512;
     static std::array<char, BufferSize> buffer;
-#ifdef _MSC_VER
-    strcpy_s(buffer.data(), value.length() + 1, value.c_str());
-#else // ^^^^ _MSC_VER // !_MSC_VER vvvv
-    strcpy(buffer.data(), value.c_str());
-#endif // _MSC_VER
+    // Truncate values that do not fit into the buffer
+    const size_t nCopied = value.copy(buffer.data(), BufferSize - 1);
+    buffer[nCopied] = '\0';
 
     const bool hasNewValue = ImGui::InputText(name.c_str(), buffer.data(), BufferSize);
     if (hasNewValue) {
@@ -342,7 +336,7 @@ void renderDoubleProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();
@@ -366,7 +360,7 @@ void renderIntProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();
@@ -481,7 +475,7 @@ void renderFloatProperty(Property* prop, const std::string& ownerName,
     }
 
     if (changed) {
-        executeSetPropertyScript(p->uri(), std::to_string(value));
+        executeSetPropertyScript(p->uri(), std::format("{}", value));
     }
 
     ImGui::PopID();

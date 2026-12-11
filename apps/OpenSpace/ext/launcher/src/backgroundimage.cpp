@@ -25,8 +25,6 @@
 #include "backgroundimage.h"
 
 #include <openspace/filesystem/filesystem.h>
-#include <openspace/format.h>
-#include <QPainter>
 #include <QPixmap>
 #include <random>
 #include <algorithm>
@@ -82,24 +80,16 @@ BackgroundImage::BackgroundImage(QRect size, const std::filesystem::path& syncFo
         openspace::filesystem::Recursive::No,
         openspace::filesystem::Sorted::No,
         [](const std::filesystem::path& p) {
+            // The overlay.png is no longer used, but might still exist in the folder
             return p.extension() == ".png" && p.filename() != "overlay.png";
         }
     );
     std::random_device rd;
     std::mt19937 g(rd());
-    std::shuffle(files.begin(), files.end(), g);
+    std::ranges::shuffle(files, g);
 
     // There better be at least one file left, but just in in case
     if (!files.empty()) {
-        // Take the selected image and overpaint the overlay increasing the contrast
-        std::string image = files.front().string();
-        QPixmap pixmap = QPixmap(QString::fromStdString(image));
-        QPainter painter = QPainter(&pixmap);
-        painter.setOpacity(0.7);
-        QPixmap overlay = QPixmap(QString::fromStdString(
-            std::format("{}/overlay.png", latest.path.path())
-        ));
-        painter.drawPixmap(pixmap.rect(), overlay);
-        setPixmap(pixmap);
+        setPixmap(QPixmap(QString::fromStdString(files.front().string())));
     }
 }

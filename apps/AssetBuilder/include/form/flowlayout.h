@@ -25,8 +25,8 @@
 // Based on the Qt Flow Layout example (BSD license):
 // https://doc.qt.io/qt-6/qtwidgets-layouts-flowlayout-example.html
 
-#ifndef __OPENSPACE_ASSETBUILDER___FLOWLAYOUT___H__
-#define __OPENSPACE_ASSETBUILDER___FLOWLAYOUT___H__
+#ifndef __OPENSPACE_APP_ASSETBUILDER___FLOWLAYOUT___H__
+#define __OPENSPACE_APP_ASSETBUILDER___FLOWLAYOUT___H__
 
 #include <QLayout>
 
@@ -140,4 +140,4 @@ private:
     int _vSpacing = 4;
 };
 
-#endif // __OPENSPACE_ASSETBUILDER___FLOWLAYOUT___H__
+#endif // __OPENSPACE_APP_ASSETBUILDER___FLOWLAYOUT___H__

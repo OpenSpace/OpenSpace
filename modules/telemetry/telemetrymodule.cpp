@@ -43,72 +43,82 @@
 #include <openspace/scene/scene.h>
 #include <openspace/scripting/lualibrary.h>
 #include <chrono>
-#include <functional>
 #include <limits>
 #include <optional>
+#include <type_traits>
+#include <utility>
 
 namespace {
     using namespace openspace;
 
-    // The default Open Sound Control receiver is SuperCollider with these default values.
-    // However, the user can define any receiver in the openspace.cfg file as the
-    // ModuleConfiguration for the Telemetry module
-    constexpr std::string_view DefaultSuperColliderIp = "127.0.0.1";
-    constexpr int DefaultSuperColliderPort = 57120;
-
-    constexpr Property::PropertyInfo EnabledInfo = {
-        "Enabled",
-        "Enabled",
-        "Enable or disable all gathering of telemetry information.",
-        Property::Visibility::User
+    constexpr BoolPropertyInfo EnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Enabled",
+        .description = "Enable or disable all gathering of telemetry information.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = false
+        }
     };
 
-    constexpr Property::PropertyInfo IpAddressInfo = {
-        "IpAddress",
-        "IP address",
-        "The network IP address that the telemetry Open Sound Control messages is sent "
-        "to.",
-        Property::Visibility::User
+    constexpr StringPropertyInfo IpAddressInfo = {
+        .identifier = "IpAddress",
+        .name = "IP address",
+        .description = "The network IP address that the telemetry Open Sound Control "
+            "messages is sent to.",
+        .visibility = Visibility::User,
+        .isReadOnly = IsReadOnly::Yes,
+        .defaults = {
+            .value = "127.0.0.1"
+        }
     };
 
-    constexpr Property::PropertyInfo PortInfo = {
-        "Port",
-        "Port",
-        "The network port that the telemetry Open Sound Control messages are sent to.",
-        Property::Visibility::User
+    constexpr IntPropertyInfo PortInfo = {
+        .identifier = "Port",
+        .name = "Port",
+        .description = "The network port that the telemetry Open Sound Control messages "
+            "are sent to.",
+        .visibility = Visibility::User,
+        .isReadOnly = IsReadOnly::Yes,
+        .defaults = {
+            .value = 57120,
+            .minMax = { 1025, 65536 }
+        }
     };
 
-    constexpr Property::PropertyInfo AngleCalculationModeInfo = {
-        "AngleCalculationMode",
-        "Angle calculation mode",
-        "This setting changes the method used to calculate any angles in the "
-        "telemetries. The Horizontal mode, generally works well for flat displays or "
-        "forward facing immersive environments. The Circular mode, generally works well "
-        "for centered fisheye displays or omnidirectional immersive environments. For "
-        "more information, see the pages \"Angle Calculations\" and \"Surround Sound "
-        "Configurations\"on the OpenSpace documentation page.",
-        Property::Visibility::User
+    constexpr OptionPropertyInfo AngleCalculationModeInfo = {
+        .identifier = "AngleCalculationMode",
+        .name = "Angle calculation mode",
+        .description = "This setting changes the method used to calculate any angles in "
+            "the telemetries. The Horizontal mode, generally works well for flat "
+            "displays or forward facing immersive environments. The Circular mode, "
+            "generally works well for centered fisheye displays or omnidirectional "
+            "immersive environments. For more information, see the pages \"Angle "
+            "Calculations\" and \"Surround Sound Configurations\"on the OpenSpace "
+            "documentation page.",
+        .visibility = Visibility::User
     };
 
-    constexpr Property::PropertyInfo IncludeElevationAngleInfo = {
-        "IncludeElevationAngle",
-        "Include elevation angle",
-        "This setting determines if an additional elevation angle should be calculated "
-        "for the telemetries that calculate angles. This angle determines where the "
-        "object is placed within a vertical plane of reference in relation to the "
-        "camera, i.e the height in relation to the horizontal plane of reference. The "
-        "method used for this calculation also depends on the angle calculation mode. "
-        "For more information, see the page \"Angle Calculations\" on the OpenSpace "
-        "documentation page.",
-        Property::Visibility::User
+    constexpr BoolPropertyInfo IncludeElevationAngleInfo = {
+        .identifier = "IncludeElevationAngle",
+        .name = "Include elevation angle",
+        .description = "This setting determines if an additional elevation angle should "
+            "be calculated for the telemetries that calculate angles. This angle "
+            "determines where the object is placed within a vertical plane of reference "
+            "in relation to the camera, i.e the height in relation to the horizontal "
+            "plane of reference. The method used for this calculation also depends on "
+            "the angle calculation mode. For more information, see the page \"Angle "
+            "Calculations\" on the OpenSpace documentation page.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = false
+        }
     };
 
     struct [[codegen::Dictionary(TelemetryModule)]] Parameters {
-        // [[codegen::verbatim(IpAddressInfo.description)]]
-        std::optional<std::string> ipAddress;
+        std::optional<std::string> ipAddress [[codegen::Info(IpAddressInfo)]];
 
-        // [[codegen::verbatim(PortInfo.description)]]
-        std::optional<int> port [[codegen::inrange(1, 65535)]];
+        std::optional<int> port [[codegen::Info(PortInfo), codegen::inrange(1, 65535)]];
 
         enum class
         [[codegen::map(openspace::TelemetryModule::AngleCalculationMode)]]
@@ -117,11 +127,11 @@ namespace {
             Circular
         };
 
-        // [[codegen::verbatim(AngleCalculationModeInfo.description)]]
-        std::optional<AngleCalculationMode> angleCalculationMode;
+        std::optional<AngleCalculationMode> angleCalculationMode
+            [[codegen::Info(AngleCalculationModeInfo)]];
 
-        // [[codegen::verbatim(IncludeElevationAngleInfo.description)]]
-        std::optional<bool> includeElevationAngle;
+        std::optional<bool> includeElevationAngle
+            [[codegen::Info(IncludeElevationAngleInfo)]];
     };
 } // namespace
 #include "telemetrymodule_codegen.cpp"
@@ -130,29 +140,25 @@ namespace openspace {
 
 TelemetryModule::TelemetryModule()
     : OpenSpaceModule("Telemetry")
-    , _enabled(EnabledInfo, false)
-    , _ipAddress(IpAddressInfo, std::string(DefaultSuperColliderIp))
-    , _port(PortInfo, DefaultSuperColliderPort, 1025, 65536)
+    , _enabled(EnabledInfo)
+    , _ipAddress(IpAddressInfo)
+    , _port(PortInfo)
     , _modeOptions(AngleCalculationModeInfo)
-    , _includeElevationAngle(IncludeElevationAngleInfo, false)
+    , _includeElevationAngle(IncludeElevationAngleInfo)
 {
     addProperty(_enabled);
-
-    _ipAddress.setReadOnly(true);
     addProperty(_ipAddress);
-
-    _port.setReadOnly(true);
     addProperty(_port);
 
     // Add options to the drop down menu
     _modeOptions.addOptions({
-        { static_cast<int>(AngleCalculationMode::Horizontal), "Horizontal" },
-        { static_cast<int>(AngleCalculationMode::Circular), "Circular" }
+        { std::to_underlying(AngleCalculationMode::Horizontal), "Horizontal" },
+        { std::to_underlying(AngleCalculationMode::Circular), "Circular" }
     });
     _modeOptions.onChange([this]() { guiOnChangeAngleCalculationMode(); });
 
     // Select Horizontal angle calculation mode as the default
-    _modeOptions.setValue(static_cast<int>(AngleCalculationMode::Horizontal));
+    _modeOptions.setValue(std::to_underlying(AngleCalculationMode::Horizontal));
     addProperty(_modeOptions);
 
     addProperty(_includeElevationAngle);
@@ -227,12 +233,17 @@ void TelemetryModule::internalInitialize(const Dictionary& dictionary) {
 
     // Only the master runs the TelemetryModule update thread
     if (global::windowDelegate->isMaster()) {
-        _isRunning = true;
-        _updateThread = std::thread([this]() { update(std::ref(_isRunning)); });
+        _updateThread = std::jthread([this](std::stop_token stopToken) {
+            update(std::move(stopToken));
+        });
 
         // Make sure the telemetry thread is synced with the main thread
         global::callback::postSyncPreDraw->emplace_back([this]() {
             // Tell the telemetry thread that a new frame is starting
+            {
+                const std::scoped_lock lock(mutexLock);
+                _hasNewFrame = true;
+            }
             syncToMain.notify_one();
         });
 
@@ -245,11 +256,11 @@ void TelemetryModule::internalInitialize(const Dictionary& dictionary) {
 }
 
 void TelemetryModule::internalDeinitialize() {
-    // Stop the loop and tell the thread it is ok to run the last itteration
-    _isRunning = false;
-    syncToMain.notify_one();
-
-    _updateThread.join();
+    // The thread only exists on the master node
+    if (_updateThread.joinable()) {
+        _updateThread.request_stop();
+        _updateThread.join();
+    }
 }
 
 std::vector<TelemetryBase*> TelemetryModule::telemetries() const {
@@ -287,15 +298,21 @@ bool TelemetryModule::includeElevationAngle() const {
     return _includeElevationAngle;
 }
 
-void TelemetryModule::update(std::atomic<bool>& isRunning) {
+void TelemetryModule::update(std::stop_token stopToken) {
     Scene* scene = nullptr;
     Camera* camera = nullptr;
     bool isInitialized = false;
 
-    while (isRunning) {
-        // Wait for the main thread
-        std::unique_lock lock(mutexLock);
-        syncToMain.wait(lock);
+    while (true) {
+        // Wait for the main thread to start a new frame
+        {
+            std::unique_lock lock(mutexLock);
+            syncToMain.wait(lock, stopToken, [this]() { return _hasNewFrame; });
+            if (stopToken.stop_requested()) {
+                return;
+            }
+            _hasNewFrame = false;
+        }
 
         // No need to update if the module isn't currently enabled
         if (!_enabled) {

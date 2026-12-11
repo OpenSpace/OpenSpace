@@ -28,13 +28,17 @@
 #include <openspace/properties/templateproperty.h>
 
 #include <set>
+#include <span>
+#include <string_view>
 
 namespace openspace {
 
-class SelectionProperty : public TemplateProperty<std::set<std::string>> {
+using SelectionPropertyInfo =
+    BasicPropertyInfo<ValueDefaults<std::span<std::string_view>>>;
 
+class SelectionProperty : public TemplateProperty<std::set<std::string>> {
 public:
-    SelectionProperty(Property::PropertyInfo info);
+    explicit SelectionProperty(SelectionPropertyInfo info);
 
     std::string_view className() const override final;
     lua::LuaTypes typeLua() const override final;
@@ -55,7 +59,7 @@ public:
      * \param key The key that should be checked for existence
      * \return `true` if the option exists; `false` otherwise
      */
-    bool hasOption(const std::string& key) const;
+    bool hasOption(std::string_view key) const;
 
     /**
      * Checks if an option given by the provided `key` is selected.
@@ -63,7 +67,7 @@ public:
      * \param key The key that should be checked
      * \return `true` if the option is selected; `false` otherwise
      */
-    bool isSelected(const std::string& key) const;
+    bool isSelected(std::string_view key) const;
 
     /**
      * Checks if the SelectionProperty has any selected values, that is, if its value is

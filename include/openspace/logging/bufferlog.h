@@ -27,6 +27,7 @@
 
 #include <openspace/misc/exception.h>
 
+#include <filesystem>
 #include <functional>
 #include <string>
 
@@ -191,7 +192,7 @@ public:
      * \param filename The path to the file which will hold the contents of the buffer.
      *        Any existing file at that location will be overwritten in the process
      */
-    void writeToDisk(const std::string& filename);
+    void writeToDisk(const std::filesystem::path& filename);
 
 protected:
     /**
@@ -212,7 +213,7 @@ protected:
     /// reusable (#resetBuffer)
     MemoryExhaustedCallback _callback;
 
-    /// This variable is `true` if this BufferLog has had its callback trigged in the
+    /// This variable is `true` if this BufferLog has had its callback triggered in the
     /// current callstack. It forces some methods to ignore the `atomic_lock` to ensure
     /// that no deadlock can happen
     bool _inCallbackStack = false;

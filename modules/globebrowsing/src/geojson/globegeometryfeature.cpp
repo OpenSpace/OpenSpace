@@ -483,11 +483,9 @@ bool GlobeGeometryFeature::shouldUpdateDueToHeightMapChange() const {
     // Check if last height values for the control positions have changed
     std::vector<double> newHeights = getCurrentReferencePointsHeights();
 
-    const bool isSame = std::equal(
-        _lastControlHeights.cbegin(),
-        _lastControlHeights.cend(),
-        newHeights.cbegin(),
-        newHeights.cend(),
+    const bool isSame = std::ranges::equal(
+        _lastControlHeights,
+        newHeights,
         [](double a, double b) {
             return std::abs(a - b) < std::numeric_limits<double>::epsilon();
         }
@@ -721,7 +719,7 @@ void GlobeGeometryFeature::createPolygonGeometry() {
 
             if (_properties.tessellationEnabled()) {
                 // First determine the step size for the tessellation (larger features
-                // will not be tesselated)
+                // will not be tessellated)
                 const float stepSize = tessellationStepSize();
 
                 std::vector<Vertex> verts = subdivideTriangle(

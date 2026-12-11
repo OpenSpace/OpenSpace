@@ -32,6 +32,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -84,7 +85,7 @@ public:
     bool isReady() const;
 
     /**
-     * Runs parser and recieves the datastructures filled by it.
+     * Runs parser and receives the datastructures filled by it.
      *
      * \see SequenceParser
      */
@@ -127,9 +128,9 @@ public:
     /**
      * Returns true if instrumentID is within a capture range.
      */
-    bool isInstrumentActive(double time, const std::string& instrument) const;
+    bool isInstrumentActive(double time, std::string_view instrument) const;
 
-    float instrumentActiveTime(double time, const std::string& instrumentID) const;
+    float instrumentActiveTime(double time, std::string_view instrumentID) const;
 
     /**
      * Returns latest captured image.
