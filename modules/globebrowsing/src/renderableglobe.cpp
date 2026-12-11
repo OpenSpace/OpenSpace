@@ -2634,7 +2634,7 @@ bool RenderableGlobe::isCullableByFrustum(const Chunk& chunk, const RenderData&,
     // below shows the x-y-dimensions. Chunks that lie beyond a diagonal corner of the
     // view are not culled, as their corners are outside different planes.
     //
-    //        | cull |  
+    //        | cull |
     // ---------------------
     //  cull  | view | cull
     // ---------------------
