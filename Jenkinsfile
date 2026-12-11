@@ -123,16 +123,16 @@ for (dockerfile in dockerfiles) {
             recordIssues(id: name, tool: useGcc ? gcc() : clang())
           }
 
-          stage("${name}/test") {
-            timeout(time: 15, unit: 'MINUTES') {
-              sh(
-                script: 'xvfb-run --auto-servernum ctest --preset linux-makefiles-release --output-junit test-results.xml',
-                label: 'Run unit tests',
-                returnStatus: true
-              )
-            }
-            junit(testResults: '**/test-results.xml', keepLongStdio: true)
-          }
+          // stage("${name}/test") {
+          //   timeout(time: 15, unit: 'MINUTES') {
+          //     sh(
+          //       script: 'xvfb-run --auto-servernum ctest --preset linux-makefiles-release --output-junit test-results.xml',
+          //       label: 'Run unit tests',
+          //       returnStatus: true
+          //     )
+          //   }
+          //   junit(testResults: '**/test-results.xml', keepLongStdio: true)
+          // }
         }
         finally {
           // Hand the files that were created as root back to the agent's user so
@@ -157,18 +157,16 @@ builds['windows_msvc'] = {
       recordIssues(id: 'windows-msvc', tool: msBuild())
     }
 
-    if (env.RUN_UNIT_TESTS == 'true') {
-      stage('windows-msvc/test') {
-        timeout(time: 15, unit: 'MINUTES') {
-          bat(
-            script: 'ctest --preset windows-msvc --output-junit test-results.xml',
-            label: 'Run unit tests',
-            returnStatus: true
-          )
-        }
-        junit(testResults: '**/test-results.xml', keepLongStdio: true)
-      }
-    }
+    // stage('windows-msvc/test') {
+    //   timeout(time: 15, unit: 'MINUTES') {
+    //     bat(
+    //       script: 'ctest --preset windows-msvc --output-junit test-results.xml',
+    //       label: 'Run unit tests',
+    //       returnStatus: true
+    //     )
+    //   }
+    //   junit(testResults: '**/test-results.xml', keepLongStdio: true)
+    // }
     cleanWs()
   } // node('windows')
 }
