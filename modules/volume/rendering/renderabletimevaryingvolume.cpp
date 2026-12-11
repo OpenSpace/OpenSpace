@@ -346,11 +346,11 @@ void RenderableTimeVaryingVolume::initializeGL() {
     addProperty(_gridType);
 
     _raycaster->setGridType(static_cast<VolumeGridType>(_gridType.value()));
-    _gridType.onChange([this] {
+    _gridType.onChange([this]() {
         _raycaster->setGridType(static_cast<VolumeGridType>(_gridType.value()));
     });
 
-    _transferFunctionPath.onChange([this] {
+    _transferFunctionPath.onChange([this]() {
         _transferFunction = std::make_shared<TransferFunction>(
             _transferFunctionPath.value()
         );

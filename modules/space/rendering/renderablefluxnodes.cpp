@@ -514,7 +514,7 @@ void RenderableFluxNodes::initializeGL() {
 
 void RenderableFluxNodes::definePropertyCallbackFunctions() {
     // Add Property Callback Functions
-    _goesEnergyBins.onChange([this] {
+    _goesEnergyBins.onChange([this]() {
         loadNodeData(_goesEnergyBins.option().value);
     });
     _colorTablePath.onChange([this]() {

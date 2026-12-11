@@ -544,7 +544,7 @@ RenderableStars::RenderableStars(const Dictionary& dictionary)
     _colorTextureFile = std::make_unique<filesystem::File>(p.colorMap);
     _colorTextureFile->setCallback([this]() { _colorTextureIsDirty = true; });
     _colorTexturePath = p.colorMap.string();
-    _colorTexturePath.onChange([&] {
+    _colorTexturePath.onChange([&]() {
         if (std::filesystem::exists(_colorTexturePath.value())) {
             _colorTextureIsDirty = true;
         }
