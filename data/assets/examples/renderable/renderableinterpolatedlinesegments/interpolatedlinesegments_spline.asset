@@ -1,10 +1,7 @@
 -- Spline Interpolation
 -- This example is the same as the basic interpolated line segments example, but uses
 -- Catmull-Rom spline interpolation instead of linear interpolation. This leads to a
--- smoother transition between the time steps. The color is also set from a color map,
--- based on the "value" column, and the data values are interpolated as well.
-
-local colormaps = asset.require("util/default_colormaps")
+-- smoother transition between the time steps.
 
 local Node = {
   Identifier = "RenderableInterpolatedLineSegments_Example_Spline",
@@ -14,15 +11,11 @@ local Node = {
     LineIdentifierColumn = "line",
     NumberOfObjects = 9,
     Coloring = {
-      ColorMapping = {
-        File = colormaps.Uniform.Viridis,
-        Parameter = "value"
-      }
+      FixedColor = { 0.4, 0.8, 1.0 }
     },
     LineWidth = 2.0,
     Interpolation = {
-      UseSplineInterpolation = true,
-      Speed = 0.5
+      UseSplineInterpolation = true
     }
   },
   GUI = {

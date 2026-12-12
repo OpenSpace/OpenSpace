@@ -45,16 +45,6 @@ namespace {
 
     constexpr std::string_view _loggerCat = "RenderableLineSegments";
 
-    constexpr BoolPropertyInfo DrawElementsInfo = {
-        .identifier = "DrawElements",
-        .name = "Draw elements",
-        .description = "Enables/Disables the drawing of the lines.",
-        .visibility = Visibility::NoviceUser,
-        .defaults = {
-            .value = true
-        }
-    };
-
     constexpr FloatPropertyInfo LineWidthInfo = {
         .identifier = "LineWidth",
         .name = "Line width",
@@ -123,8 +113,6 @@ namespace {
         // of rows is interpreted as a separate line segment instead.
         std::optional<std::string> lineIdentifierColumn;
 
-        std::optional<bool> drawElements [[codegen::Info(DrawElementsInfo)]];
-
         std::optional<float> lineWidth
             [[codegen::Info(LineWidthInfo), codegen::greaterequal(1.f)]];
 
@@ -189,7 +177,6 @@ RenderableLineSegments::ColorSettings::ColorSettings(const Dictionary& dictionar
 RenderableLineSegments::RenderableLineSegments(const Dictionary& dictionary)
     : Renderable(dictionary)
     , _colorSettings(dictionary)
-    , _drawElements(DrawElementsInfo)
     , _lineWidth(LineWidthInfo)
     , _nLineSegments(NumLineSegmentsInfo)
 {
@@ -217,9 +204,6 @@ RenderableLineSegments::RenderableLineSegments(const Dictionary& dictionary)
     else {
         _unit = DistanceUnit::Meter;
     }
-
-    _drawElements = p.drawElements.value_or(_drawElements);
-    addProperty(_drawElements);
 
     _lineWidth = p.lineWidth.value_or(_lineWidth);
     addProperty(_lineWidth);
@@ -501,7 +485,7 @@ void RenderableLineSegments::update(const UpdateData&) {
 }
 
 void RenderableLineSegments::render(const RenderData& data, RendererTasks&) {
-    if (!_hasDataFile || !_drawElements || _segmentEndpoints.empty()) {
+    if (!_hasDataFile || _segmentEndpoints.empty()) {
         return;
     }
 

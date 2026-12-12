@@ -166,6 +166,12 @@ namespace {
     // The dataset should be structured in a way so that the first N rows correspond to
     // the first set of line vertices, the next N rows to the second set of vertices, and
     // so on. The number of vertices per time step (N) must be specified in the asset.
+    //
+    // Note that the lines are built from the first time step only, and the vertices in
+    // the following time steps are matched to them by their row order. This means that
+    // every time step must contain the same lines, in the same order, and that each line
+    // must have the same number of vertices in every time step. Lines can have a
+    // different number of vertices from each other, however.
     struct [[codegen::Dictionary(RenderableInterpolatedLineSegments)]] Parameters {
         // The number of line vertices to read per time step from the dataset. Every
         // N:th datapoint will be interpreted as the same vertex, but at a different step

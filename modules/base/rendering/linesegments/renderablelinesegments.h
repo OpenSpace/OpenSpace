@@ -32,7 +32,6 @@
 #include <openspace/glm.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/uniformcache.h>
-#include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/uintproperty.h>
 #include <openspace/properties/vector/vec3property.h>
@@ -112,12 +111,17 @@ protected:
 
     /**
      * Helper function to set up a single vertex attribute. Assumes that the value is a
-     * float value.
-     * 
-     * \param name The name of....
-     * \param nValues ....
-     * \param attributesPerVertex ...
-     * \param offset ....
+     * float value. If the shader program has no attribute with the given name, nothing
+     * is set up, but the returned offset still accounts for the attribute.
+     *
+     * \param name The name of the vertex attribute in the shader program, for example
+     *        `in_position`
+     * \param nValues The number of float components in the attribute, for example 3 for
+     *        a position
+     * \param attributesPerVertex The total number of floats stored per vertex in the
+     *        vertex buffer, which is used as the stride
+     * \param offset The offset, in number of floats, of this attribute from the start of
+     *        each vertex
      *
      * \return The updated offset after this attribute is added
      */
@@ -146,7 +150,6 @@ protected:
     };
     ColorSettings _colorSettings;
 
-    BoolProperty _drawElements;
     FloatProperty _lineWidth;
     UIntProperty _nLineSegments;
 
