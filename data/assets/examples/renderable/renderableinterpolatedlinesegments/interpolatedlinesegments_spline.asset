@@ -1,0 +1,34 @@
+-- Spline Interpolation
+-- This example is the same as the basic interpolated line segments example, but uses
+-- Catmull-Rom spline interpolation instead of linear interpolation. This leads to a
+-- smoother transition between the time steps.
+
+local Node = {
+  Identifier = "RenderableInterpolatedLineSegments_Example_Spline",
+  Renderable = {
+    Type = "RenderableInterpolatedLineSegments",
+    File = asset.resource("data/interpolation_lines.csv"),
+    LineIdentifierColumn = "line",
+    NumberOfObjects = 9,
+    Coloring = {
+      FixedColor = { 0.4, 0.8, 1.0 }
+    },
+    LineWidth = 2.0,
+    Interpolation = {
+      UseSplineInterpolation = true
+    }
+  },
+  GUI = {
+    Name = "RenderableInterpolatedLineSegments - Spline",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Node)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Node)
+end)
