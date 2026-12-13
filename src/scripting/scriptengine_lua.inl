@@ -407,7 +407,7 @@ bool openFileLocation(const std::filesystem::path& path) {
                                                  std::string script, double timeout = 0.0,
                                                  std::string preScript = "",
                                                  std::string postScript = "",
-                                                 bool printToLog = true)
+                                                 bool printToLog = false)
 {
     global::scriptEngine->registerRepeatedScript(
         std::move(identifier),
