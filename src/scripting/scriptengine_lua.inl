@@ -179,7 +179,8 @@ bool openFileLocation(const std::filesystem::path& path) {
 }
 
 /**
- * Returns the size of the provided file. The file must exist for this function to work.
+ * Returns the size of the provided file in bytes. The file must exist for this function
+ * to work.
  *
  * \param file The path to the file
  * \return The size of the file
