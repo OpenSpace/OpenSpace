@@ -77,10 +77,12 @@ local BatsrusJ12OpenClosed = {
       batsrusTopologyColorTable
     },
     ColorTableRanges = colorRanges,
-    Masking = {
-      Enabled = true,
-      Quantity = 4, -- Topology
-      Ranges = { { 2.5, 3.0 } } -- Corresponds to closed fieldlines only
+    Filter = {
+      Value = {
+        Enabled = true,
+        Quantity = 4, -- Topology
+        Ranges = { { 2.5, 3.0 } } -- Corresponds to closed fieldlines only
+      }
     }
   },
   GUI = {

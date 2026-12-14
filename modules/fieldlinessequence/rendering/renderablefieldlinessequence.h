@@ -41,6 +41,7 @@
 #include <openspace/util/dynamicfilesequencedownloader.h>
 #include <deque>
 #include <memory>
+#include <optional>
 
 namespace openspace {
 
@@ -192,18 +193,17 @@ private:
         std::unique_ptr<TransferFunction> transferFunction;
     } _color;
 
-
-    struct Domain : public PropertyOwner {
-        explicit Domain(const Dictionary& dictionary);
-
-        void updateRangesFromData(const FieldlinesState& state, float scale);
+    struct BoundsFilter : public PropertyOwner {
+        explicit BoundsFilter(const Dictionary& dictionary);
 
         BoolProperty enabled;
         Vec2Property x;
         Vec2Property y;
         Vec2Property z;
         Vec2Property r;
-        //TriggerProperty reset; // TODO: Implement reset button to reset domain to default
+        TriggerProperty reset;
+
+        void updateRangesFromData(const FieldlinesState& state, float scale);
 
     private:
         // Variables to keep track of the bounds in the dataset
@@ -211,12 +211,40 @@ private:
         glm::dvec3 _datasetBoundsMin = glm::dvec3(0.0);
         glm::dvec3 _datasetBoundsMax = glm::dvec3(0.0);
         double _datasetMaxRadius = 0.0;
-        bool _isUpdatingRanges = false;
+
+        // Keep configured or user-edited bounds when the dataset bounds change
+        bool _isUpdatingFromData = false;
         bool _xEdited = false;
         bool _yEdited = false;
         bool _zEdited = false;
         bool _rEdited = false;
-    } _domain;
+    };
+
+    struct ValueFilter : public PropertyOwner {
+        explicit ValueFilter(const Dictionary& dictionary);
+
+        BoolProperty enabled;
+        OptionProperty quantity;
+        Vec2Property range;
+
+        int quantityTemp = 0;
+        bool shouldUpdateMaskingBuffer = false;
+
+        void updateMaskingRangesFromData(const FieldlinesState& state);
+        void updateMaskingRange();
+
+    private:
+        // Variables to keep track of the masking ranges in the dataset
+        std::vector<std::optional<glm::vec2>> _maskingRanges;
+        std::vector<std::optional<glm::vec2>> _maskingDataRanges;
+        std::optional<glm::vec2> _maskingConfiguredBounds;
+    };
+
+    struct Filter : public PropertyOwner {
+        explicit Filter(const Dictionary& dictionary);
+        ValueFilter value;
+        BoundsFilter bounds;
+    } _filter;
 
     struct Flow : public PropertyOwner, public Fadeable {
         explicit Flow(const Dictionary& dictionary);
@@ -232,21 +260,6 @@ private:
         /// Speed of simulated flow
         IntProperty speed;
     } _flow;
-
-    struct Masking : public PropertyOwner {
-        explicit Masking(const Dictionary& dictionary);
-        BoolProperty enabled;
-        /// Selected lower and upper range limits for masking
-        Vec2Property selectedRange;
-        /// Index of the extra quantity to use for masking
-        OptionProperty quantity;
-
-        std::vector<glm::vec2> ranges;
-        /// Used to save property for later initialization
-        int quantityTemp = 0;
-
-        bool shouldUpdateBuffer = false;
-    } _masking;
 
     BoolProperty _useAdditiveBlending;
     /// Line width for the line rendering part

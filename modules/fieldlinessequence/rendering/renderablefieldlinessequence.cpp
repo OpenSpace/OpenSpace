@@ -136,20 +136,33 @@ namespace {
         }
     };
 
-    constexpr BoolPropertyInfo DomainEnabledInfo = {
-        .identifier = "DomainEnabled",
-        .name = "Domain limits",
-        .description = "Enable/Disable domain limits.",
+    const PropertyOwner::PropertyOwnerInfo FilterInfo = {
+        "Filter",
+        "Filter",
+        "Settings controlling filtering by spatial bounds and quantity values."
+    };
+
+    const PropertyOwner::PropertyOwnerInfo BoundsFilterInfo = {
+        "SpatialBounds",
+        "Spatial Bounds",
+        "Settings for filtering the field lines based on spatial bounds (XYZ or radial)."
+    };
+
+    constexpr BoolPropertyInfo UseBoundsFilterInfo = {
+        .identifier = "Enabled",
+        .name = "Use bounds filter",
+        .description = "Enable filtering of the field lines based on the specified "
+            "spatial bounds.",
         .visibility = Visibility::User,
         .defaults = {
             .value = false
         }
     };
 
-    constexpr Vec2PropertyInfo DomainXInfo = {
+    constexpr Vec2PropertyInfo BoundsXInfo = {
         .identifier = "LimitsX",
         .name = "X-limits",
-        .description = "Valid range along the X-axis. [Min, Max].",
+        .description = "Valid range along the X-axis [Min, Max].",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(-1.f, 1.f),
@@ -157,10 +170,10 @@ namespace {
         }
     };
 
-    constexpr Vec2PropertyInfo DomainYInfo = {
+    constexpr Vec2PropertyInfo BoundsYInfo = {
         .identifier = "LimitsY",
         .name = "Y-limits",
-        .description = "Valid range along the Y-axis. [Min, Max].",
+        .description = "Valid range along the Y-axis [Min, Max].",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(-1.f, 1.f),
@@ -168,10 +181,10 @@ namespace {
         }
     };
 
-    constexpr Vec2PropertyInfo DomainZInfo = {
+    constexpr Vec2PropertyInfo BoundsZInfo = {
         .identifier = "LimitsZ",
         .name = "Z-limits",
-        .description = "Valid range along the Z-axis. [Min, Max].",
+        .description = "Valid range along the Z-axis [Min, Max].",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(-1.f, 1.f),
@@ -179,15 +192,56 @@ namespace {
         }
     };
 
-    constexpr Vec2PropertyInfo DomainRInfo = {
+    constexpr Vec2PropertyInfo BoundsRInfo = {
         .identifier = "LimitsR",
         .name = "Radial limits",
-        .description = "Valid radial range. [Min, Max].",
+        .description = "Valid radial range [Min, Max].",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(0.f, 1.f),
             .minMax = { glm::vec2(0.f), glm::vec2(1.f) }
         }
+    };
+
+    constexpr TriggerPropertyInfo ResetBoundsInfo = {
+        .identifier = "Reset",
+        .name = "Reset",
+        .description = "Reset the bounds to the full extent of the dataset.",
+        .visibility = Visibility::AdvancedUser
+    };
+
+    const PropertyOwner::PropertyOwnerInfo ValueFilterInfo = {
+        "Value",
+        "Value Filter",
+        "Settings for filtering the field lines based on a quantity value."
+    };
+
+    constexpr BoolPropertyInfo UseValueFilterInfo = {
+        .identifier = "Enabled",
+        .name = "Use value filter",
+        .description = "Enable/disable filter by a quantity value.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = false
+        }
+    };
+
+    constexpr Vec2PropertyInfo ValueRangeInfo = {
+        .identifier = "ValueRange",
+        .name = "Value range",
+        .description = "Lower and upper limit of the valid value range.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(0.f, 100.f),
+            .minMax = { glm::vec2(-5000.f), glm::vec2(5000.f) }
+        }
+    };
+
+    constexpr OptionPropertyInfo ValueQuantityInfo = {
+        .identifier = "Quantity",
+        .name = "Quantity",
+        .description = "Quantity in the dataset that is used for the value filter.",
+        .visibility = Visibility::AdvancedUser
     };
 
     const PropertyOwner::PropertyOwnerInfo FlowInfo = {
@@ -261,43 +315,6 @@ namespace {
             .value = 20,
             .minMax = { 0, 1000 }
         }
-    };
-
-    const PropertyOwner::PropertyOwnerInfo MaskingInfo = {
-        "Masking",
-        "Masking",
-        "Use masking to show only lines where a given quantity falls within a specified "
-        "range. For example, you can display only the regions where the temperature is "
-        "between 10 and 20 degrees. Masking can also be used to hide specific line "
-        "topologies, such as solar wind and closed lines."
-    };
-
-    constexpr BoolPropertyInfo MaskingEnabledInfo = {
-        .identifier = "Enabled",
-        .name = "Masking enabled",
-        .description = "Enable/disable masking.",
-        .visibility = Visibility::User,
-        .defaults = {
-            .value = false
-        }
-    };
-
-    constexpr Vec2PropertyInfo MaskingMinMaxInfo = {
-        .identifier = "Range",
-        .name = "Masking range",
-        .description = "Lower and upper limit of the valid masking range.",
-        .visibility = Visibility::AdvancedUser,
-        .defaults = {
-            .value = glm::vec2(0.f, 100.f),
-            .minMax = { glm::vec2(-5000.f), glm::vec2(5000.f) }
-        }
-    };
-
-    constexpr OptionPropertyInfo MaskingQuantityInfo = {
-        .identifier = "Quantity",
-        .name = "Quantity",
-        .description = "Quantity in the dataset that is used for masking.",
-        .visibility = Visibility::AdvancedUser
     };
 
     constexpr FloatPropertyInfo LineWidthInfo = {
@@ -388,24 +405,31 @@ namespace {
 
         std::optional<int> flowSpeed [[codegen::Info(FlowSpeedInfo)]];
 
-        struct Masking {
-            std::optional<bool> enabled [[codegen::Info(MaskingEnabledInfo)]];
+        struct Filter {
+            struct Bounds {
+                std::optional<bool> enabled [[codegen::Info(UseBoundsFilterInfo)]];
+                std::optional<glm::vec2> x [[codegen::Info(BoundsXInfo)]];
+                std::optional<glm::vec2> y [[codegen::Info(BoundsYInfo)]];
+                std::optional<glm::vec2> z [[codegen::Info(BoundsZInfo)]];
+                std::optional<glm::vec2> r [[codegen::Info(BoundsRInfo)]];
+            };
+            std::optional<Bounds> spatialBounds [[codegen::Info(BoundsFilterInfo)]];
 
-            std::optional<int> quantity [[codegen::Info(MaskingQuantityInfo)]];
+            struct Value {
+                std::optional<bool> enabled [[codegen::Info(UseValueFilterInfo)]];
+                std::optional<int> quantity [[codegen::Info(ValueQuantityInfo)]];
 
-            // Ranges for which their corresponding quantity parameter value will be
-            // masked by. Should be entered as a list of min value, max value pairs.
-            std::optional<std::vector<glm::vec2>> ranges;
+                // Ranges for which their corresponding quantity parameter value will be
+                // masked by. Should be entered as a list of min value, max value pairs.
+                std::optional<std::vector<glm::vec2>> ranges;
 
-            // Ranges for which their corresponding parameters values will be masked by.
-            // Should be entered as a min value, max value pair.
-            std::optional<glm::vec2> minMaxRange;
+                // Ranges for which their corresponding parameters values will be masked by.
+                // Should be entered as a min value, max value pair.
+                std::optional<glm::vec2> minMaxRange;
+            };
+            std::optional<Value> value [[codegen::Info(ValueFilterInfo)]];
         };
-
-        // Settings controlling the masking done by value.
-        std::optional<Masking> masking;
-
-        std::optional<bool> domainEnabled [[codegen::Info(DomainEnabledInfo)]];
+        std::optional<Filter> filter [[codegen::Info(FilterInfo)]];
 
         std::optional<float> lineWidth [[codegen::Info(LineWidthInfo)]];
 
@@ -623,22 +647,35 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary)
     addProperty(colorTablePath);
 }
 
-RenderableFieldlinesSequence::Domain::Domain(const Dictionary& dictionary)
-    : PropertyOwner({ "Domain" })
-    , enabled(DomainEnabledInfo)
-    , x(DomainXInfo)
-    , y(DomainYInfo)
-    , z(DomainZInfo)
-    , r(DomainRInfo)
+RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dictionary)
+    : PropertyOwner(BoundsFilterInfo)
+    , enabled(UseBoundsFilterInfo)
+    , x(BoundsXInfo)
+    , y(BoundsYInfo)
+    , z(BoundsZInfo)
+    , r(BoundsRInfo)
+    , reset(ResetBoundsInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    enabled = p.domainEnabled.value_or(enabled);
+    if (p.filter.has_value() && p.filter->spatialBounds.has_value()) {
+        const Parameters::Filter::Bounds& bParams = *p.filter->spatialBounds;
+        enabled = bParams.enabled.value_or(enabled);
+        x = bParams.x.value_or(x);
+        y = bParams.y.value_or(y);
+        z = bParams.z.value_or(z);
+        r = bParams.r.value_or(r);
+        _xEdited = bParams.x.has_value();
+        _yEdited = bParams.y.has_value();
+        _zEdited = bParams.z.has_value();
+        _rEdited = bParams.r.has_value();
+    }
+
     addProperty(enabled);
 
     x.setViewOption(Property::ViewOptions::MinMaxRange);
     x.onChange([this]() {
-        if (!_isUpdatingRanges) {
+        if (!_isUpdatingFromData) {
             _xEdited = true;
         }
     });
@@ -646,7 +683,7 @@ RenderableFieldlinesSequence::Domain::Domain(const Dictionary& dictionary)
 
     y.setViewOption(Property::ViewOptions::MinMaxRange);
     y.onChange([this]() {
-        if (!_isUpdatingRanges) {
+        if (!_isUpdatingFromData) {
             _yEdited = true;
         }
     });
@@ -654,7 +691,7 @@ RenderableFieldlinesSequence::Domain::Domain(const Dictionary& dictionary)
 
     z.setViewOption(Property::ViewOptions::MinMaxRange);
     z.onChange([this]() {
-        if (!_isUpdatingRanges) {
+        if (!_isUpdatingFromData) {
             _zEdited = true;
         }
     });
@@ -662,15 +699,33 @@ RenderableFieldlinesSequence::Domain::Domain(const Dictionary& dictionary)
 
     r.setViewOption(Property::ViewOptions::MinMaxRange);
     r.onChange([this]() {
-        if (!_isUpdatingRanges) {
+        if (!_isUpdatingFromData) {
             _rEdited = true;
         }
     });
     addProperty(r);
+
+    reset.onChange([this]() {
+        glm::vec2 boundsX = glm::vec2(_datasetBoundsMin.x, _datasetBoundsMax.x);
+        glm::vec2 boundsY = glm::vec2(_datasetBoundsMin.y, _datasetBoundsMax.y);
+        glm::vec2 boundsZ = glm::vec2(_datasetBoundsMin.z, _datasetBoundsMax.z);
+        glm::vec2 boundsR = glm::vec2(0.f, static_cast<float>(_datasetMaxRadius));
+
+        x = _hasDatasetBounds ? boundsX : BoundsXInfo.defaults.value;
+        y = _hasDatasetBounds ? boundsY : BoundsYInfo.defaults.value;
+        z = _hasDatasetBounds ? boundsZ : BoundsZInfo.defaults.value;
+        r = _hasDatasetBounds ? boundsR : BoundsRInfo.defaults.value;
+        _xEdited = false;
+        _yEdited = false;
+        _zEdited = false;
+        _rEdited = false;
+    });
+    addProperty(reset);
 }
 
-void RenderableFieldlinesSequence::Domain::updateRangesFromData(
-    const FieldlinesState& state, float scale)
+void RenderableFieldlinesSequence::BoundsFilter::updateRangesFromData(
+                                                             const FieldlinesState& state,
+                                                                              float scale)
 {
     if (!std::isfinite(scale) || scale <= 0.f) {
         return;
@@ -710,24 +765,90 @@ void RenderableFieldlinesSequence::Domain::updateRangesFromData(
         return;
     }
 
-    _isUpdatingRanges = true;
-    defer { _isUpdatingRanges = false; };
     const auto updateRange = [](Vec2Property& property, glm::vec2 range, bool edited) {
-        const glm::vec2 selected = property.value();
-        const float minimum = edited ? std::min({ range.x, selected.x, selected.y }) :
-            range.x;
-        const float maximum = edited ? std::max({ range.y, selected.x, selected.y }) :
-            range.y;
-        property.setMinValue(glm::vec2(minimum));
-        property.setMaxValue(glm::vec2(maximum));
+        const glm::vec2 v = property.value();
+        const float min = edited ? std::min({ range.x, v.x, v.y }) : range.x;
+        const float max = edited ? std::max({ range.y, v.x, v.y }) : range.y;
+        property.setMinValue(glm::vec2(min));
+        property.setMaxValue(glm::vec2(max));
         if (!edited) {
             property = range;
         }
     };
+
+    _isUpdatingFromData = true;
     updateRange(x, glm::vec2(_datasetBoundsMin.x, _datasetBoundsMax.x), _xEdited);
     updateRange(y, glm::vec2(_datasetBoundsMin.y, _datasetBoundsMax.y), _yEdited);
     updateRange(z, glm::vec2(_datasetBoundsMin.z, _datasetBoundsMax.z), _zEdited);
     updateRange(r, glm::vec2(0.f, static_cast<float>(_datasetMaxRadius)), _rEdited);
+    _isUpdatingFromData = false;
+}
+
+RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& dictionary)
+    : PropertyOwner(ValueFilterInfo)
+    , enabled(UseValueFilterInfo)
+    , quantity(ValueQuantityInfo)
+    , range(ValueRangeInfo)
+{
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    if (p.filter.has_value() && p.filter->value.has_value()) {
+        const Parameters::Filter::Value& vParams = *p.filter->value;
+        enabled = vParams.enabled.value_or(enabled);
+        // TODO: Check if we can use the direct one.
+        quantityTemp = vParams.quantity.value_or(quantityTemp);
+
+        if (vParams.ranges.has_value()) {
+            for (const glm::vec2& valueRange : *vParams.ranges) {
+                _maskingRanges.emplace_back(valueRange);
+            }
+
+            if (quantityTemp >= 0 && !_maskingRanges.empty() &&
+                quantityTemp >= static_cast<int>(_maskingRanges.size()))
+            {
+                const glm::vec2 fallback = *_maskingRanges[0];
+                _maskingRanges.resize(static_cast<size_t>(quantityTemp) + 1);
+                _maskingRanges[quantityTemp] = fallback;
+            }
+        }
+        _maskingConfiguredBounds = vParams.minMaxRange;
+    }
+
+    addProperty(enabled);
+
+    quantity.onChange([this]() {
+        shouldUpdateMaskingBuffer = true;
+        updateMaskingRange();
+    });
+    addProperty(quantity);
+
+    if (_maskingRanges.empty()) {
+        range = glm::vec2(0.f, 1.f);
+    }
+
+    range.onChange([this]() {
+        const int index = quantity.value();
+        if (index >= 0) {
+            if (static_cast<size_t>(index) >= _maskingRanges.size()) {
+                _maskingRanges.resize(static_cast<size_t>(index) + 1);
+            }
+            _maskingRanges[index] = range.value();
+            updateMaskingRange();
+        }
+    });
+    range.setViewOption(Property::ViewOptions::MinMaxRange);
+    addProperty(range);
+
+    updateMaskingRange();
+}
+
+RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary)
+    : PropertyOwner(FilterInfo)
+    , value(dictionary)
+    , bounds(dictionary)
+{
+    addPropertySubOwner(value);
+    addPropertySubOwner(bounds);
 }
 
 RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
@@ -763,67 +884,73 @@ RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
     addProperty(speed);
 }
 
-RenderableFieldlinesSequence::Masking::Masking(const Dictionary& dictionary)
-    : PropertyOwner(MaskingInfo)
-    , enabled(MaskingEnabledInfo)
-    , selectedRange(MaskingMinMaxInfo)
-    , quantity(MaskingQuantityInfo)
+void RenderableFieldlinesSequence::ValueFilter::updateMaskingRangesFromData(
+                                                             const FieldlinesState& state)
 {
-    const Parameters full = codegen::bake<Parameters>(dictionary);
-
-    if (full.masking.has_value()) {
-        const Parameters::Masking p = *full.masking;
-
-        enabled = p.enabled.value_or(enabled);
-        quantityTemp = p.quantity.value_or(quantityTemp);
-
-        if (p.ranges.has_value()) {
-            ranges = *p.ranges;
-        }
-
-        if (p.minMaxRange.has_value()) {
-            selectedRange.setMinValue(glm::vec2(p.minMaxRange->x));
-            selectedRange.setMaxValue(glm::vec2(p.minMaxRange->y));
+    const std::vector<std::vector<float>>& quantities = state.extraQuantities();
+    if (_maskingDataRanges.size() < quantities.size()) {
+        _maskingDataRanges.resize(quantities.size());
+    }
+    for (size_t index = 0; index < quantities.size(); index++) {
+        for (float value : quantities[index]) {
+            if (!std::isfinite(value)) {
+                continue;
+            }
+            if (!_maskingDataRanges[index].has_value()) {
+                _maskingDataRanges[index] = glm::vec2(value);
+            }
+            else {
+                glm::vec2& dataRange = *_maskingDataRanges[index];
+                dataRange.x = std::min(dataRange.x, value);
+                dataRange.y = std::max(dataRange.y, value);
+            }
         }
     }
+    updateMaskingRange();
+}
 
-    addProperty(enabled);
+void RenderableFieldlinesSequence::ValueFilter::updateMaskingRange() {
+    const int index = quantity;
 
-    quantity.onChange([this]() {
-        shouldUpdateBuffer = true;
-        if (quantity < static_cast<int>(ranges.size())) {
-            selectedRange = ranges[quantity];
-        }
-        else if (!ranges.empty()) {
-            selectedRange = ranges[0];
-        }
-        else {
-            LERROR("Cannot set selected masking range");
-        }
-    });
-    addProperty(quantity);
-
-    if (ranges.empty()) {
-        ranges.push_back(glm::vec2(0.f, 1.f));
-        selectedRange = glm::vec2(0.f, 1.f);
+    if (index < 0) {
+        return;
     }
 
-    selectedRange.onChange([this]() {
-        if (quantity < static_cast<int>(ranges.size())) {
-            ranges[quantity] = selectedRange;
-        }
-    });
-    selectedRange.setViewOption(Property::ViewOptions::MinMaxRange);
-    addProperty(selectedRange);
+    // @TODO: Make this easier to understand
+
+    const size_t selected = static_cast<size_t>(index);
+
+    const std::optional<glm::vec2> dataRange = selected < _maskingDataRanges.size() ?
+        _maskingDataRanges[selected] : std::nullopt;
+
+    const std::optional<glm::vec2> savedRange = selected < _maskingRanges.size() ?
+        _maskingRanges[selected] : std::nullopt;
+
+    const glm::vec2 selectedRange =
+        savedRange.value_or(dataRange.value_or(glm::vec2(0.f, 1.f)));
+
+    glm::vec2 minMaxRange = dataRange.value_or(savedRange.value_or(
+        _maskingConfiguredBounds.value_or(glm::vec2(-5000.f, 5000.f))
+    ));
+    minMaxRange.x = std::min({ minMaxRange.x, selectedRange.x, selectedRange.y });
+    minMaxRange.y = std::max({ minMaxRange.y, selectedRange.x, selectedRange.y });
+
+    if (_maskingConfiguredBounds.has_value()) {
+        minMaxRange.x = std::min(minMaxRange.x, _maskingConfiguredBounds->x);
+        minMaxRange.y = std::max(minMaxRange.y, _maskingConfiguredBounds->y);
+    }
+
+    range.setMinValue(glm::vec2(minMaxRange.x));
+    range.setMaxValue(glm::vec2(minMaxRange.y));
+    range = selectedRange;
 }
 
 RenderableFieldlinesSequence::RenderableFieldlinesSequence(
                                                       const Dictionary& dictionary)
     : Renderable(dictionary)
     , _color(dictionary)
-    , _domain(dictionary)
+    , _filter(dictionary)
     , _flow(dictionary)
-    , _masking(dictionary)
     , _useAdditiveBlending(ColorUseABlendingInfo)
     , _lineWidth(LineWidthInfo)
     , _jumpToStart(TimeJumpButtonInfo)
@@ -869,7 +996,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(
     // (model = invalid), but scaling factor being specified
     _scalingFactor = p.scaleToMeters.value_or(_scalingFactor);
     if (!std::isfinite(_scalingFactor) || _scalingFactor <= 0.f) {
-        LWARNING("Cannot calculate domain limits with a non-positive or invalid scale");
+        LWARNING("Cannot calculate filter limits with a non-positive or invalid scale");
     }
 
     if (_loadingType == LoadingType::DynamicDownloading) {
@@ -949,9 +1076,8 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(
     addProperty(_saveDownloadsOnShutdown);
 
     addPropertySubOwner(_color);
-    addPropertySubOwner(_domain);
+    addPropertySubOwner(_filter);
     addPropertySubOwner(_flow);
-    addPropertySubOwner(_masking);
 }
 
 void RenderableFieldlinesSequence::staticallyLoadFiles(
@@ -983,7 +1109,8 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     extraMagVars
                 );
                 if (success) {
-                    _domain.updateRangesFromData(file.state, _scalingFactor);
+                    _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
+                    _filter.value.updateMaskingRangesFromData(file.state);
                 }
             }
             break;
@@ -993,14 +1120,16 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     file.path.string(), _model, _scalingFactor
                 );
                 if (success) {
-                    _domain.updateRangesFromData(file.state, _scalingFactor);
+                    _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
+                    _filter.value.updateMaskingRangesFromData(file.state);
                 }
             }
             break;
         case SourceFileType::Osfls:
             for (File& file : _files) {
                 loadFile(file);
-                _domain.updateRangesFromData(file.state, _scalingFactor);
+                _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
+                _filter.value.updateMaskingRangesFromData(file.state);
             }
             break;
         default:
@@ -1223,10 +1352,11 @@ void RenderableFieldlinesSequence::firstUpdate() {
 
     for (size_t i = 0; i < quantities.size(); i++) {
         _color.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
-        _masking.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
+        _filter.value.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
     _color.quantity.setValue(_color.quantityTemp);
-    _masking.quantity.setValue(_masking.quantityTemp);
+    _filter.value.quantity.setValue(_filter.value.quantityTemp);
+    _filter.value.updateMaskingRange();
 
     if (_color.quantity < static_cast<int>(_color.colorTablePaths.size())) {
         _color.colorTablePath = _color.colorTablePaths[_color.quantity].string();
@@ -1249,7 +1379,7 @@ void RenderableFieldlinesSequence::firstUpdate() {
     }
 
     _color.shouldUpdateBuffer = true;
-    _masking.shouldUpdateBuffer = true;
+    _filter.value.shouldUpdateMaskingBuffer = true;
 
     _isFirstLoad = false;
 }
@@ -1316,7 +1446,8 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             // If LoadingType is StaticLoading all files will be Loaded would be optimal
             // if loading of next file would happen in the background
             loadFile(file);
-            _domain.updateRangesFromData(file.state, _scalingFactor);
+            _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
+            _filter.value.updateMaskingRangesFromData(file.state);
             _isLoadingStateFromDisk = false;
             file.status = File::FileStatus::Loaded;
             file.timestamp = extractTriggerTimeFromFilename(file.path);
@@ -1348,7 +1479,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         );
 
         _color.shouldUpdateBuffer = true;
-        _masking.shouldUpdateBuffer = true;
+        _filter.value.shouldUpdateMaskingBuffer = true;
     }
 
     if (_color.shouldUpdateBuffer) {
@@ -1377,11 +1508,11 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         }
     }
 
-    if (_masking.shouldUpdateBuffer) {
+    if (_filter.value.shouldUpdateMaskingBuffer) {
         const FieldlinesState& state = _files[_activeIndex].state;
         bool success = false;
         const std::vector<float>& quantities =
-            state.extraQuantity(_masking.quantity, success);
+            state.extraQuantity(_filter.value.quantity.value(), success);
 
         if (success) {
             glEnableVertexArrayAttrib(_vao, 2);
@@ -1397,7 +1528,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 GL_NONE_BIT
             );
 
-            _masking.shouldUpdateBuffer = false;
+            _filter.value.shouldUpdateMaskingBuffer = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 2);
@@ -1430,8 +1561,8 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
 
     _shaderProgram->setUniform("colorMethod", _color.method);
     _shaderProgram->setUniform("lineColor", _color.uniformColor);
-    _shaderProgram->setUniform("usingDomain", _domain.enabled);
-    _shaderProgram->setUniform("usingMasking", _masking.enabled);
+    _shaderProgram->setUniform("usingDomain", _filter.bounds.enabled);
+    _shaderProgram->setUniform("usingMasking", _filter.value.enabled);
 
     if (_color.method == std::to_underlying(ColorMethod::ByQuantity)) {
         _color.transferFunction->update();
@@ -1441,14 +1572,14 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
         _shaderProgram->setUniform("selectedColorRange", _color.selectedRange);
     }
 
-    if (_masking.enabled) {
-        _shaderProgram->setUniform("maskingRange", _masking.selectedRange);
+    if (_filter.value.enabled) {
+        _shaderProgram->setUniform("maskingRange", _filter.value.range.value());
     }
 
-    _shaderProgram->setUniform("domainLimR", _domain.r.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimX", _domain.x.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimY", _domain.y.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimZ", _domain.z.value() * _scalingFactor);
+    _shaderProgram->setUniform("domainLimR", _filter.bounds.r.value() * _scalingFactor);
+    _shaderProgram->setUniform("domainLimX", _filter.bounds.x.value() * _scalingFactor);
+    _shaderProgram->setUniform("domainLimY", _filter.bounds.y.value() * _scalingFactor);
+    _shaderProgram->setUniform("domainLimZ", _filter.bounds.z.value() * _scalingFactor);
 
     glm::vec4 flowColor = _flow.color;
     flowColor.a *= _flow.opacity();
