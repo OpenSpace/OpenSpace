@@ -229,7 +229,8 @@ namespace {
     constexpr Vec2PropertyInfo ValueRangeInfo = {
         .identifier = "ValueRange",
         .name = "Value range",
-        .description = "Lower and upper limit of the valid value range.",
+        .description = "Lower and upper limit of the valid value range. The available "
+        "range is based on the loaded data for the selected quantity.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(0.f, 100.f),
@@ -417,15 +418,24 @@ namespace {
 
             struct Value {
                 std::optional<bool> enabled [[codegen::Info(UseValueFilterInfo)]];
-                std::optional<int> quantity [[codegen::Info(ValueQuantityInfo)]];
 
-                // Ranges for which their corresponding quantity parameter value will be
-                // masked by. Should be entered as a list of min value, max value pairs.
-                std::optional<std::vector<glm::vec2>> ranges;
+                // Key of the quantity to select by default.
+                std::optional<std::string> quantity [[codegen::Info(ValueQuantityInfo)]];
 
-                // Ranges for which their corresponding parameters values will be masked by.
-                // Should be entered as a min value, max value pair.
-                std::optional<glm::vec2> minMaxRange;
+                // Initial range for the selected quantity, overridden by a keyed entry.
+                std::optional<glm::vec2> range;
+
+                struct QuantityRange {
+                    // The key for the quantity to use for value filtering.
+                    std::string key;
+
+                    // An optional value range to use when this quantity is selected.
+                    std::optional<glm::vec2> range;
+                };
+                // Optional ranges for quantities that will be set if the quantity is
+                // selected in the UI. The default quantity and range is automatically
+                // stored in this list.
+                std::optional<std::vector<QuantityRange>> ranges;
             };
             std::optional<Value> value [[codegen::Info(ValueFilterInfo)]];
         };
@@ -795,51 +805,49 @@ RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& diction
     if (p.filter.has_value() && p.filter->value.has_value()) {
         const Parameters::Filter::Value& vParams = *p.filter->value;
         enabled = vParams.enabled.value_or(enabled);
-        // TODO: Check if we can use the direct one.
-        quantityTemp = vParams.quantity.value_or(quantityTemp);
+        quantityTemp = vParams.quantity;
+        _initialRange = vParams.range;
 
         if (vParams.ranges.has_value()) {
-            for (const glm::vec2& valueRange : *vParams.ranges) {
-                _maskingRanges.emplace_back(valueRange);
-            }
-
-            if (quantityTemp >= 0 && !_maskingRanges.empty() &&
-                quantityTemp >= static_cast<int>(_maskingRanges.size()))
-            {
-                const glm::vec2 fallback = *_maskingRanges[0];
-                _maskingRanges.resize(static_cast<size_t>(quantityTemp) + 1);
-                _maskingRanges[quantityTemp] = fallback;
+            using QuantityRange = Parameters::Filter::Value::QuantityRange;
+            for (const QuantityRange& quantityRange : *vParams.ranges) {
+                _configuredRangeOptions.push_back({
+                    .key = quantityRange.key,
+                    .range = quantityRange.range
+                });
             }
         }
-        _maskingConfiguredBounds = vParams.minMaxRange;
     }
 
     addProperty(enabled);
 
     quantity.onChange([this]() {
-        shouldUpdateMaskingBuffer = true;
-        updateMaskingRange();
+        isDirty = true;
+        updateFilterRange();
     });
     addProperty(quantity);
 
-    if (_maskingRanges.empty()) {
+    if (_storedRanges.empty()) {
         range = glm::vec2(0.f, 1.f);
     }
 
     range.onChange([this]() {
+        if (_isUpdatingRangeInternally) {
+            return;
+        }
         const int index = quantity.value();
         if (index >= 0) {
-            if (static_cast<size_t>(index) >= _maskingRanges.size()) {
-                _maskingRanges.resize(static_cast<size_t>(index) + 1);
+            if (static_cast<size_t>(index) >= _storedRanges.size()) {
+                _storedRanges.resize(static_cast<size_t>(index) + 1);
             }
-            _maskingRanges[index] = range.value();
-            updateMaskingRange();
+            _storedRanges[index] = range.value();
+            updateFilterRange();
         }
     });
     range.setViewOption(Property::ViewOptions::MinMaxRange);
     addProperty(range);
 
-    updateMaskingRange();
+    updateFilterRange();
 }
 
 RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary)
@@ -884,65 +892,86 @@ RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
     addProperty(speed);
 }
 
-void RenderableFieldlinesSequence::ValueFilter::updateMaskingRangesFromData(
+void RenderableFieldlinesSequence::ValueFilter::updateRangesFromData(
                                                              const FieldlinesState& state)
 {
     const std::vector<std::vector<float>>& quantities = state.extraQuantities();
-    if (_maskingDataRanges.size() < quantities.size()) {
-        _maskingDataRanges.resize(quantities.size());
+    if (_dataRanges.size() < quantities.size()) {
+        _dataRanges.resize(quantities.size());
     }
     for (size_t index = 0; index < quantities.size(); index++) {
         for (float value : quantities[index]) {
             if (!std::isfinite(value)) {
                 continue;
             }
-            if (!_maskingDataRanges[index].has_value()) {
-                _maskingDataRanges[index] = glm::vec2(value);
+            if (!_dataRanges[index].has_value()) {
+                _dataRanges[index] = glm::vec2(value);
             }
             else {
-                glm::vec2& dataRange = *_maskingDataRanges[index];
+                glm::vec2& dataRange = *_dataRanges[index];
                 dataRange.x = std::min(dataRange.x, value);
                 dataRange.y = std::max(dataRange.y, value);
             }
         }
     }
-    updateMaskingRange();
+    updateFilterRange();
 }
 
-void RenderableFieldlinesSequence::ValueFilter::updateMaskingRange() {
+void RenderableFieldlinesSequence::ValueFilter::initializeRanges(
+                                            const std::vector<std::string>& quantityNames)
+{
+    _storedRanges.assign(quantityNames.size(), std::nullopt);
+
+    const int selectedIndex = quantity;
+    if (_initialRange.has_value() && selectedIndex >= 0 &&
+        static_cast<size_t>(selectedIndex) < _storedRanges.size())
+    {
+        _storedRanges[selectedIndex] = _initialRange;
+    }
+
+    for (const QuantityRangeOption& option : _configuredRangeOptions) {
+        const auto quantityIter = std::ranges::find(quantityNames, option.key);
+        if (quantityIter == quantityNames.end()) {
+            LWARNING(std::format(
+                "Could not find quantity '{}' for a configured value filter range",
+                option.key
+            ));
+            continue;
+        }
+
+        const size_t index = static_cast<size_t>(
+            std::distance(quantityNames.begin(), quantityIter)
+        );
+        _storedRanges[index] = option.range;
+    }
+}
+
+void RenderableFieldlinesSequence::ValueFilter::updateFilterRange() {
     const int index = quantity;
 
     if (index < 0) {
         return;
     }
 
-    // @TODO: Make this easier to understand
+    const size_t selectedIndex = static_cast<size_t>(index);
 
-    const size_t selected = static_cast<size_t>(index);
+    const std::optional<glm::vec2> dataRange =
+        selectedIndex < _dataRanges.size() ?
+        _dataRanges[selectedIndex] : std::nullopt;
 
-    const std::optional<glm::vec2> dataRange = selected < _maskingDataRanges.size() ?
-        _maskingDataRanges[selected] : std::nullopt;
+    const std::optional<glm::vec2> savedRange =
+        selectedIndex < _storedRanges.size() ?
+        _storedRanges[selectedIndex] : std::nullopt;
 
-    const std::optional<glm::vec2> savedRange = selected < _maskingRanges.size() ?
-        _maskingRanges[selected] : std::nullopt;
+    const glm::vec2 minMax = dataRange.value_or(glm::vec2(-5000.f, 5000.f));
 
-    const glm::vec2 selectedRange =
-        savedRange.value_or(dataRange.value_or(glm::vec2(0.f, 1.f)));
-
-    glm::vec2 minMaxRange = dataRange.value_or(savedRange.value_or(
-        _maskingConfiguredBounds.value_or(glm::vec2(-5000.f, 5000.f))
-    ));
-    minMaxRange.x = std::min({ minMaxRange.x, selectedRange.x, selectedRange.y });
-    minMaxRange.y = std::max({ minMaxRange.y, selectedRange.x, selectedRange.y });
-
-    if (_maskingConfiguredBounds.has_value()) {
-        minMaxRange.x = std::min(minMaxRange.x, _maskingConfiguredBounds->x);
-        minMaxRange.y = std::max(minMaxRange.y, _maskingConfiguredBounds->y);
-    }
-
-    range.setMinValue(glm::vec2(minMaxRange.x));
-    range.setMaxValue(glm::vec2(minMaxRange.y));
-    range = selectedRange;
+    // Update the range property with the computed min and max values
+    range.setMinValue(glm::vec2(minMax.x));
+    range.setMaxValue(glm::vec2(minMax.y));
+    _isUpdatingRangeInternally = true;
+    // Prefer a saved range, then the range computed from data
+    range = savedRange.value_or(dataRange.value_or(glm::vec2(0.f, 1.f)));
+    _isUpdatingRangeInternally = false;
 }
 
 RenderableFieldlinesSequence::RenderableFieldlinesSequence(
@@ -1110,7 +1139,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                 );
                 if (success) {
                     _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                    _filter.value.updateMaskingRangesFromData(file.state);
+                    _filter.value.updateRangesFromData(file.state);
                 }
             }
             break;
@@ -1121,7 +1150,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                 );
                 if (success) {
                     _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                    _filter.value.updateMaskingRangesFromData(file.state);
+                    _filter.value.updateRangesFromData(file.state);
                 }
             }
             break;
@@ -1129,7 +1158,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
             for (File& file : _files) {
                 loadFile(file);
                 _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                _filter.value.updateMaskingRangesFromData(file.state);
+                _filter.value.updateRangesFromData(file.state);
             }
             break;
         default:
@@ -1355,8 +1384,26 @@ void RenderableFieldlinesSequence::firstUpdate() {
         _filter.value.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
     _color.quantity.setValue(_color.quantityTemp);
-    _filter.value.quantity.setValue(_filter.value.quantityTemp);
-    _filter.value.updateMaskingRange();
+
+    int quantityIndex = 0;
+    if (_filter.value.quantityTemp.has_value()) {
+        const std::string& name = *_filter.value.quantityTemp;
+        const auto quantityIter = std::ranges::find(extraNamesVec, name);
+        if (quantityIter == extraNamesVec.end()) {
+            LWARNING(std::format(
+                "Could not find quantity '{}' for the value filter",
+                name
+            ));
+        }
+        else {
+            quantityIndex = static_cast<int>(
+                std::distance(extraNamesVec.begin(), quantityIter)
+            );
+        }
+    }
+    _filter.value.quantity.setValue(quantityIndex);
+    _filter.value.initializeRanges(extraNamesVec);
+    _filter.value.updateFilterRange();
 
     if (_color.quantity < static_cast<int>(_color.colorTablePaths.size())) {
         _color.colorTablePath = _color.colorTablePaths[_color.quantity].string();
@@ -1379,7 +1426,7 @@ void RenderableFieldlinesSequence::firstUpdate() {
     }
 
     _color.shouldUpdateBuffer = true;
-    _filter.value.shouldUpdateMaskingBuffer = true;
+    _filter.value.isDirty = true;
 
     _isFirstLoad = false;
 }
@@ -1447,7 +1494,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             // if loading of next file would happen in the background
             loadFile(file);
             _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-            _filter.value.updateMaskingRangesFromData(file.state);
+            _filter.value.updateRangesFromData(file.state);
             _isLoadingStateFromDisk = false;
             file.status = File::FileStatus::Loaded;
             file.timestamp = extractTriggerTimeFromFilename(file.path);
@@ -1479,7 +1526,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         );
 
         _color.shouldUpdateBuffer = true;
-        _filter.value.shouldUpdateMaskingBuffer = true;
+        _filter.value.isDirty = true;
     }
 
     if (_color.shouldUpdateBuffer) {
@@ -1508,7 +1555,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         }
     }
 
-    if (_filter.value.shouldUpdateMaskingBuffer) {
+    if (_filter.value.isDirty) {
         const FieldlinesState& state = _files[_activeIndex].state;
         bool success = false;
         const std::vector<float>& quantities =
@@ -1528,7 +1575,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 GL_NONE_BIT
             );
 
-            _filter.value.shouldUpdateMaskingBuffer = false;
+            _filter.value.isDirty = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 2);

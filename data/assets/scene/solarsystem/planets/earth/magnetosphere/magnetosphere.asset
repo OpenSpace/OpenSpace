@@ -25,8 +25,8 @@ local EarthMagnetosphere = {
     Filter = {
       Value = {
         Enabled = true,
-        Quantity = 5,      -- corresponds to "topology"
-        Ranges = { { -0, 0 } }  --closed only
+        Quantity = "topology",
+        Range = { 0, 0 }  -- closed only
       }
     },
     ColorMethod = "By Quantity",

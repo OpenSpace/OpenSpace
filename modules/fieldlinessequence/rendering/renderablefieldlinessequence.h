@@ -42,6 +42,8 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace openspace {
 
@@ -227,17 +229,29 @@ private:
         OptionProperty quantity;
         Vec2Property range;
 
-        int quantityTemp = 0;
-        bool shouldUpdateMaskingBuffer = false;
+        std::optional<std::string> quantityTemp;
+        bool isDirty = false;
 
-        void updateMaskingRangesFromData(const FieldlinesState& state);
-        void updateMaskingRange();
+        void updateRangesFromData(const FieldlinesState& state);
+        void initializeRanges(const std::vector<std::string>& quantityNames);
+        void updateFilterRange();
 
     private:
-        // Variables to keep track of the masking ranges in the dataset
-        std::vector<std::optional<glm::vec2>> _maskingRanges;
-        std::vector<std::optional<glm::vec2>> _maskingDataRanges;
-        std::optional<glm::vec2> _maskingConfiguredBounds;
+        struct QuantityRangeOption {
+            std::string key;
+            std::optional<glm::vec2> range;
+        };
+        std::vector<QuantityRangeOption> _configuredRangeOptions;
+        std::optional<glm::vec2> _initialRange;
+
+        // Stored ranges to use when switching quantity, from configured options in asset
+        std::vector<std::optional<glm::vec2>> _storedRanges;
+
+        // Ranges from the dataset (used for min/max)
+        std::vector<std::optional<glm::vec2>> _dataRanges;
+
+        // Keep track if range is being updated by user or by option switch
+        bool _isUpdatingRangeInternally = false;
     };
 
     struct Filter : public PropertyOwner {
