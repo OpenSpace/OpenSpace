@@ -40,15 +40,17 @@ local WSA_62_fieldlinesSCS = {
     DataURL = dataURL,
     DataID = 2979,
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Polarity & solar wind speed
-    ColorTablePaths = {
-      windSpeedPolarityColorTable,
-      currentSheetColorTable
-    },
-    ColorTableRanges = {
-      { -1.0, 1.0 },
-      { 0.0, 1.0 }
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Polarity & solar wind speed
+      TablePaths = {
+        windSpeedPolarityColorTable,
+        currentSheetColorTable
+      },
+      TableRanges = {
+        { -1.0, 1.0 },
+        { 0.0, 1.0 }
+      }
     }
   },
   GUI = {
@@ -82,15 +84,17 @@ local WSA_62_fieldlinesOI = {
     DataURL = dataURL,
     DataID = 2978,
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Polarity & solar wind speed
-    ColorTablePaths = {
-      windSpeedPolarityColorTable,
-      currentSheetColorTable
-    },
-    ColorTableRanges = {
-      { -1.0, 1.0 },
-      { 0.0, 1.0 }
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Polarity & solar wind speed
+      TablePaths = {
+        windSpeedPolarityColorTable,
+        currentSheetColorTable
+      },
+      TableRanges = {
+        { -1.0, 1.0 },
+        { 0.0, 1.0 }
+      }
     },
   },
   GUI = {
@@ -124,13 +128,15 @@ local WSA_62_fieldlinesIO = {
     DataURL = dataURL,
     DataID = 2977,
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Open/closed lines
-    ColorTablePaths = {
-      opennessColorTable
-    },
-    ColorTableRanges = {
-      { 0.0, 2.0 }
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Open/closed lines
+      TablePaths = {
+        opennessColorTable
+      },
+      TableRanges = {
+        { 0.0, 2.0 }
+      }
     },
   },
   GUI = {
@@ -164,15 +170,17 @@ local WSA_62_fieldlinesEarth = {
     DataURL = dataURL,
     DataID = 2980,
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Polarity
-    ColorTablePaths = {
-      windSpeedPolarityColorTable,
-      subEarthLevelColorTable
-    },
-    ColorTableRanges = {
-      { 0.0, 1.0 },
-      { 0.0, 2.0 }
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Polarity
+      TablePaths = {
+        windSpeedPolarityColorTable,
+        subEarthLevelColorTable
+      },
+      TableRanges = {
+        { 0.0, 1.0 },
+        { 0.0, 2.0 }
+      }
     },
   },
   GUI = {

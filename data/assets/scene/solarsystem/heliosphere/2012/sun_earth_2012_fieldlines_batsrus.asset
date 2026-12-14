@@ -66,17 +66,19 @@ local BatsrusJ12OpenClosed = {
     SourceFolder = unzippedDataDestination.openClosed,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.7, 0.4, 0.0, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Temperature
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Temperature
+      UniformColor = { 0.7, 0.4, 0.0, 0.6 },
+      TablePaths = {
+        batsrusTemperatureColorTable,
+        batsrusDensityColorTable,
+        batsrusCurrentColorTable,
+        batsrusVelocityColorTable,
+        batsrusTopologyColorTable
+      },
+      TableRanges = colorRanges
     },
-    ColorTableRanges = colorRanges,
     Filter = {
       Value = {
         Enabled = true,
@@ -101,17 +103,19 @@ local BatsrusJ12FlowLines = {
     SourceFolder = unzippedDataDestination.velocityFlow,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 3, -- Velocity
-    Color = { 0.7, 0.4, 0.0, 0.12 },
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      Method = "By Quantity",
+      Quantity = 3, -- Velocity
+      UniformColor = { 0.7, 0.4, 0.0, 0.12 },
+      TablePaths = {
+        batsrusTemperatureColorTable,
+        batsrusDensityColorTable,
+        batsrusCurrentColorTable,
+        batsrusVelocityColorTable,
+        batsrusTopologyColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines BATSRUS J12 Flowlines",
@@ -130,14 +134,16 @@ local BatsrusAsherStaticSeedsFlowLines = {
     SourceFolder = unzippedDataDestination.asherStatic,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
-    },
-   ColorTableRanges = colorRanges
+    Color = {
+      TablePaths = {
+        batsrusTemperatureColorTable,
+        batsrusDensityColorTable,
+        batsrusCurrentColorTable,
+        batsrusVelocityColorTable,
+        batsrusTopologyColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines BATSRUS Asher Static",

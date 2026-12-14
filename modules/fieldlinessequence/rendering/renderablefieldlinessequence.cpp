@@ -370,28 +370,31 @@ namespace {
     // directly in this `Renderable` is not recommended. Rather use the
     // `KameleonVolumeToFieldlinesTask` task first, to save the data to .osfls or .json.
     struct [[codegen::Dictionary(RenderableFieldlinesSequence)]] Parameters {
-        enum class [[codegen::map(openspace::RenderableFieldlinesSequence::ColorMethod)]]
-        ColorMethod {
-            Uniform,
-            ByQuantity [[codegen::key("By Quantity")]]
+        struct Color {
+            enum class [[codegen::map(
+                openspace::RenderableFieldlinesSequence::ColorMethod)]] ColorMethod
+            {
+                Uniform,
+                ByQuantity [[codegen::key("By Quantity")]]
+            };
+            std::optional<ColorMethod> method [[codegen::Info(ColorMethodInfo)]];
+
+            std::optional<glm::vec4> uniformColor
+                [[codegen::Info(ColorUniformInfo), codegen::color()]];
+
+            std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
+
+            // A list of paths to transferfunction .txt files containing color tables
+            // used for colorizing the fieldlines according to different parameters.
+            std::optional<std::vector<std::filesystem::path>> colorTablePaths;
+
+            // Ranges for which their corresponding parameters values will be colorized by.
+            // Should be entered as min value, max value.
+            std::optional<std::vector<glm::vec2>> colorTableRanges;
+
+            std::optional<glm::vec2> minMaxRange [[codegen::Info(ColorMinMaxInfo)]];
         };
-
-        std::optional<ColorMethod> colorMethod [[codegen::Info(ColorMethodInfo)]];
-
-        std::optional<int> colorQuantity [[codegen::Info(ColorQuantityInfo)]];
-
-        std::optional<glm::vec4> color
-            [[codegen::Info(ColorUniformInfo), codegen::color()]];
-
-        // A list of paths to transferfunction .txt files containing color tables
-        // used for colorizing the fieldlines according to different parameters.
-        std::optional<std::vector<std::filesystem::path>> colorTablePaths;
-
-        // Ranges for which their corresponding parameters values will be colorized by.
-        // Should be entered as min value, max value.
-        std::optional<std::vector<glm::vec2>> colorTableRanges;
-
-        std::optional<glm::vec2> colorMinMaxRange [[codegen::Info(ColorMinMaxInfo)]];
+        std::optional<Color> color [[codegen::Info(ColorInfo)]];
 
         std::optional<bool> flowEnabled [[codegen::Info(FlowEnabledInfo)]];
 

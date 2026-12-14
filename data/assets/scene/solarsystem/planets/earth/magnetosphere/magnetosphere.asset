@@ -29,13 +29,15 @@ local EarthMagnetosphere = {
         Range = { 0, 0 }  -- closed only
       }
     },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 4, -- speed
-    ColorTableRanges = { { 50, 300 } },
     LoadAtRuntime = true,
-    ColorTablePaths = { transferFunction },
     ScaleToMeters = 1.0,
-    Color = { 1.0, 0.725, 0.75, 0.8 }
+    Color = {
+      Method = "By Quantity",
+      Quantity = 4, -- speed
+      TableRanges = { { 50, 300 } },
+      TablePaths = { transferFunction },
+      UniformColor = { 1.0, 0.725, 0.75, 0.8 }
+    }
   },
   GUI = {
     Path = "/Solar System/Planets/Earth",

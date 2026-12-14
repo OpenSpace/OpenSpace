@@ -62,14 +62,16 @@ local ENLILSliceEqPlane11AU1 = {
     SourceFolder = unzippedDataDestination.EqPlane011AU1,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Equatorial Plane 0.11 AU 1",
@@ -86,14 +88,16 @@ local ENLILSliceEqPlane11AU2 = {
     SourceFolder = unzippedDataDestination.EqPlane011AU2,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Equatorial Plane 0.11 AU 2",
@@ -110,14 +114,16 @@ local ENLILSliceLat411AU1 = {
     SourceFolder = unzippedDataDestination.Lat4011AU1,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Latitude 4 0.11 AU 1",
@@ -134,14 +140,16 @@ local ENLILSliceLat411AU2 = {
     SourceFolder = unzippedDataDestination.Lat4011AU2,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Latitude 4 0.11 AU 2",
@@ -158,12 +166,14 @@ local ENLILEarth = {
     SourceFolder = unzippedDataDestination.Earth,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 1.0, 1.0, 1.0, 0.6 },
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
-    },
-    ColorTableRanges = colorRanges
+    Color = {
+      UniformColor = { 1.0, 1.0, 1.0, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Earth",
@@ -180,12 +190,14 @@ local ENLILStereoA = {
     SourceFolder = unzippedDataDestination.StereoA,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 1.0, 1.0, 1.0, 0.6 },
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      UniformColor = { 1.0, 1.0, 1.0, 0.6 },
+      TablePaths = {
+        enlilDensityColorTable,
+        enlilVelocityColorTable
+      },
+      TableRanges = colorRanges
     },
-    ColorTableRanges = colorRanges,
     FlowEnabled = true,
     ReversedFlow = true,
     ParticleSize = 5,

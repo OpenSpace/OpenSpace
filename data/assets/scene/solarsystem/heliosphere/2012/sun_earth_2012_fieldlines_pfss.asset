@@ -54,21 +54,23 @@ local PFSS = {
     SourceFolder = PFSSPaths.SolarSoft,
     InputFileType = "Osfls",
     ShowAtAllTimes = true,
-    Color = { 0.35, 0.51, 0.875, 0.22 },
+    Color = {
+      UniformColor = { 0.35, 0.51, 0.875, 0.22 },
+      TablePaths = {
+        pfssTopologyColorTable,
+        pfssBsignColorTable
+      },
+      TableRanges = {
+        { 0, 2 },
+        { -1, 1 }
+      }
+    },
     FlowEnabled = true,
     ReversedFlow = true,
     FlowColor = { 1, 0.9, 1, 0.74 },
     ParticleSize = 5,
     ParticleSpacing = 250,
     FlowSpeed = 75,
-    ColorTablePaths = {
-      pfssTopologyColorTable,
-      pfssBsignColorTable
-    },
-    ColorTableRanges = {
-      { 0, 2 },
-      { -1, 1 }
-    }
   },
   GUI = {
     Name = "Fieldlines PFSS",
