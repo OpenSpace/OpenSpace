@@ -242,7 +242,7 @@ void EventEngine::triggerTopics() const {
     }
 
     // Collect the pruned URIs together with the position of the event that pruned them
-    std::vector<std::pair<size_t, st    d::string_view>> prunedUris;
+    std::vector<std::pair<size_t, std::string_view>> prunedUris;
     size_t index = 0;
     for (const Event* e = _firstEvent; e; e = e->next) {
         if (e->type == Event::Type::PropertyTreePruned) {
