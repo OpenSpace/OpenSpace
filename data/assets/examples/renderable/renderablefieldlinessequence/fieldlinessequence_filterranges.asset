@@ -1,0 +1,40 @@
+-- JSON fieldlines with configured value filter ranges.
+-- Filter by value and predefine the ranges for the B and density quantities.
+--
+-- Select B or density in the value filter to use its corresponding range. The first in
+-- the list will be used as the default.
+
+local Fieldlines = {
+  Identifier = "RenderableFieldlinesSequence_JsonFilterExample",
+  Renderable = {
+    Type = "RenderableFieldlinesSequence",
+    SourceFolder = asset.resource("data"),
+    InputFileType = "Json",
+    -- Show the fieldlines at all times in the scene, not only the specific time step
+    ShowAtAllTimes = true,
+    Filter = {
+      Value = {
+        Enabled = true,
+        -- Configure the default ranges to use for the B and density quantities.
+        -- Select B or density in the value filter to use its corresponding range.
+        Ranges = {
+          { Key = "B", Range = { 0.6, 0.8 } },
+          { Key = "density", Range = { 2.7, 3.8 } }
+        }
+      }
+    }
+  },
+  GUI = {
+    Name = "RenderableFieldlinesSequence - JSON value filter",
+    Path = "/Examples",
+    Description = "Static JSON fieldlines with value filter ranges for B and density."
+  }
+}
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Fieldlines)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Fieldlines)
+end)
