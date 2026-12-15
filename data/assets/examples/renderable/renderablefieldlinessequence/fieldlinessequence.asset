@@ -1,19 +1,18 @@
--- Basic JSON fieldlines
--- This example loads static fieldlines with two optional scalar quantities.
+-- Basic JSON Fieldlines
+-- This example loads static fieldlines from a single JSON file.
 
 local Fieldlines = {
   Identifier = "RenderableFieldlinesSequence_JsonExample",
   Renderable = {
     Type = "RenderableFieldlinesSequence",
-    SourceFolder = asset.resource("data"),
+    SourceFolder = asset.resource("data_single"),
     InputFileType = "Json",
     -- Show the fieldlines at all times in the scene, not only the specific time step
     ShowAtAllTimes = true
   },
   GUI = {
-    Name = "RenderableFieldlinesSequence - JSON",
-    Path = "/Examples",
-    Description = "Static JSON fieldlines with B and density quantities."
+    Name = "RenderableFieldlinesSequence - JSON (single file)",
+    Path = "/Examples"
   }
 }
 
