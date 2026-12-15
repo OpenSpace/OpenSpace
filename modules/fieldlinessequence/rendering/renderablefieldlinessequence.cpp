@@ -453,7 +453,7 @@ namespace {
                 // Optional ranges for quantities that will be set if the quantity is
                 // selected in the UI. The default quantity and range is automatically
                 // stored in this list.
-                std::optional<std::vector<QuantityRange>> ranges;
+                std::optional<std::vector<QuantityRange>> mappedRanges;
             };
             std::optional<Value> value [[codegen::Info(ValueFilterInfo)]];
         };
@@ -849,9 +849,9 @@ RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& diction
         quantityTemp = vParams.quantity;
         _initialRange = vParams.range;
 
-        if (vParams.ranges.has_value()) {
+        if (vParams.mappedRanges.has_value()) {
             using QuantityRange = Parameters::Filter::Value::QuantityRange;
-            for (const QuantityRange& quantityRange : *vParams.ranges) {
+            for (const QuantityRange& quantityRange : *vParams.mappedRanges) {
                 _configuredRangeOptions.push_back({
                     .key = quantityRange.key,
                     .range = quantityRange.range

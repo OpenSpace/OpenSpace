@@ -18,7 +18,7 @@ local Fieldlines = {
         Enabled = true,
         -- Configure the default ranges to use for the B and density quantities.
         -- Select B or density in the value filter to use its corresponding range
-        Ranges = {
+        MappedRanges = {
           { Key = 0, Range = { 0.6, 0.8 } },
           { Key = "density", Range = { 2.7, 3.8 } }
         }
