@@ -145,7 +145,10 @@ namespace {
     const PropertyOwner::PropertyOwnerInfo BoundsFilterInfo = {
         "SpatialBounds",
         "Spatial Bounds",
-        "Settings for filtering the field lines based on spatial bounds (XYZ or radial)."
+        "Settings for filtering the field lines based on spatial bounds (XYZ or radial). "
+        "Units depend on the simulation model: Earth radii for BATSRUS, astronomical "
+        "units for ENLIL, and solar radii for PFSS. For other models, units depend on "
+        "the configured distance scale."
     };
 
     constexpr BoolPropertyInfo UseBoundsFilterInfo = {
@@ -287,7 +290,8 @@ namespace {
     constexpr IntPropertyInfo AnimatedFlowParticleSizeInfo = {
         .identifier = "ParticleSize",
         .name = "Particle size",
-        .description = "Size of the moving particles.",
+        .description = "Size of the moving particles, given as number of samples along "
+            "the fieldline.",
         .visibility = Visibility::User,
         .defaults = {
             .value = 5,
@@ -298,7 +302,8 @@ namespace {
     constexpr IntPropertyInfo AnimatedFlowParticleSpacingInfo = {
         .identifier = "ParticleSpacing",
         .name = "Particle spacing",
-        .description = "Spacing in between particles.",
+        .description = "Spacing between particles, given as number of samples along "
+            "the fieldline.",
         .visibility = Visibility::User,
         .defaults = {
             .value = 60,
@@ -309,7 +314,8 @@ namespace {
     constexpr IntPropertyInfo AnimatedFlowSpeedInfo = {
         .identifier = "Speed",
         .name = "Speed",
-        .description = "Speed of the animated flow.",
+        .description = "Speed of the animated flow, given as number of fieldline samples "
+            "per second.",
         .visibility = Visibility::User,
         .defaults = {
             .value = 20,
