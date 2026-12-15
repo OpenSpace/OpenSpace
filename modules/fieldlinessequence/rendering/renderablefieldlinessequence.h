@@ -211,7 +211,7 @@ private:
 
     private:
         struct QuantityColorMapping {
-            std::variant<std::string, int> quantity;
+            std::variant<std::string, int> key;
             std::filesystem::path path;
             DataRange range;
         };
@@ -262,7 +262,7 @@ private:
 
     private:
         struct QuantityRangeOption {
-            std::string key;
+            std::variant<std::string, int> key;
             DataRange range;
         };
         std::vector<QuantityRangeOption> _configuredRangeOptions;

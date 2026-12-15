@@ -47,11 +47,11 @@ local batsrusVelocityColormap = transferFunctions .. "batsrus_velocity.txt"
 local batsrusTopologyColormap = transferFunctions .. "batsrus_topology.txt"
 
 local colorMappings = {
-  { Quantity = 0, Path = batsrusTemperatureColormap, Range = { 0, 100000000 } },
-  { Quantity = 1, Path = batsrusDensityColormap, Range = { 0, 60 } },
-  { Quantity = 2, Path = batsrusCurrentColormap, Range = { -0.015, 0.015 } },
-  { Quantity = 3, Path = batsrusVelocityColormap, Range = { 150, 900 } },
-  { Quantity = 4, Path = batsrusTopologyColormap, Range = { 0, 3 } }
+  { Key = 0, Path = batsrusTemperatureColormap, Range = { 0, 100000000 } },
+  { Key = 1, Path = batsrusDensityColormap, Range = { 0, 60 } },
+  { Key = 2, Path = batsrusCurrentColormap, Range = { -0.015, 0.015 } },
+  { Key = 3, Path = batsrusVelocityColormap, Range = { 150, 900 } },
+  { Key = 4, Path = batsrusTopologyColormap, Range = { 0, 3 } }
 }
 
 local InteractionSphere = 6380000  -- A value slightly bigger than earth radius

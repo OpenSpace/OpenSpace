@@ -35,7 +35,7 @@ local Fieldlines = {
       Quantity = 0,
       QuantityColorMappings = {
         {
-          Quantity = 0,
+          Key = 0,
           Path = asset.resource("transferfunctions/density-fieldlines.txt")
         }
       },

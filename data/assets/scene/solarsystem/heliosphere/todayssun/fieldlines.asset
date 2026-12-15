@@ -44,8 +44,8 @@ local WSA_62_fieldlinesSCS = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity & solar wind speed
       QuantityColorMappings = {
-        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
-        { Quantity = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
+        { Key = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
+        { Key = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
       }
     }
   },
@@ -84,8 +84,8 @@ local WSA_62_fieldlinesOI = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity & solar wind speed
       QuantityColorMappings = {
-        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
-        { Quantity = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
+        { Key = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
+        { Key = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
       }
     },
   },
@@ -124,7 +124,7 @@ local WSA_62_fieldlinesIO = {
       Method = "By Quantity",
       Quantity = 0, -- Open/closed lines
       QuantityColorMappings = {
-        { Quantity = 0, Path = opennessColormap, Range = { 0.0, 2.0 } }
+        { Key = 0, Path = opennessColormap, Range = { 0.0, 2.0 } }
       }
     },
   },
@@ -163,8 +163,8 @@ local WSA_62_fieldlinesEarth = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity
       QuantityColorMappings = {
-        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { 0.0, 1.0 } },
-        { Quantity = 1, Path = subEarthLevelColormap, Range = { 0.0, 2.0 } }
+        { Key = 0, Path = windSpeedPolarityColormap, Range = { 0.0, 1.0 } },
+        { Key = 1, Path = subEarthLevelColormap, Range = { 0.0, 2.0 } }
       }
     },
   },

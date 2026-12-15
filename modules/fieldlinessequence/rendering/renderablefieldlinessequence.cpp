@@ -384,8 +384,8 @@ namespace {
             std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
 
             struct QuantityColorMapping {
-                // Exact quantity name or zero-based index of the quantity to color.
-                std::variant<std::string, int> quantity;
+                // Exact quantity name or zero-based index of the quantity to color
+                std::variant<std::string, int> key;
                 // Path to the transfer function for this quantity.
                 std::filesystem::path path;
                 // Optional color range; defaults to the range observed in the data.
@@ -438,8 +438,8 @@ namespace {
                 std::optional<glm::vec2> range;
 
                 struct QuantityRange {
-                    // The key for the quantity to use for value filtering.
-                    std::string key;
+                    // Exact quantity name or zero-based index of the quantity to filter
+                    std::variant<std::string, int> key;
 
                     // An optional value range to use when this quantity is selected.
                     std::optional<glm::vec2> range;
@@ -576,7 +576,7 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
                 if (std::ranges::any_of(
                     _configuredColorMappings,
                     [&mapping](const QuantityColorMapping& m) {
-                        return m.quantity == mapping.quantity;
+                        return m.key == mapping.key;
                     }
                 )) {
                     throw RuntimeError("Duplicate color mappings for the same quantity");
@@ -589,7 +589,7 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
                 }
 
                 _configuredColorMappings.push_back({
-                    .quantity = mapping.quantity,
+                    .key = mapping.key,
                     .path = mapping.path,
                     .range = mapping.range
                 });
@@ -651,7 +651,7 @@ void RenderableFieldlinesSequence::Color::initializeColorMappings(
 
     for (const QuantityColorMapping& mapping : _configuredColorMappings) {
         size_t index = 0;
-        if (const std::string* name = std::get_if<std::string>(&mapping.quantity)) {
+        if (const std::string* name = std::get_if<std::string>(&mapping.key)) {
             const auto it = std::ranges::find(quantityNames, *name);
             if (it == quantityNames.end()) {
                 LWARNING(std::format(
@@ -662,7 +662,7 @@ void RenderableFieldlinesSequence::Color::initializeColorMappings(
             index = static_cast<size_t>(std::distance(quantityNames.begin(), it));
         }
         else {
-            const int configuredIndex = std::get<int>(mapping.quantity);
+            const int configuredIndex = std::get<int>(mapping.key);
             if (configuredIndex < 0 ||
                 static_cast<size_t>(configuredIndex) >= quantityNames.size())
             {
@@ -943,18 +943,33 @@ void RenderableFieldlinesSequence::ValueFilter::initializeRanges(
     }
 
     for (const QuantityRangeOption& option : _configuredRangeOptions) {
-        const auto quantityIter = std::ranges::find(quantityNames, option.key);
-        if (quantityIter == quantityNames.end()) {
-            LWARNING(std::format(
-                "Could not find quantity '{}' for a configured value filter range",
-                option.key
-            ));
-            continue;
+        size_t index = 0;
+        if (const std::string* name = std::get_if<std::string>(&option.key)) {
+            const auto quantityIter = std::ranges::find(quantityNames, *name);
+            if (quantityIter == quantityNames.end()) {
+                LWARNING(std::format(
+                    "Could not find quantity '{}' for a configured value filter range",
+                    *name
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(
+                std::distance(quantityNames.begin(), quantityIter)
+            );
         }
-
-        const size_t index = static_cast<size_t>(
-            std::distance(quantityNames.begin(), quantityIter)
-        );
+        else {
+            const int configuredIndex = std::get<int>(option.key);
+            if (configuredIndex < 0 ||
+                static_cast<size_t>(configuredIndex) >= quantityNames.size())
+            {
+                LWARNING(std::format(
+                    "Invalid quantity index {} for a configured value filter range",
+                    configuredIndex
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(configuredIndex);
+        }
         _storedRanges[index] = option.range;
     }
 }
@@ -1692,7 +1707,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     glm::vec4 flowColor = _animatedFlow.color;
     flowColor.a *= _animatedFlow.opacity();
 
-    // Animated flow / particles.
+    // Animated flow / particles
     _shaderProgram->setUniform("flowColor", flowColor);
     _shaderProgram->setUniform("usingParticles", _animatedFlow.enabled);
     _shaderProgram->setUniform("particleSize", _animatedFlow.particleSize);

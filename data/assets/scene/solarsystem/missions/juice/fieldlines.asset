@@ -25,7 +25,7 @@ local GanymedeMagnetosphere = {
       MinMaxRange = { 0, 10000 },
       QuantityColorMappings = {
         {
-          Quantity = 0,
+          Key = 0,
           Path = asset.resource("CMR-illuminance2.txt"),
           Range = { 62.556353386366766, 1665.5534182835445 }
         }
