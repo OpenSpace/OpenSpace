@@ -14,7 +14,7 @@ local Fieldlines = {
     -- Show the fieldlines at all times in the scene, not only the specific time step
     ShowAtAllTimes = true,
     Filter = {
-      Value = {
+      ValueFilter = {
         Enabled = true,
         -- Configure the default ranges to use for the B and density quantities.
         -- Select B or density in the value filter to use its corresponding range

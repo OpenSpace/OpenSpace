@@ -275,7 +275,7 @@ private:
             const std::vector<DataRange>& dataRanges,
             const DatasetBounds& datasetBounds);
 
-        ValueFilter value;
+        ValueFilter valueFilter;
         BoundsFilter bounds;
     } _filter;
 

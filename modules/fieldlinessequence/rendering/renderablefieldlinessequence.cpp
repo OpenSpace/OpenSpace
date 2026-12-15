@@ -214,7 +214,7 @@ namespace {
     };
 
     const PropertyOwner::PropertyOwnerInfo ValueFilterInfo = {
-        "Value",
+        "ValueFilter",
         "Value Filter",
         "Settings for filtering the field lines based on a quantity value."
     };
@@ -230,7 +230,7 @@ namespace {
     };
 
     constexpr Vec2PropertyInfo ValueRangeInfo = {
-        .identifier = "ValueRange",
+        .identifier = "Range",
         .name = "Value range",
         .description = "Lower and upper limit of the valid value range. The available "
         "range is based on the loaded data for the selected quantity.",
@@ -434,7 +434,7 @@ namespace {
             };
             std::optional<Bounds> spatialBounds [[codegen::Info(BoundsFilterInfo)]];
 
-            struct Value {
+            struct ValueFilter {
                 std::optional<bool> enabled [[codegen::Info(UseValueFilterInfo)]];
 
                 // Key of the quantity to select by default.
@@ -455,7 +455,7 @@ namespace {
                 // stored in this list.
                 std::optional<std::vector<QuantityRange>> mappedRanges;
             };
-            std::optional<Value> value [[codegen::Info(ValueFilterInfo)]];
+            std::optional<ValueFilter> valueFilter [[codegen::Info(ValueFilterInfo)]];
         };
         std::optional<Filter> filter [[codegen::Info(FilterInfo)]];
 
@@ -843,14 +843,14 @@ RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& diction
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    if (p.filter.has_value() && p.filter->value.has_value()) {
-        const Parameters::Filter::Value& vParams = *p.filter->value;
+    if (p.filter.has_value() && p.filter->valueFilter.has_value()) {
+        const Parameters::Filter::ValueFilter& vParams = *p.filter->valueFilter;
         enabled = vParams.enabled.value_or(enabled);
         quantityTemp = vParams.quantity;
         _initialRange = vParams.range;
 
         if (vParams.mappedRanges.has_value()) {
-            using QuantityRange = Parameters::Filter::Value::QuantityRange;
+            using QuantityRange = Parameters::Filter::ValueFilter::QuantityRange;
             for (const QuantityRange& quantityRange : *vParams.mappedRanges) {
                 _configuredRangeOptions.push_back({
                     .key = quantityRange.key,
@@ -896,10 +896,10 @@ RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary,
                                              const std::vector<DataRange>& dataRanges,
                                              const DatasetBounds& datasetBounds)
     : PropertyOwner(FilterInfo)
-    , value(dictionary, dataRanges)
+    , valueFilter(dictionary, dataRanges)
     , bounds(dictionary, datasetBounds)
 {
-    addPropertySubOwner(value);
+    addPropertySubOwner(valueFilter);
     addPropertySubOwner(bounds);
 }
 
@@ -1266,7 +1266,7 @@ void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& s
             }
         }
     }
-    _filter.value.updateFilterRange();
+    _filter.valueFilter.updateFilterRange();
     _color.updateRange();
 }
 
@@ -1475,7 +1475,7 @@ void RenderableFieldlinesSequence::firstUpdate() {
 
     for (size_t i = 0; i < quantities.size(); i++) {
         _color.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
-        _filter.value.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
+        _filter.valueFilter.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
     _color.initializeColorMappings(extraNamesVec);
     if (!quantities.empty()) {
@@ -1484,8 +1484,8 @@ void RenderableFieldlinesSequence::firstUpdate() {
     }
 
     int quantityIndex = 0;
-    if (_filter.value.quantityTemp.has_value()) {
-        const std::string& name = *_filter.value.quantityTemp;
+    if (_filter.valueFilter.quantityTemp.has_value()) {
+        const std::string& name = *_filter.valueFilter.quantityTemp;
         const auto quantityIter = std::ranges::find(extraNamesVec, name);
         if (quantityIter == extraNamesVec.end()) {
             LWARNING(std::format(
@@ -1500,10 +1500,10 @@ void RenderableFieldlinesSequence::firstUpdate() {
         }
     }
     if (!quantities.empty()) {
-        _filter.value.quantity.setValue(quantityIndex);
+        _filter.valueFilter.quantity.setValue(quantityIndex);
     }
-    _filter.value.initializeRanges(extraNamesVec);
-    _filter.value.updateFilterRange();
+    _filter.valueFilter.initializeRanges(extraNamesVec);
+    _filter.valueFilter.updateFilterRange();
 
     if (std::filesystem::exists(_color.colormapPath.value())) {
         _color.transferFunction =
@@ -1519,7 +1519,7 @@ void RenderableFieldlinesSequence::firstUpdate() {
     }
 
     _color.shouldUpdateBuffer = true;
-    _filter.value.isDirty = true;
+    _filter.valueFilter.isDirty = true;
 
     _isFirstLoad = false;
 }
@@ -1619,7 +1619,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
 
         _hasQuantityBuffer = state.nExtraQuantities() > 0;
         _color.shouldUpdateBuffer = true;
-        _filter.value.isDirty = true;
+        _filter.valueFilter.isDirty = true;
     }
 
     if (_color.shouldUpdateBuffer) {
@@ -1650,9 +1650,9 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         _color.shouldUpdateBuffer = false;
     }
 
-    if (_filter.value.isDirty) {
+    if (_filter.valueFilter.isDirty) {
         const FieldlinesState& state = _files[_activeIndex].state;
-        const int index = _filter.value.quantity.value();
+        const int index = _filter.valueFilter.quantity.value();
         bool success = false;
         std::vector<float> quantities;
         if (index >= 0 && static_cast<size_t>(index) < state.nExtraQuantities()) {
@@ -1676,7 +1676,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
         else {
             glDisableVertexArrayAttrib(_vao, 2);
         }
-        _filter.value.isDirty = false;
+        _filter.valueFilter.isDirty = false;
     }
 }
 
@@ -1706,7 +1706,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     const bool colorByQuantity = _hasQuantityBuffer &&
         _color.method == std::to_underlying(ColorMethod::ByQuantity);
 
-    const bool useMasking = _filter.value.enabled && _hasQuantityBuffer;
+    const bool useMasking = _filter.valueFilter.enabled && _hasQuantityBuffer;
 
     _shaderProgram->setUniform(
         "colorMethod",
@@ -1727,7 +1727,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     }
 
     if (useMasking) {
-        _shaderProgram->setUniform("maskingRange", _filter.value.range.value());
+        _shaderProgram->setUniform("maskingRange", _filter.valueFilter.range.value());
     }
 
     _shaderProgram->setUniform("domainLimR", _filter.bounds.r.value() * _scalingFactor);
