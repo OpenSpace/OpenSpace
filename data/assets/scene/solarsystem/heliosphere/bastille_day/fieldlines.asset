@@ -33,8 +33,11 @@ local Fieldlines = {
     ShowAtAllTimes = false,
     Color = {
       Quantity = 0,
-      TablePaths = {
-        asset.resource("transferfunctions/density-fieldlines.txt")
+      QuantityColorMappings = {
+        {
+          Quantity = 0,
+          Path = asset.resource("transferfunctions/density-fieldlines.txt")
+        }
       },
       MinMaxRange = { 0, 1000000 }
     }

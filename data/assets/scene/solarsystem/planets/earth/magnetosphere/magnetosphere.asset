@@ -34,8 +34,9 @@ local EarthMagnetosphere = {
     Color = {
       Method = "By Quantity",
       Quantity = 4, -- speed
-      TableRanges = { { 50, 300 } },
-      TablePaths = { transferFunction },
+      QuantityColorMappings = {
+        { Quantity = 4, Path = transferFunction, Range = { 50, 300 } }
+      },
       UniformColor = { 1.0, 0.725, 0.75, 0.8 }
     }
   },

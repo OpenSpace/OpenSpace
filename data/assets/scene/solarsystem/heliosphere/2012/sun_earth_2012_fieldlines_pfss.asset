@@ -35,9 +35,9 @@ local DarkSun = {
   IsLocal = false
 }
 
-local pfssTransitionColorTable = transferFunctions .. "pfss_transition.txt"
-local pfssTopologyColorTable = transferFunctions .. "pfss_topology.txt"
-local pfssBsignColorTable = transferFunctions .. "pfss_bsign.txt"
+local pfssTransitionColormap = transferFunctions .. "pfss_transition.txt"
+local pfssTopologyColormap = transferFunctions .. "pfss_topology.txt"
+local pfssBsignColormap = transferFunctions .. "pfss_bsign.txt"
 
 local PFSSPaths = {
   SolarSoft = fieldlineData .. "leilas_solar_soft/"
@@ -56,13 +56,9 @@ local PFSS = {
     ShowAtAllTimes = true,
     Color = {
       UniformColor = { 0.35, 0.51, 0.875, 0.22 },
-      TablePaths = {
-        pfssTopologyColorTable,
-        pfssBsignColorTable
-      },
-      TableRanges = {
-        { 0, 2 },
-        { -1, 1 }
+      QuantityColorMappings = {
+        { Quantity = 0, Path = pfssTopologyColormap, Range = { 0, 2 } },
+        { Quantity = 1, Path = pfssBsignColormap, Range = { -1, 1 } }
       }
     },
     FlowEnabled = true,

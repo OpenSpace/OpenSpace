@@ -384,13 +384,16 @@ namespace {
 
             std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
 
-            // A list of paths to transferfunction .txt files containing color tables
-            // used for colorizing the fieldlines according to different parameters.
-            std::optional<std::vector<std::filesystem::path>> colorTablePaths;
-
-            // Ranges for which their corresponding parameters values will be colorized by.
-            // Should be entered as min value, max value.
-            std::optional<std::vector<glm::vec2>> colorTableRanges;
+            struct QuantityColorMapping {
+                // Exact quantity name or zero-based index of the quantity to color.
+                std::variant<std::string, int> quantity;
+                // Path to the transfer function for this quantity.
+                std::filesystem::path path;
+                // Optional color range; defaults to the range observed in the data.
+                std::optional<glm::vec2> range;
+            };
+            // Transfer functions and optional ranges for individual quantities.
+            std::optional<std::vector<QuantityColorMapping>> quantityColorMappings;
 
             std::optional<glm::vec2> minMaxRange [[codegen::Info(ColorMinMaxInfo)]];
         };
@@ -543,124 +546,177 @@ Documentation RenderableFieldlinesSequence::Documentation() {
     );
 }
 
-RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary)
+RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
+                                           const std::vector<DataRange>& dataRanges)
     : PropertyOwner(ColorInfo)
     , method(ColorMethodInfo)
     , quantity(ColorQuantityInfo)
     , selectedRange(ColorMinMaxInfo)
-    , colorTablePath(ColorTablePathInfo)
+    , colormapPath(ColorTablePathInfo)
     , uniformColor(ColorUniformInfo)
+    , _dataRanges(dataRanges)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    uniformColor = p.color.value_or(uniformColor);
+    if (p.color.has_value()) {
+        const Parameters::Color& c = *p.color;
+        uniformColor = c.uniformColor.value_or(uniformColor);
+        quantityTemp = c.quantity.value_or(quantityTemp);
+        _minMaxRange = c.minMaxRange;
+        if (c.quantityColorMappings.has_value()) {
+            for (const Parameters::Color::QuantityColorMapping& mapping :
+                 *c.quantityColorMappings)
+            {
+                if (std::ranges::any_of(
+                    _configuredColorMappings,
+                    [&mapping](const QuantityColorMapping& m) {
+                        return m.quantity == mapping.quantity;
+                    }
+                )) {
+                    throw RuntimeError("Duplicate color mappings for the same quantity");
+                }
+
+                if (!std::filesystem::exists(mapping.path)) {
+                    throw RuntimeError(std::format(
+                        "Color table path '{}' is not a valid file", mapping.path
+                    ));
+                }
+
+                _configuredColorMappings.push_back({
+                    .quantity = mapping.quantity,
+                    .path = mapping.path,
+                    .range = mapping.range
+                });
+            }
+        }
+    }
     uniformColor.setViewOption(Property::ViewOptions::Color);
     addProperty(uniformColor);
 
     method.addOption(std::to_underlying(ColorMethod::Uniform), "Uniform");
     method.addOption(std::to_underlying(ColorMethod::ByQuantity), "By Quantity");
-    if (p.colorMethod.has_value()) {
-        method = std::to_underlying(codegen::map<ColorMethod>(*p.colorMethod));
-    }
-    else {
-        method = std::to_underlying(ColorMethod::Uniform);
+    if (p.color.has_value() && p.color->method.has_value()) {
+        method = std::to_underlying(codegen::map<ColorMethod>(*p.color->method));
     }
     addProperty(method);
 
-    quantity.onChange([this]() {
-        if (colorTablePaths.empty()) {
-            return;
-        }
-        shouldUpdateBuffer = true;
-        // Note that we do not need to set _selectedColorRange in the constructor, due to
-        // this onChange being declared before firstupdate() function that sets
-        // _colorQuantity
-        if (quantity < static_cast<int>(colorTableRanges.size())) {
-            selectedRange = colorTableRanges[quantity];
-        }
-        // If fewer data ranges are given than there are parameters in the data, use the
-        // first range.
-        // @TODO (2025-06-10, elon) We should use a better structure for providing the
-        // data, since this creates discrepancy for which range belongs to which parameter
-        else {
-            selectedRange = colorTableRanges[0];
-        }
-
-        if (quantity < static_cast<int>(colorTablePaths.size())) {
-            colorTablePath = colorTablePaths[quantity].string();
-        }
-        else {
-            colorTablePath = colorTablePaths[0].string();
-        }
-    });
-
-    quantityTemp = p.colorQuantity.value_or(quantityTemp);
+    quantity.onChange([this]() { updateSelection(); });
     addProperty(quantity);
 
-    if (p.colorMinMaxRange.has_value()) {
-        selectedRange.setMinValue(glm::vec2(p.colorMinMaxRange->x));
-        selectedRange.setMaxValue(glm::vec2(p.colorMinMaxRange->y));
-    }
-
-    if (p.colorTableRanges.has_value()) {
-        colorTableRanges = *p.colorTableRanges;
-        if (quantityTemp < static_cast<int>(colorTableRanges.size()) &&
-            quantityTemp >= 0)
-        {
-            selectedRange = colorTableRanges[quantityTemp];
-        }
-        else {
-            selectedRange = colorTableRanges[0];
-        }
-    }
-    else {
-        colorTableRanges.push_back(glm::vec2(0.f, 1.f));
-        selectedRange = glm::vec2(0.f, 1.f);
-    }
-
-    // This is to save the changes done in the gui for when you switch between options
+    selectedRange = glm::vec2(0.f, 1.f);
     selectedRange.onChange([this]() {
-        if (quantity < static_cast<int>(colorTableRanges.size())) {
-            colorTableRanges[quantity] = selectedRange;
+        const int index = quantity;
+        // Save changes done in the UI so they stay when switching back to this option
+        if (!_isUpdatingRangeInternally && index >= 0 &&
+            static_cast<size_t>(index) < _storedRanges.size())
+        {
+            _storedRanges[index] = selectedRange.value();
+            updateRange();
         }
     });
 
     selectedRange.setViewOption(Property::ViewOptions::MinMaxRange);
     addProperty(selectedRange);
 
-    if (p.colorTablePaths.has_value()) {
-        for (const std::filesystem::path& path : *p.colorTablePaths) {
-            if (!std::filesystem::exists(path)) {
-                throw RuntimeError(std::format(
-                    "Color table path '{}' is not a valid file", path
-                ));
-            }
-            colorTablePaths.emplace_back(path);
-        }
-    }
-    if (!p.colorTablePaths.has_value() || colorTablePaths.empty()) {
-        colorTablePaths.emplace_back(
-            FieldlinesSequenceModule::DefaultTransferFunctionFile
-        );
-    }
-
-    colorTablePath.onChange([this]() {
-        if (std::filesystem::exists(colorTablePath.value())) {
-            transferFunction =
-                std::make_unique<TransferFunction>(colorTablePath.value());
+    colormapPath.onChange([this]() {
+        if (std::filesystem::exists(colormapPath.value())) {
+            transferFunction = std::make_unique<TransferFunction>(colormapPath.value());
         }
         else {
             LERROR(std::format(
                 "Invalid path '{}' to transfer function. Please enter new path",
-                colorTablePath.value()
+                colormapPath.value()
             ));
         }
     });
-    colorTablePath = FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
-    addProperty(colorTablePath);
+    colormapPath = FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
+    addProperty(colormapPath);
 }
 
-RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dictionary)
+void RenderableFieldlinesSequence::Color::initializeColorMappings(
+                                            const std::vector<std::string>& quantityNames)
+{
+    _colorTablePaths.assign(
+        quantityNames.size(),
+        FieldlinesSequenceModule::DefaultTransferFunctionFile
+    );
+    _storedRanges.assign(quantityNames.size(), std::nullopt);
+    std::vector<bool> hasMapping(quantityNames.size(), false);
+
+    for (const QuantityColorMapping& mapping : _configuredColorMappings) {
+        size_t index = 0;
+        if (const std::string* name = std::get_if<std::string>(&mapping.quantity)) {
+            const auto it = std::ranges::find(quantityNames, *name);
+            if (it == quantityNames.end()) {
+                LWARNING(std::format(
+                    "Could not find quantity '{}' for a configured color mapping", *name
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(std::distance(quantityNames.begin(), it));
+        }
+        else {
+            const int configuredIndex = std::get<int>(mapping.quantity);
+            if (configuredIndex < 0 ||
+                static_cast<size_t>(configuredIndex) >= quantityNames.size())
+            {
+                LWARNING(std::format(
+                    "Invalid quantity index {} for a configured color mapping",
+                    configuredIndex
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(configuredIndex);
+        }
+        if (hasMapping[index]) {
+            throw RuntimeError(std::format(
+                "Duplicate color mappings for quantity '{}'", quantityNames[index]
+            ));
+        }
+        hasMapping[index] = true;
+        _colorTablePaths[index] = mapping.path;
+        _storedRanges[index] = mapping.range;
+    }
+}
+
+void RenderableFieldlinesSequence::Color::updateRange() {
+    const int index = quantity;
+    if (index < 0 || static_cast<size_t>(index) >= _storedRanges.size()) {
+        return;
+    }
+    const size_t i = static_cast<size_t>(index);
+    const DataRange dataRange =
+        i < _dataRanges.size() ? _dataRanges[i] : std::nullopt;
+    const glm::vec2 value = _storedRanges[i].value_or(
+        dataRange.value_or(glm::vec2(0.f, 1.f))
+    );
+    glm::vec2 bounds = _minMaxRange.value_or(
+        dataRange.value_or(glm::vec2(-5000.f, 5000.f))
+    );
+    if (dataRange.has_value()) {
+        bounds.x = std::min(bounds.x, dataRange->x);
+        bounds.y = std::max(bounds.y, dataRange->y);
+    }
+    selectedRange.setMinValue(glm::vec2(std::min({ bounds.x, value.x, value.y })));
+    selectedRange.setMaxValue(glm::vec2(std::max({ bounds.y, value.x, value.y })));
+    _isUpdatingRangeInternally = true;
+    selectedRange = value;
+    _isUpdatingRangeInternally = false;
+}
+
+void RenderableFieldlinesSequence::Color::updateSelection() {
+    const int index = quantity;
+    if (index < 0 || static_cast<size_t>(index) >= _colorTablePaths.size()) {
+        return;
+    }
+    shouldUpdateBuffer = true;
+    updateRange();
+    colormapPath = _colorTablePaths[index].string();
+}
+
+RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(
+                                                      const Dictionary& dictionary,
+                                                      const DatasetBounds& datasetBounds)
     : PropertyOwner(BoundsFilterInfo)
     , enabled(UseBoundsFilterInfo)
     , x(BoundsXInfo)
@@ -668,6 +724,7 @@ RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dicti
     , z(BoundsZInfo)
     , r(BoundsRInfo)
     , reset(ResetBoundsInfo)
+    , _datasetBounds(datasetBounds)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -719,15 +776,15 @@ RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dicti
     addProperty(r);
 
     reset.onChange([this]() {
-        glm::vec2 boundsX = glm::vec2(_datasetBoundsMin.x, _datasetBoundsMax.x);
-        glm::vec2 boundsY = glm::vec2(_datasetBoundsMin.y, _datasetBoundsMax.y);
-        glm::vec2 boundsZ = glm::vec2(_datasetBoundsMin.z, _datasetBoundsMax.z);
-        glm::vec2 boundsR = glm::vec2(0.f, static_cast<float>(_datasetMaxRadius));
+        glm::vec2 boundsX = glm::vec2(_datasetBounds.min.x, _datasetBounds.max.x);
+        glm::vec2 boundsY = glm::vec2(_datasetBounds.min.y, _datasetBounds.max.y);
+        glm::vec2 boundsZ = glm::vec2(_datasetBounds.min.z, _datasetBounds.max.z);
+        glm::vec2 boundsR = glm::vec2(0.f, static_cast<float>(_datasetBounds.maxRadius));
 
-        x = _hasDatasetBounds ? boundsX : BoundsXInfo.defaults.value;
-        y = _hasDatasetBounds ? boundsY : BoundsYInfo.defaults.value;
-        z = _hasDatasetBounds ? boundsZ : BoundsZInfo.defaults.value;
-        r = _hasDatasetBounds ? boundsR : BoundsRInfo.defaults.value;
+        x = _datasetBounds.hasBounds ? boundsX : BoundsXInfo.defaults.value;
+        y = _datasetBounds.hasBounds ? boundsY : BoundsYInfo.defaults.value;
+        z = _datasetBounds.hasBounds ? boundsZ : BoundsZInfo.defaults.value;
+        r = _datasetBounds.hasBounds ? boundsR : BoundsRInfo.defaults.value;
         _xEdited = false;
         _yEdited = false;
         _zEdited = false;
@@ -736,48 +793,7 @@ RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dicti
     addProperty(reset);
 }
 
-void RenderableFieldlinesSequence::BoundsFilter::updateRangesFromData(
-                                                             const FieldlinesState& state,
-                                                                              float scale)
-{
-    if (!std::isfinite(scale) || scale <= 0.f) {
-        return;
-    }
-
-    bool boundsChanged = false;
-
-    for (const glm::vec3& position : state.vertexPositions()) {
-        const glm::dvec3 point = glm::dvec3(position) / static_cast<double>(scale);
-        const double radius = glm::length(point);
-        constexpr double limit = std::numeric_limits<float>::max();
-        if (!std::isfinite(point.x) || !std::isfinite(point.y) ||
-            !std::isfinite(point.z) || !std::isfinite(radius) || radius > limit)
-        {
-            continue;
-        }
-
-        if (!_hasDatasetBounds) {
-            _datasetBoundsMin = point;
-            _datasetBoundsMax = point;
-            _hasDatasetBounds = true;
-            boundsChanged = true;
-        }
-        else {
-            const glm::dvec3 minimum = glm::min(_datasetBoundsMin, point);
-            const glm::dvec3 maximum = glm::max(_datasetBoundsMax, point);
-            boundsChanged = boundsChanged || minimum != _datasetBoundsMin ||
-                maximum != _datasetBoundsMax;
-            _datasetBoundsMin = minimum;
-            _datasetBoundsMax = maximum;
-        }
-        boundsChanged = boundsChanged || radius > _datasetMaxRadius;
-        _datasetMaxRadius = std::max(_datasetMaxRadius, radius);
-    }
-
-    if (!boundsChanged) {
-        return;
-    }
-
+void RenderableFieldlinesSequence::BoundsFilter::updateRangesFromData() {
     const auto updateRange = [](Vec2Property& property, glm::vec2 range, bool edited) {
         const glm::vec2 v = property.value();
         const float min = edited ? std::min({ range.x, v.x, v.y }) : range.x;
@@ -790,18 +806,24 @@ void RenderableFieldlinesSequence::BoundsFilter::updateRangesFromData(
     };
 
     _isUpdatingFromData = true;
-    updateRange(x, glm::vec2(_datasetBoundsMin.x, _datasetBoundsMax.x), _xEdited);
-    updateRange(y, glm::vec2(_datasetBoundsMin.y, _datasetBoundsMax.y), _yEdited);
-    updateRange(z, glm::vec2(_datasetBoundsMin.z, _datasetBoundsMax.z), _zEdited);
-    updateRange(r, glm::vec2(0.f, static_cast<float>(_datasetMaxRadius)), _rEdited);
+    updateRange(x, glm::vec2(_datasetBounds.min.x, _datasetBounds.max.x), _xEdited);
+    updateRange(y, glm::vec2(_datasetBounds.min.y, _datasetBounds.max.y), _yEdited);
+    updateRange(z, glm::vec2(_datasetBounds.min.z, _datasetBounds.max.z), _zEdited);
+    updateRange(
+        r,
+        glm::vec2(0.f, static_cast<float>(_datasetBounds.maxRadius)),
+        _rEdited
+    );
     _isUpdatingFromData = false;
 }
 
-RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& dictionary)
+RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& dictionary,
+                                                 const std::vector<DataRange>& dataRanges)
     : PropertyOwner(ValueFilterInfo)
     , enabled(UseValueFilterInfo)
     , quantity(ValueQuantityInfo)
     , range(ValueRangeInfo)
+    , _dataRanges(dataRanges)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
@@ -839,6 +861,7 @@ RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& diction
             return;
         }
         const int index = quantity.value();
+        // Save changes done in the UI so they stay when switching back to this option
         if (index >= 0) {
             if (static_cast<size_t>(index) >= _storedRanges.size()) {
                 _storedRanges.resize(static_cast<size_t>(index) + 1);
@@ -853,10 +876,12 @@ RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& diction
     updateFilterRange();
 }
 
-RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary)
+RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary,
+                                             const std::vector<DataRange>& dataRanges,
+                                             const DatasetBounds& datasetBounds)
     : PropertyOwner(FilterInfo)
-    , value(dictionary)
-    , bounds(dictionary)
+    , value(dictionary, dataRanges)
+    , bounds(dictionary, datasetBounds)
 {
     addPropertySubOwner(value);
     addPropertySubOwner(bounds);
@@ -893,31 +918,6 @@ RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
 
     speed = p.flowSpeed.value_or(speed);
     addProperty(speed);
-}
-
-void RenderableFieldlinesSequence::ValueFilter::updateRangesFromData(
-                                                             const FieldlinesState& state)
-{
-    const std::vector<std::vector<float>>& quantities = state.extraQuantities();
-    if (_dataRanges.size() < quantities.size()) {
-        _dataRanges.resize(quantities.size());
-    }
-    for (size_t index = 0; index < quantities.size(); index++) {
-        for (float value : quantities[index]) {
-            if (!std::isfinite(value)) {
-                continue;
-            }
-            if (!_dataRanges[index].has_value()) {
-                _dataRanges[index] = glm::vec2(value);
-            }
-            else {
-                glm::vec2& dataRange = *_dataRanges[index];
-                dataRange.x = std::min(dataRange.x, value);
-                dataRange.y = std::max(dataRange.y, value);
-            }
-        }
-    }
-    updateFilterRange();
 }
 
 void RenderableFieldlinesSequence::ValueFilter::initializeRanges(
@@ -958,12 +958,10 @@ void RenderableFieldlinesSequence::ValueFilter::updateFilterRange() {
 
     const size_t selectedIndex = static_cast<size_t>(index);
 
-    const std::optional<glm::vec2> dataRange =
-        selectedIndex < _dataRanges.size() ?
+    const DataRange dataRange = selectedIndex < _dataRanges.size() ?
         _dataRanges[selectedIndex] : std::nullopt;
 
-    const std::optional<glm::vec2> savedRange =
-        selectedIndex < _storedRanges.size() ?
+    const DataRange savedRange = selectedIndex < _storedRanges.size() ?
         _storedRanges[selectedIndex] : std::nullopt;
 
     const glm::vec2 minMax = dataRange.value_or(glm::vec2(-5000.f, 5000.f));
@@ -980,8 +978,8 @@ void RenderableFieldlinesSequence::ValueFilter::updateFilterRange() {
 RenderableFieldlinesSequence::RenderableFieldlinesSequence(
                                                       const Dictionary& dictionary)
     : Renderable(dictionary)
-    , _color(dictionary)
-    , _filter(dictionary)
+    , _color(dictionary, _dataRanges)
+    , _filter(dictionary, _dataRanges, _datasetBounds)
     , _flow(dictionary)
     , _useAdditiveBlending(ColorUseABlendingInfo)
     , _lineWidth(LineWidthInfo)
@@ -1141,8 +1139,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     extraMagVars
                 );
                 if (success) {
-                    _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                    _filter.value.updateRangesFromData(file.state);
+                    updateRangesFromData(file.state);
                 }
             }
             break;
@@ -1152,16 +1149,14 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     file.path.string(), _model, _scalingFactor
                 );
                 if (success) {
-                    _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                    _filter.value.updateRangesFromData(file.state);
+                    updateRangesFromData(file.state);
                 }
             }
             break;
         case SourceFileType::Osfls:
             for (File& file : _files) {
                 loadFile(file);
-                _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-                _filter.value.updateRangesFromData(file.state);
+                updateRangesFromData(file.state);
             }
             break;
         default:
@@ -1177,6 +1172,64 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
         }
     }
     std::ranges::sort(_files, std::ranges::less{}, &File::timestamp);
+}
+
+void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& state) {
+    bool boundsChanged = false;
+    if (std::isfinite(_scalingFactor) && _scalingFactor > 0.f) {
+        for (const glm::vec3& position : state.vertexPositions()) {
+            const glm::dvec3 point = glm::dvec3(position) /
+                static_cast<double>(_scalingFactor);
+            const double radius = glm::length(point);
+            constexpr double limit = std::numeric_limits<float>::max();
+            if (!std::isfinite(point.x) || !std::isfinite(point.y) ||
+                !std::isfinite(point.z) || !std::isfinite(radius) || radius > limit)
+            {
+                continue;
+            }
+
+            if (!_datasetBounds.hasBounds) {
+                _datasetBounds.min = point;
+                _datasetBounds.max = point;
+                _datasetBounds.hasBounds = true;
+                boundsChanged = true;
+            }
+            else {
+                const glm::dvec3 minimum = glm::min(_datasetBounds.min, point);
+                const glm::dvec3 maximum = glm::max(_datasetBounds.max, point);
+                boundsChanged = boundsChanged || minimum != _datasetBounds.min ||
+                    maximum != _datasetBounds.max;
+                _datasetBounds.min = minimum;
+                _datasetBounds.max = maximum;
+            }
+            boundsChanged = boundsChanged || radius > _datasetBounds.maxRadius;
+            _datasetBounds.maxRadius = std::max(_datasetBounds.maxRadius, radius);
+        }
+    }
+    if (boundsChanged) {
+        _filter.bounds.updateRangesFromData();
+    }
+    const std::vector<std::vector<float>>& quantities = state.extraQuantities();
+    if (_dataRanges.size() < quantities.size()) {
+        _dataRanges.resize(quantities.size());
+    }
+    for (size_t index = 0; index < quantities.size(); index++) {
+        for (float value : quantities[index]) {
+            if (!std::isfinite(value)) {
+                continue;
+            }
+            if (!_dataRanges[index].has_value()) {
+                _dataRanges[index] = glm::vec2(value);
+            }
+            else {
+                glm::vec2& dataRange = *_dataRanges[index];
+                dataRange.x = std::min(dataRange.x, value);
+                dataRange.y = std::max(dataRange.y, value);
+            }
+        }
+    }
+    _filter.value.updateFilterRange();
+    _color.updateRange();
 }
 
 void RenderableFieldlinesSequence::initialize() {
@@ -1386,7 +1439,9 @@ void RenderableFieldlinesSequence::firstUpdate() {
         _color.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
         _filter.value.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
+    _color.initializeColorMappings(extraNamesVec);
     _color.quantity.setValue(_color.quantityTemp);
+    _color.updateSelection();
 
     int quantityIndex = 0;
     if (_filter.value.quantityTemp.has_value()) {
@@ -1408,24 +1463,17 @@ void RenderableFieldlinesSequence::firstUpdate() {
     _filter.value.initializeRanges(extraNamesVec);
     _filter.value.updateFilterRange();
 
-    if (_color.quantity < static_cast<int>(_color.colorTablePaths.size())) {
-        _color.colorTablePath = _color.colorTablePaths[_color.quantity].string();
-    }
-    else {
-        _color.colorTablePath = _color.colorTablePaths[0].string();
-    }
-
-    if (std::filesystem::exists(_color.colorTablePath.value())) {
+    if (std::filesystem::exists(_color.colormapPath.value())) {
         _color.transferFunction =
-            std::make_unique<TransferFunction>(_color.colorTablePath.value());
+            std::make_unique<TransferFunction>(_color.colormapPath.value());
     }
     else {
         LWARNING("Invalid path to transfer function, please enter new path");
-        _color.colorTablePath =
+        _color.colormapPath =
             FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
 
         _color.transferFunction =
-            std::make_unique<TransferFunction>(_color.colorTablePath.stringValue());
+            std::make_unique<TransferFunction>(_color.colormapPath.stringValue());
     }
 
     _color.shouldUpdateBuffer = true;
@@ -1496,8 +1544,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             // If LoadingType is StaticLoading all files will be Loaded would be optimal
             // if loading of next file would happen in the background
             loadFile(file);
-            _filter.bounds.updateRangesFromData(file.state, _scalingFactor);
-            _filter.value.updateRangesFromData(file.state);
+            updateRangesFromData(file.state);
             _isLoadingStateFromDisk = false;
             file.status = File::FileStatus::Loaded;
             file.timestamp = extractTriggerTimeFromFilename(file.path);

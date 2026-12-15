@@ -22,9 +22,14 @@ local GanymedeMagnetosphere = {
     Color = {
       Method = "By Quantity",
       Quantity = 0,
-      TableRanges = { { 62.556353386366766, 1665.5534182835445} },
       MinMaxRange = { 0, 10000 },
-      TablePaths = { asset.resource("CMR-illuminance2.txt") },
+      QuantityColorMappings = {
+        {
+          Quantity = 0,
+          Path = asset.resource("CMR-illuminance2.txt"),
+          Range = { 62.556353386366766, 1665.5534182835445 }
+        }
+      },
       UniformColor = { 1.0, 0.725, 0.75, 0.8 }
     },
     ParticleSpacing = 42.0,

@@ -40,18 +40,18 @@ local LoopBatsrus = {
   IsLocal = false
 }
 
-local batsrusTemperatureColorTable = transferFunctions .. "batsrus_temperature.txt"
-local batsrusDensityColorTable = transferFunctions .. "batsrus_density.txt"
-local batsrusCurrentColorTable = transferFunctions .. "batsrus_current2.txt"
-local batsrusVelocityColorTable = transferFunctions .. "batsrus_velocity.txt"
-local batsrusTopologyColorTable = transferFunctions .. "batsrus_topology.txt"
+local batsrusTemperatureColormap = transferFunctions .. "batsrus_temperature.txt"
+local batsrusDensityColormap = transferFunctions .. "batsrus_density.txt"
+local batsrusCurrentColormap = transferFunctions .. "batsrus_current2.txt"
+local batsrusVelocityColormap = transferFunctions .. "batsrus_velocity.txt"
+local batsrusTopologyColormap = transferFunctions .. "batsrus_topology.txt"
 
-local colorRanges = {
-  { 0, 100000000 },
-  { 0, 60 },
-  { -0.015, 0.015 },
-  { 150, 900 },
-  { 0, 3 }
+local colorMappings = {
+  { Quantity = 0, Path = batsrusTemperatureColormap, Range = { 0, 100000000 } },
+  { Quantity = 1, Path = batsrusDensityColormap, Range = { 0, 60 } },
+  { Quantity = 2, Path = batsrusCurrentColormap, Range = { -0.015, 0.015 } },
+  { Quantity = 3, Path = batsrusVelocityColormap, Range = { 150, 900 } },
+  { Quantity = 4, Path = batsrusTopologyColormap, Range = { 0, 3 } }
 }
 
 local InteractionSphere = 6380000  -- A value slightly bigger than earth radius
@@ -70,14 +70,7 @@ local BatsrusJ12OpenClosed = {
       Method = "By Quantity",
       Quantity = 0, -- Temperature
       UniformColor = { 0.7, 0.4, 0.0, 0.6 },
-      TablePaths = {
-        batsrusTemperatureColorTable,
-        batsrusDensityColorTable,
-        batsrusCurrentColorTable,
-        batsrusVelocityColorTable,
-        batsrusTopologyColorTable
-      },
-      TableRanges = colorRanges
+      QuantityColorMappings = colorMappings
     },
     Filter = {
       Value = {
@@ -107,14 +100,7 @@ local BatsrusJ12FlowLines = {
       Method = "By Quantity",
       Quantity = 3, -- Velocity
       UniformColor = { 0.7, 0.4, 0.0, 0.12 },
-      TablePaths = {
-        batsrusTemperatureColorTable,
-        batsrusDensityColorTable,
-        batsrusCurrentColorTable,
-        batsrusVelocityColorTable,
-        batsrusTopologyColorTable
-      },
-      TableRanges = colorRanges
+      QuantityColorMappings = colorMappings
     }
   },
   GUI = {
@@ -135,14 +121,7 @@ local BatsrusAsherStaticSeedsFlowLines = {
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
     Color = {
-      TablePaths = {
-        batsrusTemperatureColorTable,
-        batsrusDensityColorTable,
-        batsrusCurrentColorTable,
-        batsrusVelocityColorTable,
-        batsrusTopologyColorTable
-      },
-      TableRanges = colorRanges
+      QuantityColorMappings = colorMappings
     }
   },
   GUI = {

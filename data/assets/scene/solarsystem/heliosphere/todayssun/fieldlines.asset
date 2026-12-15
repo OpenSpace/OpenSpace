@@ -9,10 +9,10 @@ local transferFunctions = asset.resource({
 })
 
 
-local windSpeedPolarityColorTable = transferFunctions .. "polarity_spec.txt"
-local subEarthLevelColorTable = transferFunctions .. "subearth_spec.txt"
-local currentSheetColorTable = transferFunctions .. "currentsheet_spec.txt"
-local opennessColorTable = transferFunctions .."openness_spec.txt"
+local windSpeedPolarityColormap = transferFunctions .. "polarity_spec.txt"
+local subEarthLevelColormap = transferFunctions .. "subearth_spec.txt"
+local currentSheetColormap = transferFunctions .. "currentsheet_spec.txt"
+local opennessColormap = transferFunctions .."openness_spec.txt"
 
 local infoURL = "https://iswa.ccmc.gsfc.nasa.gov/api/info?dataID="
 local dataURL = "https://iswa.ccmc.gsfc.nasa.gov/api/between?dataID="
@@ -43,13 +43,9 @@ local WSA_62_fieldlinesSCS = {
     Color = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity & solar wind speed
-      TablePaths = {
-        windSpeedPolarityColorTable,
-        currentSheetColorTable
-      },
-      TableRanges = {
-        { -1.0, 1.0 },
-        { 0.0, 1.0 }
+      QuantityColorMappings = {
+        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
+        { Quantity = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
       }
     }
   },
@@ -87,13 +83,9 @@ local WSA_62_fieldlinesOI = {
     Color = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity & solar wind speed
-      TablePaths = {
-        windSpeedPolarityColorTable,
-        currentSheetColorTable
-      },
-      TableRanges = {
-        { -1.0, 1.0 },
-        { 0.0, 1.0 }
+      QuantityColorMappings = {
+        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { -1.0, 1.0 } },
+        { Quantity = 1, Path = currentSheetColormap, Range = { 0.0, 1.0 } }
       }
     },
   },
@@ -131,11 +123,8 @@ local WSA_62_fieldlinesIO = {
     Color = {
       Method = "By Quantity",
       Quantity = 0, -- Open/closed lines
-      TablePaths = {
-        opennessColorTable
-      },
-      TableRanges = {
-        { 0.0, 2.0 }
+      QuantityColorMappings = {
+        { Quantity = 0, Path = opennessColormap, Range = { 0.0, 2.0 } }
       }
     },
   },
@@ -173,13 +162,9 @@ local WSA_62_fieldlinesEarth = {
     Color = {
       Method = "By Quantity",
       Quantity = 0, -- Polarity
-      TablePaths = {
-        windSpeedPolarityColorTable,
-        subEarthLevelColorTable
-      },
-      TableRanges = {
-        { 0.0, 1.0 },
-        { 0.0, 2.0 }
+      QuantityColorMappings = {
+        { Quantity = 0, Path = windSpeedPolarityColormap, Range = { 0.0, 1.0 } },
+        { Quantity = 1, Path = subEarthLevelColormap, Range = { 0.0, 2.0 } }
       }
     },
   },

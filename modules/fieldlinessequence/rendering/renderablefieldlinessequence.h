@@ -43,6 +43,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace openspace {
@@ -94,12 +95,15 @@ public:
     };
 
 private:
+    using DataRange = std::optional<glm::vec2>;
+
     void setModelDependentConstants();
 
     int updateActiveIndex(double currentTime);
 
     void staticallyLoadFiles(const std::optional<std::filesystem::path>& seed,
         const std::optional<std::string>& traceVariable);
+    void updateRangesFromData(const FieldlinesState& state);
 
     std::deque<File> _files;
 
@@ -164,8 +168,19 @@ private:
     /// OpenGL Vertex Buffer Object containing the vertex positions
     GLuint _vboPosition = 0;
 
+    // Value ranges for the dataset columns, used for coloring and filtering
+    std::vector<DataRange> _dataRanges;
+
+    // Spatial bounds for the dataset
+    struct DatasetBounds {
+        bool hasBounds = false;
+        glm::dvec3 min = glm::dvec3(0.0);
+        glm::dvec3 max = glm::dvec3(0.0);
+        double maxRadius = 0.0;
+    } _datasetBounds;
+
     struct Color : public PropertyOwner {
-        explicit Color(const Dictionary& dictionary);
+        Color(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges);
 
         /// Uniform/transfer function/topology?
         OptionProperty method;
@@ -174,29 +189,42 @@ private:
         OptionProperty quantity;
         /// Used to save property for later initialization, because firstUpdate needs to
         /// run first, to populate _colorQuantity with options
-        int quantityTemp;
+        int quantityTemp = 0;
 
         /// Color table/transfer function selected min and max range
         Vec2Property selectedRange;
 
         /// Color table/transfer function for "By Quantity" coloring
-        StringProperty colorTablePath;
+        StringProperty colormapPath;
 
         /// Uniform Field Line Color
         Vec4Property uniformColor;
-
-        /// Paths to color tables. One for each 'extraQuantity'
-        std::vector<std::filesystem::path> colorTablePaths;
-        std::vector<glm::vec2> colorTableRanges;
 
         bool shouldUpdateBuffer = false;
 
         /// Transfer function used to color lines when _pColorMethod is set to BY_QUANTITY
         std::unique_ptr<TransferFunction> transferFunction;
+
+        void initializeColorMappings(const std::vector<std::string>& quantityNames);
+        void updateRange();
+        void updateSelection();
+
+    private:
+        struct QuantityColorMapping {
+            std::variant<std::string, int> quantity;
+            std::filesystem::path path;
+            DataRange range;
+        };
+        std::vector<QuantityColorMapping> _configuredColorMappings;
+        std::vector<std::filesystem::path> _colorTablePaths;
+        std::vector<DataRange> _storedRanges;
+        const std::vector<DataRange>& _dataRanges;
+        DataRange _minMaxRange;
+        bool _isUpdatingRangeInternally = false;
     } _color;
 
     struct BoundsFilter : public PropertyOwner {
-        explicit BoundsFilter(const Dictionary& dictionary);
+        BoundsFilter(const Dictionary& dictionary, const DatasetBounds& datasetBounds);
 
         BoolProperty enabled;
         Vec2Property x;
@@ -205,17 +233,13 @@ private:
         Vec2Property r;
         TriggerProperty reset;
 
-        void updateRangesFromData(const FieldlinesState& state, float scale);
+        void updateRangesFromData();
 
     private:
-        // Variables to keep track of the bounds in the dataset
-        bool _hasDatasetBounds = false;
-        glm::dvec3 _datasetBoundsMin = glm::dvec3(0.0);
-        glm::dvec3 _datasetBoundsMax = glm::dvec3(0.0);
-        double _datasetMaxRadius = 0.0;
+        const DatasetBounds& _datasetBounds;
+        bool _isUpdatingFromData = false;
 
         // Keep configured or user-edited bounds when the dataset bounds change
-        bool _isUpdatingFromData = false;
         bool _xEdited = false;
         bool _yEdited = false;
         bool _zEdited = false;
@@ -223,7 +247,8 @@ private:
     };
 
     struct ValueFilter : public PropertyOwner {
-        explicit ValueFilter(const Dictionary& dictionary);
+        ValueFilter(const Dictionary& dictionary,
+            const std::vector<DataRange>& dataRanges);
 
         BoolProperty enabled;
         OptionProperty quantity;
@@ -232,30 +257,31 @@ private:
         std::optional<std::string> quantityTemp;
         bool isDirty = false;
 
-        void updateRangesFromData(const FieldlinesState& state);
         void initializeRanges(const std::vector<std::string>& quantityNames);
         void updateFilterRange();
 
     private:
         struct QuantityRangeOption {
             std::string key;
-            std::optional<glm::vec2> range;
+            DataRange range;
         };
         std::vector<QuantityRangeOption> _configuredRangeOptions;
-        std::optional<glm::vec2> _initialRange;
+        DataRange _initialRange;
 
         // Stored ranges to use when switching quantity, from configured options in asset
-        std::vector<std::optional<glm::vec2>> _storedRanges;
+        std::vector<DataRange> _storedRanges;
 
-        // Ranges from the dataset (used for min/max)
-        std::vector<std::optional<glm::vec2>> _dataRanges;
+        const std::vector<DataRange>& _dataRanges;
 
         // Keep track if range is being updated by user or by option switch
         bool _isUpdatingRangeInternally = false;
     };
 
     struct Filter : public PropertyOwner {
-        explicit Filter(const Dictionary& dictionary);
+        Filter(const Dictionary& dictionary,
+            const std::vector<DataRange>& dataRanges,
+            const DatasetBounds& datasetBounds);
+
         ValueFilter value;
         BoundsFilter bounds;
     } _filter;
