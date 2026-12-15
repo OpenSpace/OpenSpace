@@ -61,12 +61,14 @@ local PFSS = {
         { Quantity = 1, Path = pfssBsignColormap, Range = { -1, 1 } }
       }
     },
-    FlowEnabled = true,
-    ReversedFlow = true,
-    FlowColor = { 1, 0.9, 1, 0.74 },
-    ParticleSize = 5,
-    ParticleSpacing = 250,
-    FlowSpeed = 75,
+    AnimatedFlow = {
+      Enabled = true,
+      Reversed = true,
+      Color = { 1, 0.9, 1, 0.74 },
+      ParticleSize = 5,
+      ParticleSpacing = 250,
+      Speed = 75
+    },
   },
   GUI = {
     Name = "Fieldlines PFSS",

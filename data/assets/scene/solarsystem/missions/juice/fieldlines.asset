@@ -32,9 +32,11 @@ local GanymedeMagnetosphere = {
       },
       UniformColor = { 1.0, 0.725, 0.75, 0.8 }
     },
-    ParticleSpacing = 42.0,
-    ParticleSize = 30.0,
-    FlowColor = { 1.0, 1.0, 1.0, 0.1 }
+    AnimatedFlow = {
+      ParticleSpacing = 42.0,
+      ParticleSize = 30.0,
+      Color = { 1.0, 1.0, 1.0, 0.1 }
+    }
   },
   GUI = {
     Name = "Ganymede Magnetosphere",

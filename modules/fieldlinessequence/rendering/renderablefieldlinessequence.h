@@ -286,20 +286,20 @@ private:
         BoundsFilter bounds;
     } _filter;
 
-    struct Flow : public PropertyOwner, public Fadeable {
-        explicit Flow(const Dictionary& dictionary);
+    struct AnimatedFlow : public PropertyOwner, public Fadeable {
+        explicit AnimatedFlow(const Dictionary& dictionary);
         BoolProperty enabled;
         /// Simulated particles' color
         Vec4Property color;
         /// Size of simulated flow particles
         IntProperty particleSize;
-        /// Size of simulated flow particles
+        /// Spacing between simulated flow particles
         IntProperty particleSpacing;
-        /// Toggle flow direction [FORWARDS/BACKWARDS]
+        /// Toggle flow direction (forwards/backwards)
         BoolProperty reversed;
         /// Speed of simulated flow
         IntProperty speed;
-    } _flow;
+    } _animatedFlow;
 
     BoolProperty _useAdditiveBlending;
     /// Line width for the line rendering part

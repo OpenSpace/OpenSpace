@@ -245,26 +245,25 @@ namespace {
         .visibility = Visibility::AdvancedUser
     };
 
-    const PropertyOwner::PropertyOwnerInfo FlowInfo = {
-        "Flow",
-        "Flow",
-        "Toggles the rendering of moving particles along the field lines. This can for "
-        "example be used to illustrate magnetic flow."
+    const PropertyOwner::PropertyOwnerInfo AnimatedFlowInfo = {
+        "AnimatedFlow",
+        "Animated Flow",
+        "Settings for the animated simulated flow along the field lines."
     };
 
-    constexpr BoolPropertyInfo FlowEnabledInfo = {
+    constexpr BoolPropertyInfo AnimatedFlowEnabledInfo = {
         .identifier = "Enabled",
-        .name = "Flow enabled",
-        .description = "Enable/disable the moving flow particles along the lines.",
+        .name = "Animated flow enabled",
+        .description = "Enable/disable the animated simulated flow along the lines.",
         .visibility = Visibility::NoviceUser,
         .defaults = {
             .value = false
         }
     };
 
-    constexpr Vec4PropertyInfo FlowColorInfo = {
-        .identifier = "FlowColor",
-        .name = "Flow color",
+    constexpr Vec4PropertyInfo AnimatedFlowColorInfo = {
+        .identifier = "Color",
+        .name = "Animated flow color",
         .description = "Color of particles flow direction indication. This is only used "
             "if the uniform color method for the lines is used. Otherwise, the particle "
             "color will also be based on the color mapping.",
@@ -275,17 +274,17 @@ namespace {
         }
     };
 
-    constexpr BoolPropertyInfo FlowReversedInfo = {
-        .identifier = "ReversedFlow",
-        .name = "Reversed flow",
-        .description = "Toggle to make the flow move in the opposite direction.",
+    constexpr BoolPropertyInfo AnimatedFlowReversedInfo = {
+        .identifier = "Reversed",
+        .name = "Reversed animated flow",
+        .description = "Toggle to make the animated flow move in the opposite direction.",
         .visibility = Visibility::User,
         .defaults = {
             .value = false
         }
     };
 
-    constexpr IntPropertyInfo FlowParticleSizeInfo = {
+    constexpr IntPropertyInfo AnimatedFlowParticleSizeInfo = {
         .identifier = "ParticleSize",
         .name = "Particle size",
         .description = "Size of the moving particles.",
@@ -296,7 +295,7 @@ namespace {
         }
     };
 
-    constexpr IntPropertyInfo FlowParticleSpacingInfo = {
+    constexpr IntPropertyInfo AnimatedFlowParticleSpacingInfo = {
         .identifier = "ParticleSpacing",
         .name = "Particle spacing",
         .description = "Spacing in between particles.",
@@ -307,10 +306,10 @@ namespace {
         }
     };
 
-    constexpr IntPropertyInfo FlowSpeedInfo = {
-        .identifier = "FlowSpeed",
+    constexpr IntPropertyInfo AnimatedFlowSpeedInfo = {
+        .identifier = "Speed",
         .name = "Speed",
-        .description = "Speed of the flow.",
+        .description = "Speed of the animated flow.",
         .visibility = Visibility::User,
         .defaults = {
             .value = 20,
@@ -399,18 +398,25 @@ namespace {
         };
         std::optional<Color> color [[codegen::Info(ColorInfo)]];
 
-        std::optional<bool> flowEnabled [[codegen::Info(FlowEnabledInfo)]];
+        struct AnimatedFlow {
+            std::optional<bool> enabled
+                [[codegen::Info(AnimatedFlowEnabledInfo)]];
 
-        std::optional<glm::vec4> flowColor
-            [[codegen::Info(FlowColorInfo), codegen::color()]];
+            std::optional<glm::vec4> color
+                [[codegen::Info(AnimatedFlowColorInfo), codegen::color()]];
 
-        std::optional<bool> reversedFlow [[codegen::Info(FlowReversedInfo)]];
+            std::optional<int> particleSize
+                [[codegen::Info(AnimatedFlowParticleSizeInfo)]];
 
-        std::optional<int> particleSize [[codegen::Info(FlowParticleSizeInfo)]];
+            std::optional<int> particleSpacing
+                [[codegen::Info(AnimatedFlowParticleSpacingInfo)]];
 
-        std::optional<int> particleSpacing [[codegen::Info(FlowParticleSpacingInfo)]];
+            std::optional<bool> reversed
+                [[codegen::Info(AnimatedFlowReversedInfo)]];
 
-        std::optional<int> flowSpeed [[codegen::Info(FlowSpeedInfo)]];
+            std::optional<int> speed [[codegen::Info(AnimatedFlowSpeedInfo)]];
+        };
+        std::optional<AnimatedFlow> animatedFlow [[codegen::Info(AnimatedFlowInfo)]];
 
         struct Filter {
             struct Bounds {
@@ -887,36 +893,40 @@ RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary,
     addPropertySubOwner(bounds);
 }
 
-RenderableFieldlinesSequence::Flow::Flow(const Dictionary& dictionary)
-    : PropertyOwner(FlowInfo)
-    , enabled(FlowEnabledInfo)
-    , color(FlowColorInfo)
-    , particleSize(FlowParticleSizeInfo)
-    , particleSpacing(FlowParticleSpacingInfo)
-    , reversed(FlowReversedInfo)
-    , speed(FlowSpeedInfo)
+RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(
+    const Dictionary& dictionary)
+    : PropertyOwner(AnimatedFlowInfo)
+    , enabled(AnimatedFlowEnabledInfo)
+    , color(AnimatedFlowColorInfo)
+    , particleSize(AnimatedFlowParticleSizeInfo)
+    , particleSpacing(AnimatedFlowParticleSpacingInfo)
+    , reversed(AnimatedFlowReversedInfo)
+    , speed(AnimatedFlowSpeedInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
     addProperty(Fadeable::_fade);
 
-    enabled = p.flowEnabled.value_or(enabled);
-    addProperty(enabled);
+    if (p.animatedFlow.has_value()) {
+        const Parameters::AnimatedFlow& animatedFlow = *p.animatedFlow;
+        enabled = animatedFlow.enabled.value_or(enabled);
+        reversed = animatedFlow.reversed.value_or(reversed);
+        color = animatedFlow.color.value_or(color);
+        particleSize = animatedFlow.particleSize.value_or(particleSize);
+        particleSpacing = animatedFlow.particleSpacing.value_or(particleSpacing);
+        speed = animatedFlow.speed.value_or(speed);
+    }
 
-    reversed = p.reversedFlow.value_or(reversed);
+    addProperty(enabled);
     addProperty(reversed);
 
-    color = p.flowColor.value_or(color);
     color.setViewOption(Property::ViewOptions::Color);
     addProperty(color);
 
-    particleSize = p.particleSize.value_or(particleSize);
     addProperty(particleSize);
 
-    particleSpacing = p.particleSpacing.value_or(particleSpacing);
     addProperty(particleSpacing);
 
-    speed = p.flowSpeed.value_or(speed);
     addProperty(speed);
 }
 
@@ -980,7 +990,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(
     : Renderable(dictionary)
     , _color(dictionary, _dataRanges)
     , _filter(dictionary, _dataRanges, _datasetBounds)
-    , _flow(dictionary)
+    , _animatedFlow(dictionary)
     , _useAdditiveBlending(ColorUseABlendingInfo)
     , _lineWidth(LineWidthInfo)
     , _jumpToStart(TimeJumpButtonInfo)
@@ -1107,7 +1117,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(
 
     addPropertySubOwner(_color);
     addPropertySubOwner(_filter);
-    addPropertySubOwner(_flow);
+    addPropertySubOwner(_animatedFlow);
 }
 
 void RenderableFieldlinesSequence::staticallyLoadFiles(
@@ -1267,7 +1277,7 @@ void RenderableFieldlinesSequence::setModelDependentConstants() {
             _scalingFactor = ReToMeter;
             break;
         case Model::Enlil:
-            _flow.reversed = true;
+            _animatedFlow.reversed = true;
             _scalingFactor = AuToMeter;
             break;
         case Model::Pfss:
@@ -1678,18 +1688,19 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     _shaderProgram->setUniform("domainLimY", _filter.bounds.y.value() * _scalingFactor);
     _shaderProgram->setUniform("domainLimZ", _filter.bounds.z.value() * _scalingFactor);
 
-    glm::vec4 flowColor = _flow.color;
-    flowColor.a *= _flow.opacity();
+    glm::vec4 flowColor = _animatedFlow.color;
+    flowColor.a *= _animatedFlow.opacity();
 
-    // Flow / Particles
+    // Animated flow / particles.
     _shaderProgram->setUniform("flowColor", flowColor);
-    _shaderProgram->setUniform("usingParticles", _flow.enabled);
-    _shaderProgram->setUniform("particleSize", _flow.particleSize);
-    _shaderProgram->setUniform("particleSpacing", _flow.particleSpacing);
-    _shaderProgram->setUniform("particleSpeed", _flow.speed);
+    _shaderProgram->setUniform("usingParticles", _animatedFlow.enabled);
+    _shaderProgram->setUniform("particleSize", _animatedFlow.particleSize);
+    _shaderProgram->setUniform("particleSpacing", _animatedFlow.particleSpacing);
+    _shaderProgram->setUniform("particleSpeed", _animatedFlow.speed);
     _shaderProgram->setUniform(
         "time",
-        global::windowDelegate->applicationTime() * (_flow.reversed ? -1 : 1)
+        global::windowDelegate->applicationTime() *
+            (_animatedFlow.reversed ? -1 : 1)
     );
 
     _shaderProgram->setUniform("opacity", opacity());
