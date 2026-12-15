@@ -393,7 +393,7 @@ namespace {
                 // Exact quantity name or zero-based index of the quantity to color.
                 std::variant<std::string, int> key;
                 // Path to the transfer function for this quantity.
-                std::filesystem::path path;
+                std::optional<std::filesystem::path> path;
                 // Optional color range; defaults to the range observed in the data.
                 std::optional<glm::vec2> range;
             };
@@ -588,9 +588,11 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
                     throw RuntimeError("Duplicate color mappings for the same quantity");
                 }
 
-                if (!std::filesystem::exists(mapping.path)) {
+                if (mapping.path.has_value() &&
+                    !std::filesystem::exists(*mapping.path))
+                {
                     throw RuntimeError(std::format(
-                        "Color table path '{}' is not a valid file", mapping.path
+                        "Color table path '{}' is not a valid file", *mapping.path
                     ));
                 }
 
@@ -686,7 +688,9 @@ void RenderableFieldlinesSequence::Color::initializeColorMappings(
             ));
         }
         hasMapping[index] = true;
-        _colorTablePaths[index] = mapping.path;
+        if (mapping.path.has_value()) {
+            _colorTablePaths[index] = *mapping.path;
+        }
         _storedRanges[index] = mapping.range;
     }
 }

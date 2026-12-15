@@ -212,7 +212,7 @@ private:
     private:
         struct QuantityColorMapping {
             std::variant<std::string, int> key;
-            std::filesystem::path path;
+            std::optional<std::filesystem::path> path;
             DataRange range;
         };
         std::vector<QuantityColorMapping> _configuredColorMappings;
