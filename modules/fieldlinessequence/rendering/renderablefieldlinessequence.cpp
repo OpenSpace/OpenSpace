@@ -1478,8 +1478,10 @@ void RenderableFieldlinesSequence::firstUpdate() {
         _filter.value.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
     _color.initializeColorMappings(extraNamesVec);
-    _color.quantity.setValue(_color.quantityTemp);
-    _color.updateSelection();
+    if (!quantities.empty()) {
+        _color.quantity.setValue(_color.quantityTemp);
+        _color.updateSelection();
+    }
 
     int quantityIndex = 0;
     if (_filter.value.quantityTemp.has_value()) {
@@ -1497,7 +1499,9 @@ void RenderableFieldlinesSequence::firstUpdate() {
             );
         }
     }
-    _filter.value.quantity.setValue(quantityIndex);
+    if (!quantities.empty()) {
+        _filter.value.quantity.setValue(quantityIndex);
+    }
     _filter.value.initializeRanges(extraNamesVec);
     _filter.value.updateFilterRange();
 
@@ -1613,15 +1617,19 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             GL_NONE_BIT
         );
 
+        _hasQuantityBuffer = state.nExtraQuantities() > 0;
         _color.shouldUpdateBuffer = true;
         _filter.value.isDirty = true;
     }
 
     if (_color.shouldUpdateBuffer) {
         const FieldlinesState& state = _files[_activeIndex].state;
+        const int index = _color.quantity.value();
         bool success = false;
-        const std::vector<float>& quantities =
-            state.extraQuantity(_color.quantity, success);
+        std::vector<float> quantities;
+        if (index >= 0 && static_cast<size_t>(index) < state.nExtraQuantities()) {
+            quantities = state.extraQuantity(static_cast<size_t>(index), success);
+        }
 
         if (success) {
             glEnableVertexArrayAttrib(_vao, 1);
@@ -1635,19 +1643,21 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 quantities.data(),
                 GL_NONE_BIT
             );
-
-            _color.shouldUpdateBuffer = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 1);
         }
+        _color.shouldUpdateBuffer = false;
     }
 
     if (_filter.value.isDirty) {
         const FieldlinesState& state = _files[_activeIndex].state;
+        const int index = _filter.value.quantity.value();
         bool success = false;
-        const std::vector<float>& quantities =
-            state.extraQuantity(_filter.value.quantity.value(), success);
+        std::vector<float> quantities;
+        if (index >= 0 && static_cast<size_t>(index) < state.nExtraQuantities()) {
+            quantities = state.extraQuantity(static_cast<size_t>(index), success);
+        }
 
         if (success) {
             glEnableVertexArrayAttrib(_vao, 2);
@@ -1662,12 +1672,11 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 quantities.data(),
                 GL_NONE_BIT
             );
-
-            _filter.value.isDirty = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 2);
         }
+        _filter.value.isDirty = false;
     }
 }
 
@@ -1694,12 +1703,22 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
         data.camera.sgctInternal.projectionMatrix() * glm::mat4(modelViewMat)
     );
 
-    _shaderProgram->setUniform("colorMethod", _color.method);
+    const bool colorByQuantity = _hasQuantityBuffer &&
+        _color.method == std::to_underlying(ColorMethod::ByQuantity);
+
+    const bool useMasking = _filter.value.enabled && _hasQuantityBuffer;
+
+    _shaderProgram->setUniform(
+        "colorMethod",
+        std::to_underlying(
+            colorByQuantity ? ColorMethod::ByQuantity : ColorMethod::Uniform
+        )
+    );
     _shaderProgram->setUniform("lineColor", _color.uniformColor);
     _shaderProgram->setUniform("usingDomain", _filter.bounds.enabled);
-    _shaderProgram->setUniform("usingMasking", _filter.value.enabled);
+    _shaderProgram->setUniform("usingMasking", useMasking);
 
-    if (_color.method == std::to_underlying(ColorMethod::ByQuantity)) {
+    if (colorByQuantity) {
         _color.transferFunction->update();
         opengl::TextureUnit textureUnit;
         textureUnit.bind(_color.transferFunction->texture());
@@ -1707,7 +1726,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
         _shaderProgram->setUniform("selectedColorRange", _color.selectedRange);
     }
 
-    if (_filter.value.enabled) {
+    if (useMasking) {
         _shaderProgram->setUniform("maskingRange", _filter.value.range.value());
     }
 

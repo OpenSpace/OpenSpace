@@ -182,28 +182,21 @@ private:
     struct Color : public PropertyOwner {
         Color(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges);
 
-        /// Uniform/transfer function/topology?
         OptionProperty method;
 
-        /// Index of the extra quantity to color lines by
+        // Method: By Quantity
         OptionProperty quantity;
+        Vec2Property selectedRange;
+        StringProperty colormapPath;
         /// Used to save property for later initialization, because firstUpdate needs to
         /// run first, to populate _colorQuantity with options
         int quantityTemp = 0;
+        std::unique_ptr<TransferFunction> transferFunction;
 
-        /// Color table/transfer function selected min and max range
-        Vec2Property selectedRange;
-
-        /// Color table/transfer function for "By Quantity" coloring
-        StringProperty colormapPath;
-
-        /// Uniform Field Line Color
+        // Method: Uniform
         Vec4Property uniformColor;
 
         bool shouldUpdateBuffer = false;
-
-        /// Transfer function used to color lines when _pColorMethod is set to BY_QUANTITY
-        std::unique_ptr<TransferFunction> transferFunction;
 
         void initializeColorMappings(const std::vector<std::string>& quantityNames);
         void updateRange();
@@ -308,6 +301,7 @@ private:
     TriggerProperty _jumpToStart;
     BoolProperty _saveDownloadsOnShutdown;
 
+    bool _hasQuantityBuffer = false;
     bool _isFirstLoad = true;
 };
 
