@@ -1239,7 +1239,9 @@ void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& s
     }
     if (boundsChanged) {
         _filter.bounds.updateRangesFromData();
-        setBoundingSphere(_datasetBounds.maxRadius);
+        setBoundingSphere(
+            _datasetBounds.maxRadius * static_cast<double>(_scalingFactor)
+        );
     }
     const std::vector<std::vector<float>>& quantities = state.extraQuantities();
     if (_dataRanges.size() < quantities.size()) {
