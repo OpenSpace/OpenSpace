@@ -1,0 +1,28 @@
+-- JSON Fieldlines Sequence
+-- This example loads fieldlines from a sequence of JSON files, where the shown set of
+-- lines change based on the timestamp. Each file corresponds to a specific timestamp.
+--
+-- Use the trigger property "Jump to start of sequence" to set the time to the beginning
+-- of the sequence.
+
+local Fieldlines = {
+  Identifier = "RenderableFieldlinesSequence_JsonExample",
+  Renderable = {
+    Type = "RenderableFieldlinesSequence",
+    SourceFolder = asset.resource("data_sequence"),
+    InputFileType = "Json"
+  },
+  GUI = {
+    Name = "RenderableFieldlinesSequence - JSON (sequence)",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Fieldlines)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Fieldlines)
+end)
