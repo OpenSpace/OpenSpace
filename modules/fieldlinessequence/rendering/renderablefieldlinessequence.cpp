@@ -390,7 +390,7 @@ namespace {
             std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
 
             struct QuantityColorMapping {
-                // Exact quantity name or zero-based index of the quantity to color
+                // Exact quantity name or zero-based index of the quantity to color.
                 std::variant<std::string, int> key;
                 // Path to the transfer function for this quantity.
                 std::filesystem::path path;
@@ -444,7 +444,7 @@ namespace {
                 std::optional<glm::vec2> range;
 
                 struct QuantityRange {
-                    // Exact quantity name or zero-based index of the quantity to filter
+                    // Exact quantity name or zero-based index of the quantity to filter.
                     std::variant<std::string, int> key;
 
                     // An optional value range to use when this quantity is selected.
