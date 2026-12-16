@@ -271,13 +271,14 @@ private:
     };
 
     struct Filter : public PropertyOwner {
-        Filter(const Dictionary& dictionary,
-            const std::vector<DataRange>& dataRanges,
+        Filter(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges,
             const DatasetBounds& datasetBounds);
 
         ValueFilter valueFilter;
         BoundsFilter bounds;
-    } _filter;
+    };
+    
+    Filter _filter;
 
     struct AnimatedFlow : public PropertyOwner, public Fadeable {
         explicit AnimatedFlow(const Dictionary& dictionary);
@@ -292,7 +293,9 @@ private:
         BoolProperty reversed;
         /// Speed of simulated flow
         IntProperty speed;
-    } _animatedFlow;
+    };
+    
+    Masking _animatedFlow;
 
     BoolProperty _useAdditiveBlending;
     /// Line width for the line rendering part

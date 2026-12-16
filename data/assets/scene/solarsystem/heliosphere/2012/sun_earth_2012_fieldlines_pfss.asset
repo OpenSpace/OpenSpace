@@ -57,14 +57,14 @@ local PFSS = {
     Color = {
       UniformColor = { 0.35, 0.51, 0.875, 0.22 },
       QuantityColorMappings = {
-        { Key = 0, Path = pfssTopologyColormap, Range = { 0, 2 } },
-        { Key = 1, Path = pfssBsignColormap, Range = { -1, 1 } }
+        { Key = 0, Path = pfssTopologyColormap, Range = { 0.0, 2.0 } },
+        { Key = 1, Path = pfssBsignColormap, Range = { -1.0, 1.0 } }
       }
     },
     AnimatedFlow = {
       Enabled = true,
       Reversed = true,
-      Color = { 1, 0.9, 1, 0.74 },
+      Color = { 1.0, 0.9, 1.0, 0.74 },
       ParticleSize = 5,
       ParticleSpacing = 250,
       Speed = 75

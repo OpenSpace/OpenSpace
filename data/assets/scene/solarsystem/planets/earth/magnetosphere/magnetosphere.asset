@@ -26,7 +26,7 @@ local EarthMagnetosphere = {
       ValueFilter = {
         Enabled = true,
         Quantity = "topology",
-        Range = { 0, 0 }  -- closed only
+        Range = { 0.0, 0.0 }  -- closed only
       }
     },
     LoadAtRuntime = true,
@@ -35,7 +35,7 @@ local EarthMagnetosphere = {
       Method = "By Quantity",
       Quantity = 4, -- speed
       QuantityColorMappings = {
-        { Key = 4, Path = transferFunction, Range = { 50, 300 } }
+        { Key = 4, Path = transferFunction, Range = { 50.0, 300.0 } }
       },
       UniformColor = { 1.0, 0.725, 0.75, 0.8 }
     }

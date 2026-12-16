@@ -137,18 +137,19 @@ namespace {
     };
 
     const PropertyOwner::PropertyOwnerInfo FilterInfo = {
-        "Filter",
-        "Filter",
-        "Settings controlling filtering by spatial bounds and quantity values."
+        .identifier = "Filter",
+        .name = "Filter",
+        .description = "Settings controlling filtering by spatial bounds and quantity "
+            "values."
     };
 
     const PropertyOwner::PropertyOwnerInfo BoundsFilterInfo = {
-        "SpatialBounds",
-        "Spatial Bounds",
-        "Settings for filtering the field lines based on spatial bounds (XYZ or radial). "
-        "Units depend on the simulation model: Earth radii for BATSRUS, astronomical "
-        "units for ENLIL, and solar radii for PFSS. For other models, units depend on "
-        "the configured distance scale."
+        .identifier = "SpatialBounds",
+        .name = "Spatial Bounds",
+        .description = "Settings for filtering the field lines based on spatial bounds "
+            "(XYZ or radial). Units depend on the simulation model: Earth radii for "
+            "BATSRUS, astronomical units for ENLIL, and solar radii for PFSS. For other "
+            "models, units depend on the configured distance scale."
     };
 
     constexpr BoolPropertyInfo UseBoundsFilterInfo = {
@@ -249,9 +250,9 @@ namespace {
     };
 
     const PropertyOwner::PropertyOwnerInfo AnimatedFlowInfo = {
-        "AnimatedFlow",
-        "Animated Flow",
-        "Settings for the animated simulated flow along the field lines."
+        .identifier = "AnimatedFlow",
+        .name = "Animated Flow",
+        .description = "Settings for the animated simulated flow along the field lines."
     };
 
     constexpr BoolPropertyInfo AnimatedFlowEnabledInfo = {
@@ -730,9 +731,8 @@ void RenderableFieldlinesSequence::Color::updateSelection() {
     colormapPath = _colorTablePaths[index].string();
 }
 
-RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(
-                                                      const Dictionary& dictionary,
-                                                      const DatasetBounds& datasetBounds)
+RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dictionary,
+                                                       const DatasetBounds& datasetBounds)
     : PropertyOwner(BoundsFilterInfo)
     , enabled(UseBoundsFilterInfo)
     , x(BoundsXInfo)
@@ -903,8 +903,7 @@ RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary,
     addPropertySubOwner(bounds);
 }
 
-RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(
-    const Dictionary& dictionary)
+RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dictionary)
     : PropertyOwner(AnimatedFlowInfo)
     , enabled(AnimatedFlowEnabledInfo)
     , color(AnimatedFlowColorInfo)
@@ -1010,8 +1009,7 @@ void RenderableFieldlinesSequence::ValueFilter::updateFilterRange() {
     _isUpdatingRangeInternally = false;
 }
 
-RenderableFieldlinesSequence::RenderableFieldlinesSequence(
-                                                      const Dictionary& dictionary)
+RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dictionary)
     : Renderable(dictionary)
     , _color(dictionary, _dataRanges)
     , _filter(dictionary, _dataRanges, _datasetBounds)
@@ -1181,7 +1179,9 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
         case SourceFileType::Json:
             for (File& file : _files) {
                 const bool success = file.state.loadStateFromJson(
-                    file.path.string(), _model, _scalingFactor
+                    file.path.string(),
+                    _model,
+                    _scalingFactor
                 );
                 if (success) {
                     updateRangesFromData(file.state);
@@ -1251,6 +1251,8 @@ void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& s
     if (_dataRanges.size() < quantities.size()) {
         _dataRanges.resize(quantities.size());
     }
+    assert_msg(quantities.size() == _dataRanges.size(), "Mismatching sizes");
+
     for (size_t index = 0; index < quantities.size(); index++) {
         for (float value : quantities[index]) {
             if (!std::isfinite(value)) {
@@ -1746,8 +1748,7 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     _shaderProgram->setUniform("particleSpeed", _animatedFlow.speed);
     _shaderProgram->setUniform(
         "time",
-        global::windowDelegate->applicationTime() *
-            (_animatedFlow.reversed ? -1 : 1)
+        global::windowDelegate->applicationTime() * (_animatedFlow.reversed ? -1 : 1)
     );
 
     _shaderProgram->setUniform("opacity", opacity());

@@ -26,10 +26,11 @@ local Fieldlines = {
     }
   },
   GUI = {
-    Name = "RenderableFieldlinesSequence - Value Filter",
+    Name = "RenderableFieldlinesSequence - Filter Ranges",
     Path = "/Examples"
   }
 }
+
 
 asset.onInitialize(function()
   openspace.addSceneGraphNode(Fieldlines)

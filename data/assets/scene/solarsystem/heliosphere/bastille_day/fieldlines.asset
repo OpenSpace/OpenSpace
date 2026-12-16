@@ -39,7 +39,7 @@ local Fieldlines = {
           Path = asset.resource("transferfunctions/density-fieldlines.txt")
         }
       },
-      MinMaxRange = { 0, 1000000 }
+      MinMaxRange = { 0.0, 1000000.0 }
     }
   },
   GUI = {

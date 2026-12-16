@@ -47,8 +47,8 @@ local unzippedDataDestination = {
 }
 
 local colorMappings = {
-  { Key = 0, Path = enlilDensityColormap, Range = { 0, 1000000 } },
-  { Key = 1, Path = enlilVelocityColormap, Range = { 100, 2000 } }
+  { Key = 0, Path = enlilDensityColormap, Range = { 0.0, 1000000.0 } },
+  { Key = 1, Path = enlilVelocityColormap, Range = { 100.0, 2000.0 } }
 }
 
 local InteractionSphere = 695700000
