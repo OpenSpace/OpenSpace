@@ -37,7 +37,8 @@ local EarthMagnetosphere = {
       QuantityColorMappings = {
         { Key = 4, Path = transferFunction, Range = { 50.0, 300.0 } }
       },
-      UniformColor = { 1.0, 0.725, 0.75, 0.8 }
+      UniformColor = { 1.0, 0.725, 0.75 },
+      Opacity = 0.8
     }
   },
   GUI = {

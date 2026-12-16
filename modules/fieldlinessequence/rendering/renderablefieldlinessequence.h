@@ -36,6 +36,7 @@
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <openspace/properties/vector/vec2property.h>
+#include <openspace/properties/vector/vec3property.h>
 #include <openspace/properties/vector/vec4property.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/dynamicfilesequencedownloader.h>
@@ -196,7 +197,9 @@ private:
         std::unique_ptr<TransferFunction> transferFunction;
 
         // Method: Uniform
-        Vec4Property uniformColor;
+        Vec3Property uniformColor;
+
+        FloatProperty opacity;
 
         bool shouldUpdateBuffer = false;
 
@@ -288,7 +291,8 @@ private:
         explicit AnimatedFlow(const Dictionary& dictionary);
         BoolProperty enabled;
         /// Simulated particles' color
-        Vec4Property color;
+        Vec3Property color;
+        FloatProperty opacity;
         /// Size of simulated flow particles
         IntProperty particleSize;
         /// Spacing between simulated flow particles

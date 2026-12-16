@@ -65,7 +65,8 @@ local ENLILSliceEqPlane11AU1 = {
     Color = {
       Method = "By Quantity",
       Quantity = 1, -- Velocity
-      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     }
   },
@@ -87,7 +88,8 @@ local ENLILSliceEqPlane11AU2 = {
     Color = {
       Method = "By Quantity",
       Quantity = 1, -- Velocity
-      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     }
   },
@@ -109,7 +111,8 @@ local ENLILSliceLat411AU1 = {
     Color = {
       Method = "By Quantity",
       Quantity = 1, -- Velocity
-      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     }
   },
@@ -131,7 +134,8 @@ local ENLILSliceLat411AU2 = {
     Color = {
       Method = "By Quantity",
       Quantity = 1, -- Velocity
-      UniformColor = { 0.4, 0.15, 0.4, 0.6 },
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     }
   },
@@ -151,7 +155,8 @@ local ENLILEarth = {
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
     Color = {
-      UniformColor = { 1.0, 1.0, 1.0, 0.6 },
+      UniformColor = { 1.0, 1.0, 1.0 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     }
   },
@@ -171,9 +176,11 @@ local ENLILStereoA = {
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
     Color = {
-      UniformColor = { 1.0, 1.0, 1.0, 0.6 },
+      UniformColor = { 1.0, 1.0, 1.0 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     },
+    -- @TODO (emmbr) Remove these? They are note really visible
     AnimatedFlow = {
       Enabled = true,
       Reversed = true,

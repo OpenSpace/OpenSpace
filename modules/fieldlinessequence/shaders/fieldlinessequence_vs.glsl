@@ -38,28 +38,32 @@ out Data {
   float depth;
 } out_data;
 
-// General Uniforms that's always needed
-uniform vec4 lineColor;
 uniform mat4 modelViewProjection;
+uniform float lineOpacity;
 
-// Uniforms needed to color by quantity
+// Uniform color
+uniform vec3 uniformColor;
+
+// Color by quantity
 uniform int colorMethod;
 uniform sampler1D transferFunction;
 uniform vec2 selectedColorRange;
 
-// Uniforms needed for Particle Flow
-uniform vec4 flowColor;
+// Animated Flow
+uniform bool showParticles;
+uniform float flowOpacity;
+uniform vec3 flowColor;
+uniform bool useFlowColor;
 uniform int particleSize;
 uniform int particleSpeed;
 uniform int particleSpacing;
 uniform double time;
-uniform bool usingParticles;
 
-// Masking Uniforms
+// Masking / Filter by value
 uniform bool usingMasking;
 uniform vec2 maskingRange;
 
-// Domain Uniforms
+// Spatial filter
 uniform bool usingDomain;
 uniform vec2 domainLimX;
 uniform vec2 domainLimY;
@@ -107,22 +111,33 @@ void main() {
   }
 
   if (hasColor) {
-    bool isParticle = usingParticles &&
+    bool isParticle = showParticles &&
       isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing);
 
-    if (isParticle) {
-      out_data.color = vec4(
-        flowColor.rgb * flowColor.a + lineColor.rgb * (1.0 - flowColor.a),
-        flowColor.a + lineColor.a * (1.0 - flowColor.a)
-      );
-    }
-    else {
-      out_data.color = lineColor;
-    }
+    vec4 lineColor = vec4(uniformColor, lineOpacity);
 
     if (colorMethod == ColorMethodColorByQuantity) {
       vec4 quantityColor = transferFunctionColor();
-      out_data.color = vec4(quantityColor.xyz, out_data.color.a * quantityColor.a);
+      lineColor = vec4(quantityColor.rgb, lineColor.a * quantityColor.a);
+    }
+
+    out_data.color = lineColor;
+
+    vec4 particleColor = lineColor;
+
+    if (isParticle && useFlowColor) {
+      particleColor = vec4(flowColor, flowOpacity);
+    }
+    else {
+      particleColor.a = flowOpacity;
+    }
+
+    if (isParticle) {
+      // The particle color is blended with the line color based on the particle's alpha
+      out_data.color = vec4(
+        particleColor.rgb * particleColor.a + lineColor.rgb * (1.0 - particleColor.a),
+        particleColor.a + lineColor.a * (1.0 - particleColor.a)
+      );
     }
   }
   else {

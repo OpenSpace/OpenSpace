@@ -30,12 +30,14 @@ local GanymedeMagnetosphere = {
           Range = { 62.556353386366766, 1665.5534182835445 }
         }
       },
-      UniformColor = { 1.0, 0.725, 0.75, 0.8 }
+      UniformColor = { 1.0, 0.725, 0.75 },
+      Opacity = 0.8
     },
     AnimatedFlow = {
       ParticleSpacing = 42.0,
       ParticleSize = 30.0,
-      Color = { 1.0, 1.0, 1.0, 0.1 }
+      Color = { 1.0, 1.0, 1.0 },
+      Opacity = 0.1
     }
   },
   GUI = {

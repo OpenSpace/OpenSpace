@@ -113,15 +113,28 @@ namespace {
         .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Vec4PropertyInfo ColorUniformInfo = {
-        .identifier = "Color",
+    constexpr Vec3PropertyInfo ColorUniformInfo = {
+        .identifier = "UniformColor",
         .name = "Uniform line color",
         .description = "The uniform color of lines shown when 'Color Method' is set to "
             "'Uniform'.",
         .visibility = Visibility::NoviceUser,
         .defaults = {
-            .value = glm::vec4(0.3f, 0.57f, 0.75f, 0.5f),
-            .minMax = { glm::vec4(0.f), glm::vec4(1.f) }
+            .value = glm::vec3(0.3f, 0.57f, 0.75f),
+            .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
+        }
+    };
+
+    constexpr FloatPropertyInfo ColorOpacityInfo = {
+        .identifier = "Opacity",
+        .name = "Line opacity",
+        .description = "The opacity of the field lines, affecting both the uniform "
+            "color and the color by quantity. Reduce this to show the animated flow "
+            "particles more clearly if animation is used.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = 0.5f,
+            .minMax = { 0.f, 1.f }
         }
     };
 
@@ -251,7 +264,10 @@ namespace {
     const PropertyOwner::PropertyOwnerInfo AnimatedFlowInfo = {
         .identifier = "AnimatedFlow",
         .name = "Animated Flow",
-        .description = "Settings for the animated simulated flow along the field lines."
+        .description = "Settings for animated flow along the field lines. The flow is "
+            "rendered along the lines using either a separate color or the line color at "
+            "higher opacity. If it's hard to see, try lowering the line opacity or "
+            "change the flow color."
     };
 
     constexpr BoolPropertyInfo AnimatedFlowEnabledInfo = {
@@ -264,22 +280,36 @@ namespace {
         }
     };
 
-    constexpr Vec4PropertyInfo AnimatedFlowColorInfo = {
+    constexpr Vec3PropertyInfo AnimatedFlowColorInfo = {
         .identifier = "Color",
-        .name = "Animated flow color",
-        .description = "Color of particles flow direction indication. This is only used "
-            "if the uniform color method for the lines is used. Otherwise, the particle "
-            "color will also be based on the color mapping.",
+        .name = "Color",
+        .description = "Color of particles flow direction indication. If not enabled, "
+            "the particle will have the same color as the line and its visibility "
+            "depends on the line opacity.",
+        .visibility = Visibility::NoviceUser,
+        .isEnablable = IsEnablable::Yes,
+        .defaults = {
+            .value = glm::vec3(0.96f, 0.88f, 0.8f),
+            .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
+        }
+    };
+
+    constexpr FloatPropertyInfo AnimatedFlowOpacityInfo = {
+        .identifier = "Opacity",
+        .name = "Opacity",
+        .description = "Opacity of particles flow direction indication. If the flow is "
+            "not visible even at max opacity, try reducing the opacity of the lines "
+            "themselves in the 'Color' settings.",
         .visibility = Visibility::NoviceUser,
         .defaults = {
-            .value = glm::vec4(0.96f, 0.88f, 0.8f, 1.f),
-            .minMax = { glm::vec4(0.f), glm::vec4(1.f) }
+            .value = 1.f,
+            .minMax = { 0.f, 1.f }
         }
     };
 
     constexpr BoolPropertyInfo AnimatedFlowReversedInfo = {
         .identifier = "Reversed",
-        .name = "Reversed animated flow",
+        .name = "Reversed",
         .description = "Toggle to make the animated flow move in the opposite direction.",
         .visibility = Visibility::User,
         .defaults = {
@@ -384,8 +414,11 @@ namespace {
             };
             std::optional<ColorMethod> method [[codegen::Info(ColorMethodInfo)]];
 
-            std::optional<glm::vec4> uniformColor
+            std::optional<glm::vec3> uniformColor
                 [[codegen::Info(ColorUniformInfo), codegen::color()]];
+
+            std::optional<float> opacity
+                [[codegen::Info(ColorOpacityInfo), codegen::inrange(0.f, 1.f)]];
 
             std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
 
@@ -408,8 +441,11 @@ namespace {
             std::optional<bool> enabled
                 [[codegen::Info(AnimatedFlowEnabledInfo)]];
 
-            std::optional<glm::vec4> color
+            std::optional<glm::vec3> color
                 [[codegen::Info(AnimatedFlowColorInfo), codegen::color()]];
+
+            std::optional<float> opacity
+                [[codegen::Info(AnimatedFlowOpacityInfo), codegen::inrange(0.f, 1.f)]];
 
             std::optional<int> particleSize
                 [[codegen::Info(AnimatedFlowParticleSizeInfo)]];
@@ -566,6 +602,7 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
     , selectedRange(ColorMinMaxInfo)
     , colormapPath(ColorTablePathInfo)
     , uniformColor(ColorUniformInfo)
+    , opacity(ColorOpacityInfo)
     , _dataRanges(dataRanges)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
@@ -573,6 +610,7 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
     if (p.color.has_value()) {
         const Parameters::Color& c = *p.color;
         uniformColor = c.uniformColor.value_or(uniformColor);
+        opacity = c.opacity.value_or(opacity);
         quantityTemp = c.quantity.value_or(quantityTemp);
         _minMaxRange = c.minMaxRange;
         if (c.quantityColorMappings.has_value()) {
@@ -602,6 +640,9 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
             }
         }
     }
+
+    addProperty(opacity);
+
     uniformColor.setViewOption(Property::ViewOptions::Color);
     addProperty(uniformColor);
 
@@ -904,6 +945,7 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
     : PropertyOwner(AnimatedFlowInfo)
     , enabled(AnimatedFlowEnabledInfo)
     , color(AnimatedFlowColorInfo)
+    , opacity(AnimatedFlowOpacityInfo)
     , particleSize(AnimatedFlowParticleSizeInfo)
     , particleSpacing(AnimatedFlowParticleSpacingInfo)
     , reversed(AnimatedFlowReversedInfo)
@@ -918,6 +960,7 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
         enabled = animatedFlow.enabled.value_or(enabled);
         reversed = animatedFlow.reversed.value_or(reversed);
         color = animatedFlow.color.value_or(color);
+        opacity = animatedFlow.opacity.value_or(opacity);
         particleSize = animatedFlow.particleSize.value_or(particleSize);
         particleSpacing = animatedFlow.particleSpacing.value_or(particleSpacing);
         speed = animatedFlow.speed.value_or(speed);
@@ -925,6 +968,10 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
 
     addProperty(enabled);
     addProperty(reversed);
+
+    // A separate property lets us customize documentation and visibility, unlike
+    // Fadeable::_opacity (emmbr)
+    addProperty(opacity);
 
     color.setViewOption(Property::ViewOptions::Color);
     addProperty(color);
@@ -1710,7 +1757,8 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
             colorByQuantity ? ColorMethod::ByQuantity : ColorMethod::Uniform
         )
     );
-    _shaderProgram->setUniform("lineColor", _color.uniformColor);
+    _shaderProgram->setUniform("uniformColor", _color.uniformColor);
+    _shaderProgram->setUniform("lineOpacity", _color.opacity);
     _shaderProgram->setUniform("usingDomain", _filter.bounds.enabled);
     _shaderProgram->setUniform("usingMasking", useMasking);
 
@@ -1731,12 +1779,14 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     _shaderProgram->setUniform("domainLimY", _filter.bounds.y.value() * _scalingFactor);
     _shaderProgram->setUniform("domainLimZ", _filter.bounds.z.value() * _scalingFactor);
 
-    glm::vec4 flowColor = _animatedFlow.color;
-    flowColor.a *= _animatedFlow.opacity();
-
     // Animated flow / particles
-    _shaderProgram->setUniform("flowColor", flowColor);
-    _shaderProgram->setUniform("usingParticles", _animatedFlow.enabled);
+    _shaderProgram->setUniform("flowColor", _animatedFlow.color);
+    _shaderProgram->setUniform(
+        "flowOpacity",
+        _animatedFlow.opacity * _animatedFlow.Fadeable::opacity()
+    );
+    _shaderProgram->setUniform("useFlowColor", _animatedFlow.color.isEnabled());
+    _shaderProgram->setUniform("showParticles", _animatedFlow.enabled);
     _shaderProgram->setUniform("particleSize", _animatedFlow.particleSize);
     _shaderProgram->setUniform("particleSpacing", _animatedFlow.particleSpacing);
     _shaderProgram->setUniform("particleSpeed", _animatedFlow.speed);

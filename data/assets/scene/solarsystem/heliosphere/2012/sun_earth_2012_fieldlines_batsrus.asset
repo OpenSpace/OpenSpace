@@ -69,7 +69,8 @@ local BatsrusJ12OpenClosed = {
     Color = {
       Method = "By Quantity",
       Quantity = 0, -- Temperature
-      UniformColor = { 0.7, 0.4, 0.0, 0.6 },
+      UniformColor = { 0.7, 0.4, 0.0 },
+      Opacity = 0.6,
       QuantityColorMappings = colorMappings
     },
     Filter = {
@@ -99,7 +100,8 @@ local BatsrusJ12FlowLines = {
     Color = {
       Method = "By Quantity",
       Quantity = 3, -- Velocity
-      UniformColor = { 0.7, 0.4, 0.0, 0.12 },
+      UniformColor = { 0.7, 0.4, 0.0 },
+      Opacity = 0.12,
       QuantityColorMappings = colorMappings
     }
   },
