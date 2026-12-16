@@ -24,7 +24,7 @@ local Fieldlines = {
     }
   },
   GUI = {
-    Name = "RenderableFieldlinesSequence - Configured color mappings",
+    Name = "RenderableFieldlinesSequence - Color mappings",
     Path = "/Examples"
   }
 }
