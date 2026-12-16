@@ -325,6 +325,8 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/scriptengine.h
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/scriptscheduler.h
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/systemcapabilitiesbinding.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/subscribing/subscribable.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/subscribing/subscribablemanager.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/generalcapabilitiescomponent.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/openglcapabilitiescomponent.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/systemcapabilities.h
@@ -641,6 +643,8 @@ target_sources(
     scripting/scriptscheduler_lua.inl
     scripting/systemcapabilitiesbinding.cpp
     scripting/systemcapabilitiesbinding_lua.inl
+    subscribing/subscribable.cpp
+    subscribing/subscribablemanager.cpp
     systemcapabilities/generalcapabilitiescomponent.cpp
     systemcapabilities/openglcapabilitiescomponent.cpp
     systemcapabilities/systemcapabilities.cpp
