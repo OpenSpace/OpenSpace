@@ -35,6 +35,7 @@
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/openglstatecache.h>
+#include <openspace/rendering/renderengine.h>
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <md_filter.h>
@@ -534,6 +535,13 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
     const GLenum bufs[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
     glDrawBuffers(2, bufs);
 
+    // The post-processing expects the image at the origin of the molecule framebuffer,
+    // but the current viewport might be offset, for example for the right eye of a
+    // side-by-side stereo window
+    std::array<GLint, 4> viewport;
+    glGetIntegerv(GL_VIEWPORT, viewport.data());
+    glViewport(0, 0, viewport[2], viewport[3]);
+
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
     // The molecule framebuffer uses the standard depth, not the reversed one of the
@@ -547,6 +555,7 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
 
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, lastFbo);
     glDrawBuffers(lastDrawBufferCount, lastDrawBuffers.data());
+    global::renderEngine->openglStateCache().resetViewportState();
 }
 
 void RenderableMolecule::initMolecule(std::string_view molFile, std::string_view trajFile)

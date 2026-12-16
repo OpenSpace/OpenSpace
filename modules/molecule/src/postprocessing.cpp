@@ -181,7 +181,7 @@ namespace {
 
         struct {
             std::unique_ptr<opengl::ProgramObject> program;
-            UniformCache(tex, inverseScreenSize) uniforms;
+            UniformCache(tex, inverseScreenSize, texCoordsScale) uniforms;
         } fxaa;
 
         struct {
@@ -192,7 +192,7 @@ namespace {
 
             struct {
                 std::unique_ptr<opengl::ProgramObject> program;
-                UniformCache(texColor, texDepth) uniforms;
+                UniformCache(texColor, texDepth, viewportOffset) uniforms;
             } texDepth;
         } blit;
 
@@ -240,7 +240,9 @@ namespace {
         glBindVertexArray(0);
     }
 
-    void blitTexture(const opengl::Texture& tex, const opengl::Texture& depth) {
+    void blitTexture(const opengl::Texture& tex, const opengl::Texture& depth,
+                     const glm::ivec2& viewportOffset)
+    {
         opengl::TextureUnit texUnit;
         texUnit.bind(tex);
 
@@ -255,6 +257,10 @@ namespace {
         glObj.blit.texDepth.program->setUniform(
             glObj.blit.texDepth.uniforms.texDepth,
             depthUnit
+        );
+        glObj.blit.texDepth.program->setUniform(
+            glObj.blit.texDepth.uniforms.viewportOffset,
+            viewportOffset
         );
 
         glBindVertexArray(glObj.vao);
@@ -907,6 +913,12 @@ void applySsao(const opengl::Texture& linearDepthTex, const opengl::Texture& nor
         projScl = static_cast<float>(height) / projInfo.y;
     }
 
+    // The shader works with texture coordinates, which only span the [0, 1] range if the
+    // viewport covers the entire texture. This is not the case for a viewport that is
+    // smaller than the texture, for example for each eye of a side-by-side stereo window
+    projInfo.x *= static_cast<float>(glObj.texWidth) / static_cast<float>(width);
+    projInfo.y *= static_cast<float>(glObj.texHeight) / static_cast<float>(height);
+
     const HBAOData data = {
         .radiusToScreen = radius * 0.5f * projScl,
         .negInvR2 = -1.f / (radius * radius),
@@ -915,8 +927,8 @@ void applySsao(const opengl::Texture& linearDepthTex, const opengl::Texture& nor
         .aoMultiplier = 1.f / (1.f - data.nDotVBias),
         .powExponent = std::max(intensity, 0.f),
         .invFullRes = {
-            1.f / static_cast<float>(width),
-            1.f / static_cast<float>(height)
+            1.f / static_cast<float>(glObj.texWidth),
+            1.f / static_cast<float>(glObj.texHeight)
         },
         .projInfo = projInfo
     };
@@ -1576,7 +1588,14 @@ void postprocess(const Settings& settings, const glm::mat4& V, const glm::mat4& 
 
         program.activate();
         program.setUniform(uniforms.tex, unit);
-        program.setUniform(uniforms.inverseScreenSize, 1.f / glm::vec2(width, height));
+        // The viewport can be smaller than the texture, for example for each eye of a
+        // side-by-side stereo window, so the coordinates have to be in texture space
+        const glm::vec2 texSize = glm::vec2(glObj.texWidth, glObj.texHeight);
+        program.setUniform(uniforms.inverseScreenSize, 1.f / texSize);
+        program.setUniform(
+            uniforms.texCoordsScale,
+            glm::vec2(width, height) / texSize
+        );
 
         glBindVertexArray(glObj.vao);
         glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -1596,7 +1615,11 @@ void postprocess(const Settings& settings, const glm::mat4& V, const glm::mat4& 
         glEnable(GL_BLEND);
         glColorMask(1, 1, 1, 1);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        blitTexture(*srcTexture, *settings.inputTextures.depth);
+        blitTexture(
+            *srcTexture,
+            *settings.inputTextures.depth,
+            glm::ivec2(lastViewport[0], lastViewport[1])
+        );
         glDisable(GL_BLEND);
     }
 
