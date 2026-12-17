@@ -351,23 +351,32 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
 
     // Object Space
     const glm::dmat4 invModelMatrix = glm::inverse(_modelTransform);
-    program.setUniform(_uniformCache.inverseModelTransformMatrix, invModelMatrix);
-    program.setUniform(_uniformCache.modelTransformMatrix, _modelTransform);
+    program.setUniform(_uniformCache.modelTransformMatrix, glm::mat3(_modelTransform));
 
     const glm::dmat4 viewToWorld = glm::inverse(data.camera.combinedViewMatrix());
 
     // Eye Space to World Space
-    program.setUniform(_uniformCache.viewToWorldMatrix, viewToWorld);
+    program.setUniform(_uniformCache.viewToWorldMatrix, glm::mat3(viewToWorld));
+
+    const glm::dvec4 camPosObjCoords =
+        invModelMatrix * glm::dvec4(data.camera.eyePosition(), 1.0);
+    program.setUniform(_uniformCache.camPosObj, glm::vec3(camPosObjCoords));
+
+    // Eye Space to Object Space relative to the camera position, as the absolute
+    // positions can not be represented accurately in the shader
+    const glm::dmat4 viewToObject =
+        glm::translate(glm::dmat4(1.0), -glm::dvec3(camPosObjCoords)) *
+        invModelMatrix * viewToWorld;
+    program.setUniform(_uniformCache.viewToObjectMatrix, glm::mat4(viewToObject));
 
     // Projection to Eye Space
     const glm::dmat4 dInvProj = glm::inverse(glm::dmat4(data.camera.projectionMatrix()));
 
-    const glm::dmat4 invWholePipeline = invModelMatrix * viewToWorld * dInvProj;
-    program.setUniform(_uniformCache.projectionToModelTransformMatrix, invWholePipeline);
-
-    const glm::dvec4 camPosObjCoords =
-        invModelMatrix * glm::dvec4(data.camera.eyePosition(), 1.0);
-    program.setUniform(_uniformCache.camPosObj, glm::dvec3(camPosObjCoords));
+    const glm::dmat4 invWholePipeline = viewToObject * dInvProj;
+    program.setUniform(
+        _uniformCache.projectionToModelTransformMatrix,
+        glm::mat4(invWholePipeline)
+    );
 
     // For the lighting we use the provided node, or the Sun
     SceneGraphNode* node =
@@ -380,7 +389,10 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
         invModelMatrix * glm::dvec4(sunPosWorld, 1.0);
 
     // Sun Position in Object Space
-    program.setUniform(_uniformCache.sunDirectionObj, glm::normalize(sunPosObj));
+    program.setUniform(
+        _uniformCache.sunDirectionObj,
+        glm::vec3(glm::normalize(sunPosObj))
+    );
 
     // Shadow calculations
     _shadowDataArrayCache.clear();
@@ -489,17 +501,31 @@ void AtmosphereDeferredcaster::preRaycast(const RenderData& data, const Deferred
         _shadowDataArrayCache.size() <= _shadowUniformLocations.size(),
         "Uniform locations were not cached for all shadow configurations"
     );
+    const glm::dvec3 planetPos = glm::dvec3(_modelTransform[3]);
     for (size_t i = 0; i < _shadowDataArrayCache.size(); i++) {
         const ShadowRenderingStruct& sd = _shadowDataArrayCache[i];
         const ShadowUniformLocations& loc = _shadowUniformLocations[i];
 
         program.setUniform(loc.isShadowing, sd.isShadowing);
         if (sd.isShadowing) {
-            program.setUniform(loc.xp, sd.penumbra);
-            program.setUniform(loc.xu, sd.umbra);
-            program.setUniform(loc.rc, sd.radiusCaster);
-            program.setUniform(loc.sourceCasterVec, sd.sourceCasterVec);
-            program.setUniform(loc.casterPositionVec, sd.casterPositionVec);
+            // The caster position is relative to the planet and split into the parts
+            // parallel and perpendicular to the source-caster direction to not lose
+            // precision in the shader
+            const glm::dvec3 casterPos = sd.casterPositionVec - planetPos;
+            const double casterProjected = glm::dot(casterPos, sd.sourceCasterVec);
+
+            program.setUniform(loc.xp, static_cast<float>(sd.penumbra));
+            program.setUniform(loc.xu, static_cast<float>(sd.umbra));
+            program.setUniform(loc.rc, static_cast<float>(sd.radiusCaster));
+            program.setUniform(loc.sourceCasterVec, glm::vec3(sd.sourceCasterVec));
+            program.setUniform(
+                loc.casterPositionPerpendicular,
+                glm::vec3(casterPos - casterProjected * sd.sourceCasterVec)
+            );
+            program.setUniform(
+                loc.casterPositionProjected,
+                static_cast<float>(casterProjected)
+            );
         }
     }
     program.setUniform(_uniformCache.hardShadows, _hardShadowsEnabled);
@@ -547,7 +573,8 @@ void AtmosphereDeferredcaster::initializeCachedVariables(opengl::ProgramObject& 
             .xu = location("xu"),
             .rc = location("rc"),
             .sourceCasterVec = location("sourceCasterVec"),
-            .casterPositionVec = location("casterPositionVec")
+            .casterPositionPerpendicular = location("casterPositionPerpendicular"),
+            .casterPositionProjected = location("casterPositionProjected")
         });
     }
 }
