@@ -68,4 +68,20 @@ vec3 safeNormalize(vec3 v) {
   return normalize(v / m);
 }
 
+/**
+ * Compute the fractional part of the product `a * b`, where both values are given as the
+ * unevaluated sum of a high and a low part (`x` and `y`). The result has almost single
+ * precision accuracy as long as the product is smaller than 2^24, even if the product
+ * itself can not be represented accurately in a float.
+ */
+float fractOfProduct(vec2 a, vec2 b) {
+  // The product of the high parts and its exact rounding error
+  precise float high = a.x * b.x;
+  precise float error = fma(a.x, b.x, -high);
+  // The product of the two low parts is too small to contribute
+  precise float low = error + a.x * b.y + a.y * b.x;
+  precise float res = fract(fract(high) + low);
+  return res;
+}
+
 #endif // _FLOATOPERATIONS___GLSL_

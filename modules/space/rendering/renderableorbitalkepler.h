@@ -121,9 +121,13 @@ private:
         float x = 0.f;
         float y = 0.f;
         float z = 0.f;
-        double time = 0.0;
-        double epoch = 0.0;
-        double period = 0.0;
+        /// The time offset of the vertex from the epoch in fractions of the period
+        float offsetPeriods = 0.f;
+        /// The fraction of a revolution that the object has traveled at time 0
+        float phase = 0.f;
+        /// The inverse of the period split into a high and low part
+        float inversePeriodHigh = 0.f;
+        float inversePeriodLow = 0.f;
     };
     /// The backend storage for the vertex buffer object containing all points
     std::vector<TrailVBOLayout> _vertexBufferData;
@@ -142,14 +146,15 @@ private:
     GLuint _vertexBuffer = 0;
 
     /// Line cache
-    UniformCache(modelViewTransform, projectionTransform, trailFadeExponent,
-        colorFadeCutoffValue, inGameTime, color, opacity) _uniformTrailCache;
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform,
+        trailFadeExponent, colorFadeCutoffValue, inGameTime, color,
+        opacity) _uniformTrailCache;
 
     /// Point cache
-    UniformCache(modelTransform, viewTransform, projectionTransform, renderOption,
-        cameraViewDirectionUp, cameraViewDirectionRight, cameraPositionWorld,
-        cameraUpWorld, inGameTime, color, pointSizeExponent, enableMaxSize, maxSize,
-        enableOutline, outlineColor, outlineWeight, opacity) _uniformPointCache;
+    UniformCache(modelTransform, eyeHigh, eyeLow, viewTransform, projectionTransform,
+        renderOption, cameraViewDirectionUp, cameraViewDirectionRight, cameraUpWorld,
+        inGameTime, color, pointSizeExponent, enableMaxSize, maxSize, enableOutline,
+        outlineColor, outlineWeight, opacity) _uniformPointCache;
 };
 
 } // namespace openspace
