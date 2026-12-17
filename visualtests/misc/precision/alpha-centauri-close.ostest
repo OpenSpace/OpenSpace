@@ -1,0 +1,22 @@
+{
+  "profile": "default",
+  "commands": [
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Sun",
+        "position": [
+          2.9791369355325504e+16,
+          -2.9029694294378964e+16,
+          -496842884090600.75
+        ],
+        "referenceFrame": "Root",
+        "pitch": 1.2,
+        "timestamp": "2025 JUN 29 21:02:34"
+      }
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

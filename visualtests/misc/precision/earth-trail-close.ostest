@@ -1,0 +1,24 @@
+{
+  "profile": "default",
+  "commands": [
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Earth",
+        "position": [
+          12000000.0,
+          0.0,
+          16000000.0
+        ],
+        "timestamp": "2025 JUN 29 21:02:34"
+      }
+    },
+    {
+      "type": "wait",
+      "value": 10
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}
