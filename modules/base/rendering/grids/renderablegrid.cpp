@@ -32,6 +32,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <cmath>
@@ -294,8 +295,11 @@ void RenderableGrid::render(const RenderData& data, RendererTasks&) {
         );
     }
 
-    _gridProgram->setUniform("modelView", modelViewTransform);
-    _gridProgram->setUniform("modelViewProjection", modelViewProjectionMatrix);
+    const RelativeToEye rte = relativeToEye(modelViewTransform);
+    _gridProgram->setUniform("modelView", rte.transform);
+    _gridProgram->setUniform("eyeHigh", rte.eyeHigh);
+    _gridProgram->setUniform("eyeLow", rte.eyeLow);
+    _gridProgram->setUniform("projection", data.camera.projectionMatrix());
     _gridProgram->setUniform("opacity", opacity());
     _gridProgram->setUniform("gridColor", _color);
 

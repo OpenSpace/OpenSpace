@@ -36,6 +36,7 @@
 #include <openspace/misc/stringhelper.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <scn/scan.h>
@@ -257,8 +258,14 @@ void RenderableConstellationLines::renderConstellations(const RenderData&,
 
     _program->activate();
 
-    _program->setUniform(_uniformCache.modelViewTransform, modelViewMatrix);
-    _program->setUniform(_uniformCache.projectionTransform, projectionMatrix);
+    const RelativeToEye rte = relativeToEye(modelViewMatrix);
+    _program->setUniform(_uniformCache.modelViewTransform, rte.transform);
+    _program->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _program->setUniform(_uniformCache.eyeLow, rte.eyeLow);
+    _program->setUniform(
+        _uniformCache.projectionTransform,
+        glm::mat4(projectionMatrix)
+    );
     _program->setUniform(_uniformCache.opacity, opacity());
 
     using ConstellationKeyValuePair = std::pair<const int, ConstellationLine>;

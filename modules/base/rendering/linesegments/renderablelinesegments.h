@@ -169,7 +169,8 @@ protected:
     opengl::ProgramObject* _program = nullptr;
 
     UniformCache(
-        modelViewTransform, projectionTransform, color, opacity, useColorMap,
+        modelViewTransform, eyeHigh, eyeLow, projectionTransform, color, opacity,
+        useColorMap,
         colorMapTexture, cmapRangeMin, cmapRangeMax, hideOutsideRange, nanColor,
         useNanColor, aboveRangeColor, useAboveRangeColor, belowRangeColor,
         useBelowRangeColor
