@@ -38,6 +38,7 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/distanceconstants.h>
 #include <openspace/util/updatestructures.h>
@@ -845,19 +846,21 @@ void RenderableStars::render(const RenderData& data, RendererTasks&) {
 
     _program->activate();
 
+    // The stars are rendered in world space relative to the eye position
     const glm::dvec3 eyePosition = glm::dvec3(
         glm::inverse(data.camera.combinedViewMatrix()) * glm::dvec4(0.0, 0.0, 0.0, 1.0)
     );
-    _program->setUniform(_uniformCache.eyePosition, eyePosition);
 
-    const glm::dvec3 cameraUp = data.camera.lookUpVectorWorldSpace();
+    const glm::vec3 cameraUp = glm::vec3(data.camera.lookUpVectorWorldSpace());
     _program->setUniform(_uniformCache.cameraUp, cameraUp);
 
-    const glm::dmat4 modelMatrix = calcModelTransform(data);
-    _program->setUniform(_uniformCache.modelMatrix, modelMatrix);
+    const RelativeToEye rte = relativeToEye(calcModelTransform(data), eyePosition);
+    _program->setUniform(_uniformCache.modelMatrix, rte.transform);
+    _program->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _program->setUniform(_uniformCache.eyeLow, rte.eyeLow);
 
-    const glm::dmat4 viewProjectionMatrix =
-        glm::dmat4(data.camera.projectionMatrix()) * data.camera.combinedViewMatrix();
+    const glm::mat4 viewProjectionMatrix = data.camera.projectionMatrix() *
+        relativeViewMatrix(data.camera.combinedViewMatrix(), eyePosition);
     _program->setUniform(_uniformCache.cameraViewProjectionMatrix, viewProjectionMatrix);
 
     _program->setUniform(_uniformCache.useProperMotion, _useProperMotion);

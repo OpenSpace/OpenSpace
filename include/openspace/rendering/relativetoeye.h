@@ -87,6 +87,17 @@ glm::vec2 splitDouble(double value);
 RelativeToEye relativeToEye(const glm::dmat4& transform,
     const glm::dvec3& eye = glm::dvec3(0.0));
 
+/**
+ * Returns the \p viewMatrix for world space positions that are expressed relative to the
+ * reference position \p eye. This matrix is used together with a RelativeToEye that was
+ * created for a model transformation and the same \p eye.
+ *
+ * \param viewMatrix The view matrix for absolute world space positions
+ * \param eye The reference position in world space
+ * \return The view matrix for world space positions relative to the \p eye
+ */
+glm::mat4 relativeViewMatrix(const glm::dmat4& viewMatrix, const glm::dvec3& eye);
+
 } // namespace openspace
 
 #endif // __OPENSPACE_CORE___RELATIVETOEYE___H__

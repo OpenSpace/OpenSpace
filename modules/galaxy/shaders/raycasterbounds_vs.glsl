@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec4 in_position;
 
@@ -34,11 +35,15 @@ out Data {
 } out_data;
 
 uniform mat4 projectionTransform;
-uniform dmat4 modelViewTransform;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 
 
 void main() {
-  out_data.viewPosition = vec4(modelViewTransform * in_position);
+  // The bounding box vertices are provided with a w component of 1
+  vec3 position = relativeToEye(in_position.xyz, eyeHigh, eyeLow);
+  out_data.viewPosition = modelViewTransform * vec4(position, 1.0);
   out_data.modelPosition = in_position.xyz;
-  gl_Position = z_normalization(vec4(projectionTransform * out_data.viewPosition));
+  gl_Position = z_normalization(projectionTransform * out_data.viewPosition);
 }

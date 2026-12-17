@@ -38,6 +38,7 @@
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <glm/gtx/quaternion.hpp>
@@ -1410,22 +1411,24 @@ void RenderablePointCloud::renderPoints(const RenderData& data,
 
     _program->activate();
 
-    _program->setUniform(_uniformCache.cameraPosition, data.camera.position());
     _program->setUniform(
         _uniformCache.cameraLookUp,
         glm::vec3(data.camera.lookUpVectorWorldSpace())
     );
     _program->setUniform(_uniformCache.renderOption, _renderOption.value());
-    _program->setUniform(_uniformCache.modelMatrix, modelMatrix);
 
+    // The points are rendered in world space relative to the camera
+    const RelativeToEye rte = relativeToEye(modelMatrix, data.camera.position());
+    _program->setUniform(_uniformCache.modelMatrix, rte.transform);
+    _program->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _program->setUniform(_uniformCache.eyeLow, rte.eyeLow);
     _program->setUniform(
         _uniformCache.cameraViewMatrix,
-        data.camera.combinedViewMatrix()
+        relativeViewMatrix(data.camera.combinedViewMatrix(), data.camera.position())
     );
-
     _program->setUniform(
         _uniformCache.projectionMatrix,
-        glm::dmat4(data.camera.projectionMatrix())
+        data.camera.projectionMatrix()
     );
 
     _program->setUniform(_uniformCache.up, glm::vec3(orthoUp));

@@ -25,7 +25,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <openspace/rendering/relativetoeye.h>
-#include <glm/gtc/matrix_transform.hpp>
 #include <array>
 #include <cmath>
 
@@ -130,5 +129,25 @@ TEST_CASE("RelativeToEye: Singular transform", "[relativetoeye]") {
     CHECK(rte.eyeLow == glm::vec3(0.f));
     for (const glm::vec3& p : { glm::vec3(1.f, 2.f, 3.f), glm::vec3(-5.f, 0.f, 8.f) }) {
         CHECK(relativeError(model, p, eye) < 1e-6);
+    }
+}
+
+TEST_CASE("RelativeToEye: Relative view matrix", "[relativetoeye]") {
+    const glm::dvec3 eye = glm::dvec3(1.496e11, -2.0e9, 3.0e8);
+    const glm::dmat4 view = glm::lookAt(
+        eye,
+        eye + glm::dvec3(-1.0, 0.5, 0.25),
+        glm::dvec3(0.0, 0.0, 1.0)
+    );
+    const glm::mat4 relativeView = relativeViewMatrix(view, eye);
+
+    for (const glm::dvec3& offset : { glm::dvec3(10.0, 20.0, -5.0),
+                                      glm::dvec3(-1.0e7, 2.0e6, 3.0e5) })
+    {
+        const glm::dvec3 ref = glm::dvec3(view * glm::dvec4(eye + offset, 1.0));
+        const glm::dvec3 res = glm::dvec3(
+            glm::vec3(relativeView * glm::vec4(glm::vec3(offset), 1.f))
+        );
+        CHECK(glm::length(res - ref) / glm::length(ref) < 1e-6);
     }
 }

@@ -54,4 +54,8 @@ RelativeToEye relativeToEye(const glm::dmat4& transform, const glm::dvec3& eye) 
     return res;
 }
 
+glm::mat4 relativeViewMatrix(const glm::dmat4& viewMatrix, const glm::dvec3& eye) {
+    return glm::mat4(viewMatrix * glm::translate(glm::dmat4(1.0), eye));
+}
+
 } // namespace openspace

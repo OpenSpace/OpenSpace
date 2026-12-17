@@ -59,4 +59,13 @@ float safeLength(vec2 v) {
   return safeLength(vec4(v, 0.0, 0.0));
 }
 
+/**
+ * Normalize a vector. Supporting huge vectors, where the square of any of the components
+ * is too large to be represented as a float.
+ */
+vec3 safeNormalize(vec3 v) {
+  float m = max(max(abs(v.x), abs(v.y)), abs(v.z));
+  return normalize(v / m);
+}
+
 #endif // _FLOATOPERATIONS___GLSL_
