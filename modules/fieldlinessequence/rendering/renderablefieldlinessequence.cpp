@@ -33,12 +33,10 @@
 #include <openspace/format.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
-#include <openspace/misc/defer.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
-#include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/time.h>
@@ -49,7 +47,6 @@
 #include <filesystem>
 #include <iterator>
 #include <limits>
-#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
