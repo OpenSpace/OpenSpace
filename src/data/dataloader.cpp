@@ -718,12 +718,8 @@ bool Dataset::isEmpty() const {
 }
 
 int Dataset::index(std::string_view variableName) const {
-    for (const Dataset::Variable& v : variables) {
-        if (v.name == variableName) {
-            return v.index;
-        }
-    }
-    return -1;
+    const auto it = std::ranges::find(variables, variableName, &Variable::name);
+    return it != variables.end() ? it->index : -1;
 }
 
 bool Dataset::normalizeVariable(std::string_view variableName) {

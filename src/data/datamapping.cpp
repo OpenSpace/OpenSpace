@@ -74,12 +74,18 @@ namespace {
         return testColumn == column;
     }
 
-    bool isSameStringColumn(const std::string& left, const std::string& right,
+    bool isSameStringColumn(std::string_view left, std::string_view right,
                             bool isCaseSensitive)
     {
-        std::string l = isCaseSensitive ? toLowerCase(left) : left;
-        std::string r = isCaseSensitive ? toLowerCase(right) : right;
-        return (l == r);
+        if (isCaseSensitive) {
+            return left == right;
+        }
+
+        const auto caseInsensitiveEqual = [](unsigned char a, unsigned char b) {
+            return std::tolower(a) == std::tolower(b);
+        };
+
+        return std::ranges::equal(left, right, caseInsensitiveEqual);
     }
 
     bool containsColumn(const std::string& c, const std::vector<std::string>& columns,
@@ -114,6 +120,15 @@ namespace {
         // Specifies the column name for the z coordinate.
         std::optional<std::string> z;
 
+        // Specifies the column name for the x velocity.
+        std::optional<std::string> vx;
+
+        // Specifies the column name for the y velocity.
+        std::optional<std::string> vy;
+
+        // Specifies the column name for the z velocity.
+        std::optional<std::string> vz;
+
         // Specifies the column name for the optional name column. Not valid for SPECK
         // files, where the name is given by the comment at the end of each line.
         std::optional<std::string> name;
@@ -140,6 +155,20 @@ namespace {
         // data columns.
         std::optional<float> missingDataValue;
 
+        //If this setting is enabled and the loaded data file contains velocity
+        // information for the stars, that information is used to move the stars’
+        // position with progressing to show their proper motion through space.
+        std::optional<bool> useProperMotion;
+
+        // This value defines the epoch for the positions provided in the data file in
+        // J2000 seconds. This value is only needed if UseProperMotion is enabled as
+        // well, in which case it determines the epoch at which the position of the star
+        // starts. This means that if the time in the application is at the epoch, the
+        // stars will be exactly at their determined position without any velocity-based
+        // offset. If this value is not specified, 2000-01-01 12:00:00 will be used as
+        // the epoch instead.
+        std::optional<double> properMotionEpoch;
+
         // A list of column names, of columns that will not be loaded into the dataset.
         // Note that not all data formats support this. E.g. SPECK files do not.
         std::optional<std::vector<std::string>> excludeColumns;
@@ -162,12 +191,17 @@ DataMapping DataMapping::createFromDictionary(const Dictionary& dictionary) {
         .xColumnName = p.x,
         .yColumnName = p.y,
         .zColumnName = p.z,
+        .vxColumnName = p.vx,
+        .vyColumnName = p.vy,
+        .vzColumnName = p.vz,
         .nameColumn = p.name,
         .textureColumn = p.textureColumn,
         .textureMap = p.textureMapFile,
         .missingDataValue = p.missingDataValue,
     };
     result.isCaseSensitive = p.caseSensitive.value_or(result.isCaseSensitive);
+    result.properMotionEpoch = p.properMotionEpoch.value_or(result.properMotionEpoch);
+    result.usingProperMotion = p.useProperMotion.value_or(result.usingProperMotion);
     result.excludeColumns = p.excludeColumns.value_or(result.excludeColumns);
     return result;
 }
@@ -198,9 +232,16 @@ bool DataMapping::checkIfAllProvidedColumnsExist(
     hasAll &= checkColumnIsOk(xColumnName, "X");
     hasAll &= checkColumnIsOk(yColumnName, "Y");
     hasAll &= checkColumnIsOk(zColumnName, "Z");
+    hasAll &= checkColumnIsOk(vxColumnName, "Vx");
+    hasAll &= checkColumnIsOk(vyColumnName, "Vy");
+    hasAll &= checkColumnIsOk(vzColumnName, "Vz");
     hasAll &= checkColumnIsOk(nameColumn, "Name");
     hasAll &= checkColumnIsOk(textureColumn, "Texture");
     return hasAll;
+}
+
+bool DataMapping::matchesColumnName(const std::string& left, const std::string& right) const {
+    return isSameStringColumn(left, right, isCaseSensitive);
 }
 
 std::string generateHashString(const DataMapping& dm) {
@@ -211,13 +252,18 @@ std::string generateHashString(const DataMapping& dm) {
     unsigned int excludeColumnsHash = hashCRC32(a);
 
     return std::format(
-        "DM|{}|{}|{}|{}|{}|{}|{}|{}",
+        "DM|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
         dm.xColumnName.value_or(""),
         dm.yColumnName.value_or(""),
         dm.zColumnName.value_or(""),
+        dm.vxColumnName.value_or(""),
+        dm.vyColumnName.value_or(""),
+        dm.vzColumnName.value_or(""),
         dm.nameColumn.value_or(""),
         dm.textureColumn.value_or(""),
         dm.missingDataValue.has_value() ? to_string(*dm.missingDataValue) : "",
+        dm.properMotionEpoch,
+        dm.usingProperMotion ? 1 : 0,
         dm.isCaseSensitive ? 1 : 0,
         excludeColumnsHash
     );

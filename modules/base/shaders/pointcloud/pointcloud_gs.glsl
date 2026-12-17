@@ -33,6 +33,7 @@ in Data {
   flat vec3 pointColor;
   flat float scalingParameter;
   flat vec4 orientation; // quaternion
+  flat vec3 velocity;
 } in_data[];
 
 layout(triangle_strip, max_vertices = 4) out;
@@ -43,6 +44,7 @@ out Data {
   vec2 texCoords;
   flat float screenSpaceDepth;
   flat vec4 positionViewSpace;
+  flat vec3 velocity;
 } out_data;
 
 // General settings
@@ -104,6 +106,7 @@ void main() {
   out_data.textureLayer = int(in_data[0].textureLayer);
   out_data.colorParameter = in_data[0].colorParameter;
   out_data.pointColor = in_data[0].pointColor;
+  out_data.velocity = in_data[0].velocity;
 
   dvec4 dpos = modelMatrix * dvec4(dvec3(gl_in[0].gl_Position.xyz), 1.0);
 

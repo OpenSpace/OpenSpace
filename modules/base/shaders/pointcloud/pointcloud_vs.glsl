@@ -32,6 +32,7 @@ layout(location = 2) in float in_colorParameter;
 layout(location = 3) in float in_scalingParameter;
 layout(location = 4) in vec4 in_orientation; // quaternion
 layout(location = 5) in vec3 in_pointColor;
+layout(location = 6) in vec3 in_velocity;
 
 out Data {
   flat float textureLayer;
@@ -39,7 +40,11 @@ out Data {
   flat vec3 pointColor;
   flat float scalingParameter;
   flat vec4 orientation; // quaternion
+  flat vec3 velocity;
 } out_data;
+
+uniform int useProperMotion;
+uniform float diffTime;
 
 
 void main() {
@@ -48,5 +53,15 @@ void main() {
   out_data.pointColor = in_pointColor;
   out_data.scalingParameter = in_scalingParameter;
   out_data.orientation = in_orientation;
-  gl_Position = vec4(in_position, 1.0);
+  out_data.velocity = in_velocity;
+
+  if (useProperMotion == 1) {
+    // 1000 to get from km/s to m/s
+    dvec3 offsetInParsec = dvec3(in_velocity) * double(diffTime) * 1000.0;
+    vec3 pos = in_position + vec3(offsetInParsec);
+    gl_Position = vec4(pos, 1.0);
+  }
+  else {
+    gl_Position = vec4(in_position, 1.0);
+  }
 }
