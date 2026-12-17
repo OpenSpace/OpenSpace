@@ -177,7 +177,9 @@ private:
         glm::dvec3 min = glm::dvec3(0.0);
         glm::dvec3 max = glm::dvec3(0.0);
         double maxRadius = 0.0;
-    } _datasetBounds;
+    };
+
+    DatasetBounds _datasetBounds;
 
     struct Color : public PropertyOwner {
         Color(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges);
@@ -214,7 +216,9 @@ private:
         const std::vector<DataRange>& _dataRanges;
         DataRange _minMaxRange;
         bool _isUpdatingRangeInternally = false;
-    } _color;
+    };
+
+    Color _color;
 
     struct BoundsFilter : public PropertyOwner {
         BoundsFilter(const Dictionary& dictionary, const DatasetBounds& datasetBounds);
@@ -277,7 +281,7 @@ private:
         ValueFilter valueFilter;
         BoundsFilter bounds;
     };
-    
+
     Filter _filter;
 
     struct AnimatedFlow : public PropertyOwner, public Fadeable {
@@ -294,8 +298,8 @@ private:
         /// Speed of simulated flow
         IntProperty speed;
     };
-    
-    Masking _animatedFlow;
+
+    AnimatedFlow _animatedFlow;
 
     BoolProperty _useAdditiveBlending;
     /// Line width for the line rendering part

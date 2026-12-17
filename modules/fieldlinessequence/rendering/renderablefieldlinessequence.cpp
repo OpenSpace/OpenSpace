@@ -73,10 +73,11 @@ namespace {
     }
 
     const PropertyOwner::PropertyOwnerInfo ColorInfo = {
-        "Color",
-        "Color",
-        "Settings for how to color the field lines. Can either be done with a fixed "
-        "uniform color, or by color mapping based on a quantity in the data."
+        .identifier = "Color",
+        .name = "Color",
+        .description = "Settings for how to color the field lines. Can either be done "
+            "with a fixed uniform color, or by color mapping based on a quantity in the "
+            "data."
     };
 
     constexpr OptionPropertyInfo ColorMethodInfo = {
@@ -215,9 +216,9 @@ namespace {
     };
 
     const PropertyOwner::PropertyOwnerInfo ValueFilterInfo = {
-        "ValueFilter",
-        "Value Filter",
-        "Settings for filtering the field lines based on a quantity value."
+        .identifier = "ValueFilter",
+        .name = "Value Filter",
+        .description = "Settings for filtering the field lines based on a quantity value."
     };
 
     constexpr BoolPropertyInfo UseValueFilterInfo = {
