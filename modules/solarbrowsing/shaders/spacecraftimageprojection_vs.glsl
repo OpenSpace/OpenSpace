@@ -39,7 +39,7 @@ out Data {
 uniform mat4 modelViewProjectionTransform;
 uniform bool isCoronaGraph[MaxSpacecraftObservatories];
 uniform bool isEnabled[MaxSpacecraftObservatories];
-uniform dmat4 sunToSpacecraftReferenceFrame[MaxSpacecraftObservatories];
+uniform mat4 sunToSpacecraftReferenceFrame[MaxSpacecraftObservatories];
 uniform int numSpacecraftCameraPlanes;
 
 
@@ -57,7 +57,7 @@ void main() {
     if (isCoronaGraph[i] || !isEnabled[i])  {
       continue;
     };
-    out_data.texCoords[i] = vec3(sunToSpacecraftReferenceFrame[i] * dvec4(position)).xyz;
+    out_data.texCoords[i] = (sunToSpacecraftReferenceFrame[i] * position).xyz;
   }
 
   vec4 positionClipSpace = modelViewProjectionTransform * position;
