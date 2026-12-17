@@ -60,7 +60,7 @@ namespace {
 
     double extractTriggerTimeFromFilename(const std::filesystem::path& filePath) {
         // Number of characters in filename (excluding '.osfls')
-        std::string fileName = filePath.stem().string(); // excludes extention
+        std::string fileName = filePath.stem().string(); // excludes extension
 
         // Ensure the separators are correct
         fileName.replace(4, 1, "-");
