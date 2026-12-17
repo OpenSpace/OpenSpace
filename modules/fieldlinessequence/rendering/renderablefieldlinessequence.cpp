@@ -37,6 +37,7 @@
 #include <openspace/misc/exception.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
+#include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/time.h>
@@ -578,18 +579,16 @@ RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
             for (const Parameters::Color::QuantityColorMapping& mapping :
                  *c.quantityColorMappings)
             {
-                if (std::ranges::any_of(
+                const bool isDuplicate = std::ranges::contains(
                     _configuredColorMappings,
-                    [&mapping](const QuantityColorMapping& m) {
-                        return m.key == mapping.key;
-                    }
-                )) {
+                    mapping.key,
+                    &QuantityColorMapping::key
+                );
+                if (isDuplicate) {
                     throw RuntimeError("Duplicate color mappings for the same quantity");
                 }
 
-                if (mapping.path.has_value() &&
-                    !std::filesystem::exists(*mapping.path))
-                {
+                if (mapping.path.has_value() && !std::filesystem::exists(*mapping.path)) {
                     throw RuntimeError(std::format(
                         "Color table path '{}' is not a valid file", *mapping.path
                     ));
