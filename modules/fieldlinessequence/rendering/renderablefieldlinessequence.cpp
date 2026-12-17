@@ -930,9 +930,7 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
     addProperty(color);
 
     addProperty(particleSize);
-
     addProperty(particleSpacing);
-
     addProperty(speed);
 }
 
@@ -1227,14 +1225,13 @@ void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& s
                 boundsChanged = true;
             }
             else {
-                const glm::dvec3 minimum = glm::min(_datasetBounds.min, point);
-                const glm::dvec3 maximum = glm::max(_datasetBounds.max, point);
-                boundsChanged = boundsChanged || minimum != _datasetBounds.min ||
-                    maximum != _datasetBounds.max;
-                _datasetBounds.min = minimum;
-                _datasetBounds.max = maximum;
+                const glm::dvec3 min = glm::min(_datasetBounds.min, point);
+                const glm::dvec3 max = glm::max(_datasetBounds.max, point);
+                boundsChanged |= min != _datasetBounds.min || max != _datasetBounds.max;
+                _datasetBounds.min = min;
+                _datasetBounds.max = max;
             }
-            boundsChanged = boundsChanged || radius > _datasetBounds.maxRadius;
+            boundsChanged |= radius > _datasetBounds.maxRadius;
             _datasetBounds.maxRadius = std::max(_datasetBounds.maxRadius, radius);
         }
     }
