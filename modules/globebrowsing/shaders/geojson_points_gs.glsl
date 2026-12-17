@@ -24,7 +24,9 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(points) in;
 in Data {
@@ -40,9 +42,12 @@ out Data {
 } out_data;
 
 // General settings
-uniform dmat4 modelTransform;
-uniform dmat4 viewTransform;
-uniform dmat4 projectionTransform;
+// The model transform relative to the camera position
+uniform mat4 modelTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform mat4 viewTransform;
+uniform mat4 projectionTransform;
 
 uniform float heightOffset;
 uniform bool useHeightMapData;
@@ -50,7 +55,6 @@ uniform bool useHeightMapData;
 // Camera information
 uniform vec3 cameraUp;
 uniform vec3 cameraRight;
-uniform dvec3 cameraPosition; // world coordinates
 uniform vec3 cameraLookUp;
 
 uniform float pointSize;
@@ -76,24 +80,25 @@ const vec2 Corners[4] = vec2[4](
 
 
 void main() {
-  dvec4 dpos = dvec4(dvec3(gl_in[0].gl_Position.xyz), 1.0);
+  vec3 modelPos = gl_in[0].gl_Position.xyz;
+  vec4 pos = vec4(relativeToEye(modelPos, eyeHigh, eyeLow), 1.0);
 
   // Offset position based on height information
-  if (length(dpos.xyz) > 0) {
-    dvec3 outDirection = normalize(dvec3(dpos));
-    double height =
+  if (length(modelPos) > 0) {
+    vec3 outDirection = normalize(modelPos);
+    float height =
       useHeightMapData ? in_data[0].dynamicHeight + heightOffset : heightOffset;
-    dpos += dvec4(outDirection * height, 0.0);
+    pos += vec4(outDirection * height, 0.0);
   }
-  // World coordinates
-  dpos = modelTransform * dpos;
+  // World coordinates relative to the camera
+  pos = modelTransform * pos;
   vec3 worldNormal = normalize(mat3(modelTransform) * in_data[0].normal);
 
   // Set up and right directions based on render mode.
   // renderMode 0 is default
   vec3 right = cameraRight;
   vec3 up = cameraUp;
-  vec3 cameraToPosDir = vec3(normalize(cameraPosition - dpos.xyz));
+  vec3 cameraToPosDir = safeNormalize(-pos.xyz);
 
   // Update right and up based on render mode
   if (renderMode == RenderOptionCameraPos) {
@@ -111,14 +116,14 @@ void main() {
     right = cross(up, worldNormal);
   }
 
-  dvec4 scaledRight = pointSize * dvec4(right, 0.0) * 0.5;
-  dvec4 scaledUp = pointSize * dvec4(up, 0.0) * 0.5;
+  vec4 scaledRight = pointSize * vec4(right, 0.0) * 0.5;
+  vec4 scaledUp = pointSize * vec4(up, 0.0) * 0.5;
 
-  dmat4 cameraViewProjection = projectionTransform * viewTransform;
+  mat4 cameraViewProjection = projectionTransform * viewTransform;
 
-  vec4 dposClip = vec4(cameraViewProjection * dpos);
-  vec4 scaledRightClip = textureWidthFactor * vec4(cameraViewProjection * scaledRight);
-  vec4 scaledUpClip = vec4(cameraViewProjection * scaledUp);
+  vec4 dposClip = cameraViewProjection * pos;
+  vec4 scaledRightClip = textureWidthFactor * (cameraViewProjection * scaledRight);
+  vec4 scaledUpClip = cameraViewProjection * scaledUp;
 
   // Place anchor point at the bottom
   vec4 bottomLeft = z_normalization(dposClip - scaledRightClip);
@@ -134,7 +139,7 @@ void main() {
     topLeft = z_normalization(dposClip + scaledUpClip - scaledRightClip);
   }
 
-  out_data.positionViewSpace = vec4(viewTransform * dpos);
+  out_data.positionViewSpace = viewTransform * pos;
 
   // Build primitive. The depth has to be set per vertex as the billboard is not
   // necessarily parallel to the image plane, for example in fisheye rendering
