@@ -2,7 +2,7 @@
 -- Fieldlines with an animated flow and a custom particle color.
 
 local Fieldlines = {
-  Identifier = "RenderableFieldlinesSequence_JsonAnimatedFlowExample",
+  Identifier = "RenderableFieldlinesSequence_AnimatedFlowExample",
   Renderable = {
     Type = "RenderableFieldlinesSequence",
     SourceFolder = asset.resource("data_single"),

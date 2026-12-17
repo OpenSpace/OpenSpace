@@ -1,8 +1,8 @@
--- Basic JSON Fieldlines
+-- Basic
 -- This example loads static fieldlines from a single JSON file.
 
 local Fieldlines = {
-  Identifier = "RenderableFieldlinesSequence_JsonExample",
+  Identifier = "RenderableFieldlinesSequence_Example",
   Renderable = {
     Type = "RenderableFieldlinesSequence",
     SourceFolder = asset.resource("data_single"),
@@ -11,7 +11,7 @@ local Fieldlines = {
     ShowAtAllTimes = true
   },
   GUI = {
-    Name = "RenderableFieldlinesSequence - JSON (single file)",
+    Name = "RenderableFieldlinesSequence - Basic (Single File)",
     Path = "/Examples"
   }
 }

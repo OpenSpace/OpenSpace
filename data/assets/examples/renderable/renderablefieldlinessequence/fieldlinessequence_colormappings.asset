@@ -5,7 +5,7 @@
 local colormap = asset.resource("color_mapping.txt")
 
 local Fieldlines = {
-  Identifier = "RenderableFieldlinesSequence_JsonColorMappingExample",
+  Identifier = "RenderableFieldlinesSequence_ColorMappingExample",
   Renderable = {
     Type = "RenderableFieldlinesSequence",
     SourceFolder = asset.resource("data_single"),

@@ -6,7 +6,7 @@
 -- first range in the list is used by default.
 
 local Fieldlines = {
-  Identifier = "RenderableFieldlinesSequence_JsonFilterExample",
+  Identifier = "RenderableFieldlinesSequence_FilterExample",
   Renderable = {
     Type = "RenderableFieldlinesSequence",
     SourceFolder = asset.resource("data_single"),
