@@ -36,6 +36,7 @@
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scene/scene.h>
 #include <openspace/scene/scenegraphnode.h>
@@ -431,9 +432,11 @@ void RingsComponent::draw(const RenderData& data, const ShadowComponent::ShadowM
         glm::dmat4(data.modelTransform.rotation) *
         glm::scale(glm::dmat4(1.0), glm::dvec3(data.modelTransform.scale));
 
-    const glm::dmat4 modelViewProjectionTransform =
-        glm::dmat4(data.camera.projectionMatrix()) * data.camera.combinedViewMatrix()
-        * modelTransform;
+    // The rings are rendered relative to the camera
+    const RelativeToEye rte = relativeToEye(
+        data.camera.combinedViewMatrix() * modelTransform
+    );
+    const glm::mat4 projectionTransform = data.camera.projectionMatrix();
 
     const glm::dmat4 inverseModelTransform = glm::inverse(modelTransform);
     const glm::vec3 sunPositionObjectSpace = glm::normalize(
@@ -448,8 +451,14 @@ void RingsComponent::draw(const RenderData& data, const ShadowComponent::ShadowM
     opengl::TextureUnit ringTextureTransparencyUnit;
     if (_isAdvancedTextureEnabled) {
         _shader->setUniform(
-            _uniformCacheAdvancedRings.modelViewProjectionMatrix,
-            modelViewProjectionTransform
+            _uniformCacheAdvancedRings.modelViewTransform,
+            rte.transform
+        );
+        _shader->setUniform(_uniformCacheAdvancedRings.eyeHigh, rte.eyeHigh);
+        _shader->setUniform(_uniformCacheAdvancedRings.eyeLow, rte.eyeLow);
+        _shader->setUniform(
+            _uniformCacheAdvancedRings.projectionTransform,
+            projectionTransform
         );
         _shader->setUniform(_uniformCacheAdvancedRings.textureOffset, _offset);
         _shader->setUniform(_uniformCacheAdvancedRings.colorFilterValue, _colorFilter);
@@ -459,10 +468,6 @@ void RingsComponent::draw(const RenderData& data, const ShadowComponent::ShadowM
         _shader->setUniform(
             _uniformCacheAdvancedRings.sunPositionObj,
             sunPositionObjectSpace
-        );
-        _shader->setUniform(
-            _uniformCacheAdvancedRings.modelViewProjectionMatrix,
-            modelViewProjectionTransform
         );
 
         ringTextureFwrdUnit.bind(*_textureForwards);
@@ -515,10 +520,10 @@ void RingsComponent::draw(const RenderData& data, const ShadowComponent::ShadowM
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
     else {
-        _shader->setUniform(
-            _uniformCache.modelViewProjectionMatrix,
-            modelViewProjectionTransform
-        );
+        _shader->setUniform(_uniformCache.modelViewTransform, rte.transform);
+        _shader->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+        _shader->setUniform(_uniformCache.eyeLow, rte.eyeLow);
+        _shader->setUniform(_uniformCache.projectionTransform, projectionTransform);
         _shader->setUniform(_uniformCache.textureOffset, _offset);
         _shader->setUniform(_uniformCache.colorFilterValue, _colorFilter);
         _shader->setUniform(_uniformCache.nightFactor, _nightFactor);
@@ -526,10 +531,6 @@ void RingsComponent::draw(const RenderData& data, const ShadowComponent::ShadowM
 
         _shader->setUniform(_uniformCache.sunPositionObj, sunPositionObjectSpace);
 
-        _shader->setUniform(
-            _uniformCache.modelViewProjectionMatrix,
-            modelViewProjectionTransform
-        );
         _shader->setUniform(_uniformCache.opacity, opacity());
         _shader->setUniform(_uniformCache.ellipsoidRadii, _ellipsoidRadii);
 
