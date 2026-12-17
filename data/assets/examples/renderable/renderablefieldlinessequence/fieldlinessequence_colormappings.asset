@@ -29,6 +29,7 @@ local Fieldlines = {
   }
 }
 
+
 asset.onInitialize(function()
   openspace.addSceneGraphNode(Fieldlines)
 end)
