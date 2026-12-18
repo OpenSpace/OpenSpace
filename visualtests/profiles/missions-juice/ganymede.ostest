@@ -24,7 +24,7 @@
     {
       "type": "property",
       "value": {
-        "property": "Scene.GanymedeMagnetosphere.Renderable.Flow.FlowEnabled",
+        "property": "Scene.GanymedeMagnetosphere.Renderable.AnimatedFlow.Enabled",
         "value": false
       }
     },

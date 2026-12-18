@@ -40,18 +40,18 @@ local LoopBatsrus = {
   IsLocal = false
 }
 
-local batsrusTemperatureColorTable = transferFunctions .. "batsrus_temperature.txt"
-local batsrusDensityColorTable = transferFunctions .. "batsrus_density.txt"
-local batsrusCurrentColorTable = transferFunctions .. "batsrus_current2.txt"
-local batsrusVelocityColorTable = transferFunctions .. "batsrus_velocity.txt"
-local batsrusTopologyColorTable = transferFunctions .. "batsrus_topology.txt"
+local batsrusTemperatureColormap = transferFunctions .. "batsrus_temperature.txt"
+local batsrusDensityColormap = transferFunctions .. "batsrus_density.txt"
+local batsrusCurrentColormap = transferFunctions .. "batsrus_current2.txt"
+local batsrusVelocityColormap = transferFunctions .. "batsrus_velocity.txt"
+local batsrusTopologyColormap = transferFunctions .. "batsrus_topology.txt"
 
-local colorRanges = {
-  { 0, 100000000 },
-  { 0, 60 },
-  { -0.015, 0.015 },
-  { 150, 900 },
-  { 0, 3 }
+local colorMappings = {
+  { Key = 0, Path = batsrusTemperatureColormap, Range = { 0.0, 100000000.0 } },
+  { Key = 1, Path = batsrusDensityColormap, Range = { 0.0, 60.0 } },
+  { Key = 2, Path = batsrusCurrentColormap, Range = { -0.015, 0.015 } },
+  { Key = 3, Path = batsrusVelocityColormap, Range = { 150.0, 900.0 } },
+  { Key = 4, Path = batsrusTopologyColormap, Range = { 0.0, 3.0 } }
 }
 
 local InteractionSphere = 6380000  -- A value slightly bigger than earth radius
@@ -66,20 +66,24 @@ local BatsrusJ12OpenClosed = {
     SourceFolder = unzippedDataDestination.openClosed,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.7, 0.4, 0.0, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 0, -- Temperature
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 0, -- Temperature
+      UniformColor = { 0.7, 0.4, 0.0 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges,
-    MaskingEnabled = true,
-    MaskingQuantity = 4, -- Topology
-    MaskingRanges = { { 2.5, 3.0 } } -- Corresponds to closed fieldlines only
+    Filter = {
+      ValueFilter = {
+        Enabled = true,
+        Quantity = "topology",
+        Range = { 2.5, 3.0 } -- Corresponds to closed fieldlines only
+      }
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Opacity = 0.8
+    }
   },
   GUI = {
     Name = "Fieldlines BATSRUS J12 Open/Closed",
@@ -97,17 +101,17 @@ local BatsrusJ12FlowLines = {
     SourceFolder = unzippedDataDestination.velocityFlow,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    ColorMethod = "By Quantity",
-    ColorQuantity = 3, -- Velocity
-    Color = { 0.7, 0.4, 0.0, 0.12 },
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 3, -- Velocity
+      UniformColor = { 0.7, 0.4, 0.0 },
+      Opacity = 0.12,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Opacity = 0.7
+    }
   },
   GUI = {
     Name = "Fieldlines BATSRUS J12 Flowlines",
@@ -126,14 +130,14 @@ local BatsrusAsherStaticSeedsFlowLines = {
     SourceFolder = unzippedDataDestination.asherStatic,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    ColorTablePaths = {
-      batsrusTemperatureColorTable,
-      batsrusDensityColorTable,
-      batsrusCurrentColorTable,
-      batsrusVelocityColorTable,
-      batsrusTopologyColorTable
+    Color = {
+      QuantityColorMappings = colorMappings
     },
-   ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Opacity = 0.8,
+      Color = { 1.0, 0.725, 1.0 }
+    }
   },
   GUI = {
     Name = "Fieldlines BATSRUS Asher Static",

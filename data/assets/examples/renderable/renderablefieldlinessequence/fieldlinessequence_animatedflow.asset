@@ -1,0 +1,34 @@
+-- Animated Flow
+-- Fieldlines with an animated flow and a custom particle color.
+
+local Fieldlines = {
+  Identifier = "RenderableFieldlinesSequence_AnimatedFlowExample",
+  Renderable = {
+    Type = "RenderableFieldlinesSequence",
+    SourceFolder = asset.resource("data_single"),
+    InputFileType = "Json",
+    ShowAtAllTimes = true,
+    AnimatedFlow = {
+      Enabled = true,
+      Color = { 1.0, 0.25, 0.1 },
+      Opacity = 1.0,
+      -- Control the length and appearance of the animated flow particles
+      ParticleSize = 2,
+      ParticleSpacing = 30,
+      -- Control the speed of the animated flow particles
+      Speed = 12
+    }
+  },
+  GUI = {
+    Name = "RenderableFieldlinesSequence - Animated Flow",
+    Path = "/Examples"
+  }
+}
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Fieldlines)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Fieldlines)
+end)
