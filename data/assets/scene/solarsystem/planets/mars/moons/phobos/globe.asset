@@ -2,8 +2,8 @@ local transforms = asset.require("./transforms")
 
 
 
-local Phobos = {
-  Identifier = "Phobos",
+local PhobosGlobe = {
+  Identifier = "PhobosGlobe",
   Parent = transforms.PhobosTransform.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
@@ -13,7 +13,7 @@ local Phobos = {
   },
   Tag = { "moon_solarSystem", "moon_terrestrial", "moon_mars" },
   GUI = {
-    Name = "Phobos",
+    Name = "Phobos Globe",
     Path = "/Solar System/Planets/Mars/Moons/Phobos",
     Description = "One of two moons of Mars"
   }
@@ -21,14 +21,14 @@ local Phobos = {
 
 
 asset.onInitialize(function()
-  openspace.addSceneGraphNode(Phobos)
+  openspace.addSceneGraphNode(PhobosGlobe)
 end)
 
 asset.onDeinitialize(function()
-  openspace.removeSceneGraphNode(Phobos)
+  openspace.removeSceneGraphNode(PhobosGlobe)
 end)
 
-asset.export(Phobos)
+asset.export(PhobosGlobe)
 
 
 

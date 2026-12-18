@@ -16,11 +16,11 @@ local Layer = {
 
 
 asset.onInitialize(function()
-  openspace.globebrowsing.addLayer(deimosAsset.Deimos.Identifier, "ColorLayers", Layer)
+  openspace.globebrowsing.addLayer(deimosAsset.DeimosGlobe.Identifier, "ColorLayers", Layer)
 end)
 
 asset.onDeinitialize(function()
-  openspace.globebrowsing.deleteLayer(deimosAsset.Deimos.Identifier, "ColorLayers", Layer)
+  openspace.globebrowsing.deleteLayer(deimosAsset.DeimosGlobe.Identifier, "ColorLayers", Layer)
 end)
 
 asset.export("layer", Layer)

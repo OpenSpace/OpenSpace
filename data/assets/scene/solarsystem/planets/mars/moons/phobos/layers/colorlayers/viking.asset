@@ -38,11 +38,11 @@ local Layer = {
 
 
 asset.onInitialize(function()
-  openspace.globebrowsing.addLayer(phobosAsset.Phobos.Identifier, "ColorLayers", Layer)
+  openspace.globebrowsing.addLayer(phobosAsset.PhobosGlobe.Identifier, "ColorLayers", Layer)
 end)
 
 asset.onDeinitialize(function()
-  openspace.globebrowsing.deleteLayer(phobosAsset.Phobos.Identifier, "ColorLayers", Layer)
+  openspace.globebrowsing.deleteLayer(phobosAsset.PhobosGlobe.Identifier, "ColorLayers", Layer)
 end)
 
 asset.export(Layer)
