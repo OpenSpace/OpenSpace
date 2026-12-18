@@ -32,6 +32,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <cmath>
@@ -241,12 +242,12 @@ void RenderableGrid::initializeGL() {
 
     glCreateVertexArrays(1, &_vao);
     glEnableVertexArrayAttrib(_vao, 0);
-    glVertexArrayAttribFormat(_vao, 0, 3, GL_DOUBLE, GL_FALSE, 0);
+    glVertexArrayAttribFormat(_vao, 0, 3, GL_FLOAT, GL_FALSE, 0);
     glVertexArrayAttribBinding(_vao, 0, 0);
 
     glCreateVertexArrays(1, &_highlightVao);
     glEnableVertexArrayAttrib(_highlightVao, 0);
-    glVertexArrayAttribFormat(_highlightVao, 0, 3, GL_DOUBLE, GL_FALSE, 0);
+    glVertexArrayAttribFormat(_highlightVao, 0, 3, GL_FLOAT, GL_FALSE, 0);
     glVertexArrayAttribBinding(_highlightVao, 0, 0);
 }
 
@@ -294,8 +295,11 @@ void RenderableGrid::render(const RenderData& data, RendererTasks&) {
         );
     }
 
-    _gridProgram->setUniform("modelView", modelViewTransform);
-    _gridProgram->setUniform("modelViewProjection", modelViewProjectionMatrix);
+    const RelativeToEye rte = relativeToEye(modelViewTransform);
+    _gridProgram->setUniform("modelView", rte.transform);
+    _gridProgram->setUniform("eyeHigh", rte.eyeHigh);
+    _gridProgram->setUniform("eyeLow", rte.eyeLow);
+    _gridProgram->setUniform("projection", data.camera.projectionMatrix());
     _gridProgram->setUniform("opacity", opacity());
     _gridProgram->setUniform("gridColor", _color);
 
@@ -336,6 +340,11 @@ void RenderableGrid::update(const UpdateData&) {
         return;
     }
 
+    // The positions are calculated in double precision, but stored as floats
+    auto vertex = [](double x, double y) -> Vertex {
+        return { static_cast<float>(x), static_cast<float>(y), 0.f };
+    };
+
     const glm::dvec2 halfSize = static_cast<glm::dvec2>(_size.value()) / 2.0;
     const glm::uvec2 nSegments = _segments.value();
     const glm::dvec2 step =
@@ -368,12 +377,12 @@ void RenderableGrid::update(const UpdateData&) {
             }
 
             if (shouldHighlight) {
-                _highlightArray.push_back({ x0, y0, 0.0 });
-                _highlightArray.push_back({ x0, y1, 0.0 });
+                _highlightArray.push_back(vertex(x0, y0));
+                _highlightArray.push_back(vertex(x0, y1));
             }
             else {
-                _varray.push_back({ x0, y0, 0.0 });
-                _varray.push_back({ x0, y1, 0.0 });
+                _varray.push_back(vertex(x0, y0));
+                _varray.push_back(vertex(x0, y1));
             }
 
             // Line in x direction
@@ -385,12 +394,12 @@ void RenderableGrid::update(const UpdateData&) {
             }
 
             if (shouldHighlight) {
-                _highlightArray.push_back({ x0, y0, 0.0 });
-                _highlightArray.push_back({ x1, y0, 0.0 });
+                _highlightArray.push_back(vertex(x0, y0));
+                _highlightArray.push_back(vertex(x1, y0));
             }
             else {
-                _varray.push_back({ x0, y0, 0.0 });
-                _varray.push_back({ x1, y0, 0.0 });
+                _varray.push_back(vertex(x0, y0));
+                _varray.push_back(vertex(x1, y0));
             }
         }
     }
@@ -410,12 +419,12 @@ void RenderableGrid::update(const UpdateData&) {
         }
 
         if (shouldHighlight) {
-            _highlightArray.push_back({ x0, halfSize.y, 0.0 });
-            _highlightArray.push_back({ x1, halfSize.y, 0.0 });
+            _highlightArray.push_back(vertex(x0, halfSize.y));
+            _highlightArray.push_back(vertex(x1, halfSize.y));
         }
         else {
-            _varray.push_back({ x0, halfSize.y, 0.0 });
-            _varray.push_back({ x1, halfSize.y, 0.0 });
+            _varray.push_back(vertex(x0, halfSize.y));
+            _varray.push_back(vertex(x1, halfSize.y));
         }
     }
 
@@ -433,12 +442,12 @@ void RenderableGrid::update(const UpdateData&) {
             shouldHighlight = std::abs(rest) == 0;
         }
         if (shouldHighlight) {
-            _highlightArray.push_back({ halfSize.x, y0, 0.0 });
-            _highlightArray.push_back({ halfSize.x, y1, 0.0 });
+            _highlightArray.push_back(vertex(halfSize.x, y0));
+            _highlightArray.push_back(vertex(halfSize.x, y1));
         }
         else {
-            _varray.push_back({ halfSize.x, y0, 0.0 });
-            _varray.push_back({ halfSize.x, y1, 0.0 });
+            _varray.push_back(vertex(halfSize.x, y0));
+            _varray.push_back(vertex(halfSize.x, y1));
         }
     }
 

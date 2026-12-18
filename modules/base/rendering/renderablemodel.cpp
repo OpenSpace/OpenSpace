@@ -1097,8 +1097,10 @@ void RenderableModel::render(const RenderData& data, RendererTasks&) {
     if (_castShadow && _lightSource) {
         ShadowInfo sm = global::renderEngine->renderer().shadowInformation(_shadowGroup);
 
-        _program->setUniform(_uniformCache.model, modelTransform);
-        _program->setUniform(_uniformCache.light_vp, sm.viewProjectionMatrix);
+        _program->setUniform(
+            _uniformCache.light_vp_model,
+            glm::mat4(sm.viewProjectionMatrix * modelTransform)
+        );
 
         shadowUnit.bind(sm.depthMap.texture);
         _program->setUniform(_uniformCache.shadow_depth_map, shadowUnit);
@@ -1398,8 +1400,7 @@ void RenderableModel::renderForDepthMap(const glm::dmat4& vp) const {
         glm::translate(glm::dmat4(1.0), glm::dvec3(_pivot.value())) *
         glm::scale(_modelTransform.value(), glm::dvec3(_modelScale));
 
-    _depthMapProgram->setUniform("model", model);
-    _depthMapProgram->setUniform("light_vp", vp);
+    _depthMapProgram->setUniform("light_vp_model", glm::mat4(vp * model));
 
     glCullFace(GL_FRONT);
     if (isEnabled()) {

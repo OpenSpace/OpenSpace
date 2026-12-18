@@ -133,7 +133,7 @@ void RenderableCrawlingLine::render(const RenderData& data, RendererTasks&) {
     _frameCounter++;
 
     const glm::dmat4 modelViewProjection = calcModelViewProjectionTransform(data);
-    _program->setUniform("modelViewProjection", modelViewProjection);
+    _program->setUniform("modelViewProjection", glm::mat4(modelViewProjection));
 
     const int frame = _frameCounter % 60;
     const float fadingFactor = std::sin(frame * glm::pi<float>() / 60.f);

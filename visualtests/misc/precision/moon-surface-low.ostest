@@ -1,0 +1,25 @@
+{
+  "profile": "default",
+  "commands": [
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Moon",
+        "position": [
+          1592138.6839534175,
+          691394.2825542813,
+          20424.669160871297
+        ],
+        "pitch": 1.35,
+        "timestamp": "2025 JUL 05 12:00:00"
+      }
+    },
+    {
+      "type": "wait",
+      "value": 10
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

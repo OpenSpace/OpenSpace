@@ -41,6 +41,7 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/distanceconstants.h>
 #include <openspace/util/updatestructures.h>
@@ -827,8 +828,13 @@ void RenderableGaiaStars::render(const RenderData& data, RendererTasks&) {
     _program->activate();
 
     _program->setUniform(_uniformCache.opacity, opacity());
-    _program->setUniform(_uniformCache.model, model);
-    _program->setUniform(_uniformCache.view, data.camera.combinedViewMatrix());
+    // The stars are rendered relative to the camera
+    const glm::dmat4 modelView = data.camera.combinedViewMatrix() * model;
+    const RelativeToEye rte = relativeToEye(modelView);
+    _program->setUniform(_uniformCache.modelViewTransform, rte.transform);
+    _program->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _program->setUniform(_uniformCache.eyeLow, rte.eyeLow);
+    _program->setUniform(_uniformCache.sunPosition, glm::vec3(modelView[3]));
     _program->setUniform(_uniformCache.projection, data.camera.projectionMatrix());
     _program->setUniform(
         _uniformCache.time,

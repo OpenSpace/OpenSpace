@@ -79,7 +79,8 @@ namespace {
         double rs = 0.0;
         double rc = 0.0;
         glm::dvec3 sourceCasterVec = glm::dvec3(0.0);
-        glm::dvec3 casterPositionVec = glm::dvec3(0.0);
+        glm::dvec3 casterPositionPerpendicular = glm::dvec3(0.0);
+        double casterPositionProjected = 0.0;
         bool isShadowing = false;
     };
 
@@ -1527,10 +1528,11 @@ void RenderableGlobe::renderChunkGlobally(const Chunk& chunk, const RenderData& 
     }
 
     // Setup shadow mapping uniforms
-    std::vector<glm::dmat4> lightViewProjections;
+    const glm::dmat4 inverseView = glm::inverse(data.camera.combinedViewMatrix());
+    std::vector<glm::mat4> cameraToLightSpace;
     std::vector<std::pair<opengl::TextureUnit, GLuint>> depthmapTextureUnits;
     for (const DepthMapData& depthData : depthMapData) {
-        lightViewProjections.push_back(depthData.viewProjection);
+        cameraToLightSpace.emplace_back(depthData.viewProjection * inverseView);
         depthmapTextureUnits.emplace_back(opengl::TextureUnit(), depthData.depthMap);
     }
 
@@ -1541,15 +1543,8 @@ void RenderableGlobe::renderChunkGlobally(const Chunk& chunk, const RenderData& 
     }
 
     if (!_shadowers.empty() && _shadowersOk) {
-        program.setUniform("inverseView", glm::inverse(data.camera.combinedViewMatrix()));
         program.setUniform("lightDepthMaps", boundUnits);
-        GLint loc = glGetUniformLocation(program, "lightView");
-        glUniformMatrix4dv(
-            loc,
-            static_cast<GLsizei>(lightViewProjections.size()),
-            GL_FALSE,
-            glm::value_ptr(lightViewProjections.front())
-        );
+        program.setUniform("cameraToLightSpace", cameraToLightSpace);
     }
 
     // The length of the skirts is proportional to its size
@@ -1752,10 +1747,11 @@ void RenderableGlobe::renderChunkLocally(const Chunk& chunk, const RenderData& d
         }
     }
 
-    std::vector<glm::dmat4> lightViewProjections;
+    const glm::dmat4 inverseView = glm::inverse(data.camera.combinedViewMatrix());
+    std::vector<glm::mat4> cameraToLightSpace;
     std::vector<std::pair<opengl::TextureUnit, GLuint>> depthmapTexUnits;
     for (const DepthMapData& depthData : depthMapData) {
-        lightViewProjections.push_back(depthData.viewProjection);
+        cameraToLightSpace.emplace_back(depthData.viewProjection * inverseView);
         depthmapTexUnits.emplace_back(opengl::TextureUnit(), depthData.depthMap);
     }
 
@@ -1766,18 +1762,8 @@ void RenderableGlobe::renderChunkLocally(const Chunk& chunk, const RenderData& d
     }
 
     if (!_shadowers.empty() && _shadowersOk) {
-        _localRenderer.program->setUniform(
-            "inverseView",
-            glm::inverse(data.camera.combinedViewMatrix())
-        );
         _localRenderer.program->setUniform("lightDepthMaps", boundUnits);
-        GLint loc = glGetUniformLocation(*_localRenderer.program, "lightView");
-        glUniformMatrix4dv(
-            loc,
-            static_cast<GLsizei>(lightViewProjections.size()),
-            GL_FALSE,
-            glm::value_ptr(lightViewProjections.front())
-        );
+        _localRenderer.program->setUniform("cameraToLightSpace", cameraToLightSpace);
     }
 
     glEnable(GL_DEPTH_TEST);
@@ -1871,7 +1857,7 @@ void RenderableGlobe::setCommonUniforms(opengl::ProgramObject& programObject,
     // Used by local and global renderer, as well as GeoJSON
     using opengl::ProgramObject;
     programObject.setIgnoreUniformLocationError(ProgramObject::IgnoreError::Yes);
-    programObject.setUniform("modelTransform", _cachedModelTransform);
+    programObject.setUniform("modelTransform", glm::mat4(_cachedModelTransform));
     programObject.setIgnoreUniformLocationError(ProgramObject::IgnoreError::No);
 }
 
@@ -2427,14 +2413,20 @@ void RenderableGlobe::calculateEclipseShadows(opengl::ProgramObject& programObje
             (casterDistSun < planetDistSun))
         {
             // The current caster is shadowing the current planet
+            // The caster position is relative to the globe and split into the parts
+            // parallel and perpendicular to the source-caster direction to not lose
+            // precision in the shader
+            const glm::dvec3 sourceCasterDir = glm::normalize(sourceCasterVec);
+            const double casterProjected = glm::dot(planetCasterVec, sourceCasterDir);
             shadowData = {
                 .xu = casterRadius * scLength / (sourceRadius - casterRadius),
                 .xp = xpTest,
                 .rs = sourceRadius,
                 .rc = casterRadius,
-                .sourceCasterVec = glm::normalize(sourceCasterVec),
-                // Relative to the globe to not lose precision in the shader
-                .casterPositionVec = planetCasterVec,
+                .sourceCasterVec = sourceCasterDir,
+                .casterPositionPerpendicular =
+                    planetCasterVec - casterProjected * sourceCasterDir,
+                .casterPositionProjected = casterProjected,
                 .isShadowing = true
             };
         }
@@ -2448,32 +2440,52 @@ void RenderableGlobe::calculateEclipseShadows(opengl::ProgramObject& programObje
         constexpr std::string_view NameXu = "shadowDataArray[{}].xu";
         constexpr std::string_view NameRc = "shadowDataArray[{}].rc";
         constexpr std::string_view NameSource = "shadowDataArray[{}].sourceCasterVec";
-        constexpr std::string_view NamePos = "shadowDataArray[{}].casterPositionVec";
+        constexpr std::string_view NamePerpendicular =
+            "shadowDataArray[{}].casterPositionPerpendicular";
+        constexpr std::string_view NameProjected =
+            "shadowDataArray[{}].casterPositionProjected";
 
         programObject.setUniform(std::format(NameIsShadowing, counter), sd.isShadowing);
 
         if (sd.isShadowing) {
-            programObject.setUniform(std::format(NameXp, counter), sd.xp);
-            programObject.setUniform(std::format(NameXu, counter), sd.xu);
-            programObject.setUniform(std::format(NameRc, counter), sd.rc);
             programObject.setUniform(
-                std::format(NameSource, counter), sd.sourceCasterVec
+                std::format(NameXp, counter),
+                static_cast<float>(sd.xp)
             );
             programObject.setUniform(
-                std::format(NamePos, counter), sd.casterPositionVec
+                std::format(NameXu, counter),
+                static_cast<float>(sd.xu)
+            );
+            programObject.setUniform(
+                std::format(NameRc, counter),
+                static_cast<float>(sd.rc)
+            );
+            programObject.setUniform(
+                std::format(NameSource, counter),
+                glm::vec3(sd.sourceCasterVec)
+            );
+            programObject.setUniform(
+                std::format(NamePerpendicular, counter),
+                glm::vec3(sd.casterPositionPerpendicular)
+            );
+            programObject.setUniform(
+                std::format(NameProjected, counter),
+                static_cast<float>(sd.casterPositionProjected)
             );
         }
         counter++;
     }
 
     if (stype == ShadowCompType::LOCAL_SHADOW) {
+        const glm::dmat4 inverseView = glm::inverse(data.camera.combinedViewMatrix());
+        programObject.setUniform("inverseViewTransform", glm::mat4(inverseView));
         programObject.setUniform(
-            "inverseViewTransform",
-            glm::inverse(data.camera.combinedViewMatrix())
+            "cameraPositionWorldSpaceRelative",
+            glm::vec3(glm::dvec3(inverseView[3]) - glm::dvec3(_cachedModelTransform[3]))
         );
     }
     else if (stype == ShadowCompType::GLOBAL_SHADOW) {
-        programObject.setUniform("modelTransform", _cachedModelTransform);
+        programObject.setUniform("modelTransform", glm::mat4(_cachedModelTransform));
     }
 }
 

@@ -306,7 +306,7 @@ private:
 
     UniformCache(baseColor, outlineColor, tex, hasOutline, projection) _uniformCache;
     UniformCache(baseColor, outlineColor, tex, hasOutline, modelViewTransform,
-        enableFalseDepth, disableTransmittance) _uniformCacheProjection;
+        labelPosition, enableFalseDepth, disableTransmittance) _uniformCacheProjection;
     int _uniformMvp = -1;
 };
 

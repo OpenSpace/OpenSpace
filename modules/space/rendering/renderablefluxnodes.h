@@ -110,7 +110,8 @@ private:
         thresholdFlux, colorMode, filterLower, filterUpper, scalingMode, colorTableRange,
         domainLimZ, nodeSkip, nodeSkipDefault, nodeSkipEarth, nodeSkipMethod,
         nodeSkipFluxThreshold, nodeSkipRadiusThreshold, fluxColorAlpha,
-        earthPos, distanceThreshold, time, maxNodeDistanceSize, usingCameraPerspective,
+        earthPos, distanceThreshold, pulseStep, maxNodeDistanceSize,
+        usingCameraPerspective,
         drawCircles, drawHollow, useGaussian, perspectiveDistanceFactor, minMaxNodeSize,
         usingPulse, usingGaussianPulse) _uniformCache;
 

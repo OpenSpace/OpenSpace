@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscaling_vs.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec3 in_position;
 
@@ -33,15 +34,18 @@ out Data {
   float screenSpaceDepth;
 } out_data;
 
-uniform dmat4 modelViewTransform;
-uniform dmat4 projectionTransform;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform mat4 projectionTransform;
 
 
 void main() {
-  dvec4 positionViewSpace = modelViewTransform * dvec4(in_position, 1.0);
-  vec4 positionClipSpace = vec4(projectionTransform * positionViewSpace);
-  gl_Position = vec4(z_normalization(positionClipSpace));
+  vec3 position = relativeToEye(in_position, eyeHigh, eyeLow);
+  vec4 positionViewSpace = modelViewTransform * vec4(position, 1.0);
+  vec4 positionClipSpace = projectionTransform * positionViewSpace;
+  gl_Position = z_normalization(positionClipSpace);
 
   out_data.screenSpaceDepth = gl_Position.w;
-  out_data.positionViewSpace = vec4(positionViewSpace);
+  out_data.positionViewSpace = positionViewSpace;
 }

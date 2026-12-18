@@ -194,10 +194,10 @@ private:
 
     /// Program object used to render the data stored in RenderInformation
     opengl::ProgramObject* _programObject = nullptr;
-    UniformCache(opacity, modelViewTransform, projectionTransform, color, useLineFade,
-        lineLength, lineFadeAmount, vertexSortingMethod, idOffset, nVertices, stride,
-        pointSize, renderPhase, viewport, lineWidth, floatingOffset, useSplitRenderMode,
-        numberOfUniqueVertices
+    UniformCache(opacity, modelViewTransform, eyeHigh, eyeLow, projectionTransform,
+        color, useLineFade, lineLength, lineFadeAmount, vertexSortingMethod, idOffset,
+        nVertices, stride, pointSize, renderPhase, viewport, lineWidth, floatingOffset,
+        useSplitRenderMode, numberOfUniqueVertices
     ) _uniformCache;
 };
 

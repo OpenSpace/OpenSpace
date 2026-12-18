@@ -41,6 +41,7 @@
 #include <openspace/properties/property.h>
 #include <openspace/properties/propertyowner.h>
 #include <openspace/rendering/fadeable.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderable.h>
 #include <openspace/util/time.h>
 #include <openspace/util/updatestructures.h>
@@ -537,12 +538,13 @@ void RenderableOrbitalKepler::initializeGL() {
     glVertexArrayAttribBinding(_vertexArray, 0, 0);
 
     glEnableVertexArrayAttrib(_vertexArray, 1);
-    glVertexArrayAttribLFormat(
+    glVertexArrayAttribFormat(
         _vertexArray,
         1,
-        3,
-        GL_DOUBLE,
-        offsetof(TrailVBOLayout, time)
+        4,
+        GL_FLOAT,
+        GL_FALSE,
+        offsetof(TrailVBOLayout, offsetPeriods)
     );
     glVertexArrayAttribBinding(_vertexArray, 1, 0);
 
@@ -653,14 +655,17 @@ void RenderableOrbitalKepler::render(const RenderData& data, RendererTasks&) {
             glm::cross(cameraViewDirectionWorld, orthoRight)
         );
 
+        // The points are rendered in world space relative to the camera position
+        const glm::dvec3 eye = data.camera.position();
+        const RelativeToEye rte = relativeToEye(calcModelTransform(data), eye);
+
         _pointProgram->activate();
-        _pointProgram->setUniform(
-            _uniformPointCache.modelTransform,
-            calcModelTransform(data)
-        );
+        _pointProgram->setUniform(_uniformPointCache.modelTransform, rte.transform);
+        _pointProgram->setUniform(_uniformPointCache.eyeHigh, rte.eyeHigh);
+        _pointProgram->setUniform(_uniformPointCache.eyeLow, rte.eyeLow);
         _pointProgram->setUniform(
             _uniformPointCache.viewTransform,
-            data.camera.combinedViewMatrix()
+            relativeViewMatrix(data.camera.combinedViewMatrix(), eye)
         );
         _pointProgram->setUniform(
             _uniformPointCache.projectionTransform,
@@ -676,16 +681,12 @@ void RenderableOrbitalKepler::render(const RenderData& data, RendererTasks&) {
             orthoRight
         );
         _pointProgram->setUniform(
-            _uniformPointCache.cameraPositionWorld,
-            data.camera.position()
-        );
-        _pointProgram->setUniform(
             _uniformPointCache.cameraUpWorld,
             static_cast<glm::vec3>(data.camera.lookUpVectorWorldSpace())
         );
         _pointProgram->setUniform(
             _uniformPointCache.inGameTime,
-            data.time.j2000Seconds()
+            splitDouble(data.time.j2000Seconds())
         );
         _pointProgram->setUniform(
             _uniformPointCache.pointSizeExponent,
@@ -729,12 +730,12 @@ void RenderableOrbitalKepler::render(const RenderData& data, RendererTasks&) {
         _trailProgram->setUniform(_uniformTrailCache.color, _appearance.color);
         _trailProgram->setUniform(
             _uniformTrailCache.inGameTime,
-            data.time.j2000Seconds()
+            splitDouble(data.time.j2000Seconds())
         );
-        _trailProgram->setUniform(
-            _uniformTrailCache.modelViewTransform,
-            calcModelViewTransform(data)
-        );
+        const RelativeToEye rte = relativeToEye(calcModelViewTransform(data));
+        _trailProgram->setUniform(_uniformTrailCache.modelViewTransform, rte.transform);
+        _trailProgram->setUniform(_uniformTrailCache.eyeHigh, rte.eyeHigh);
+        _trailProgram->setUniform(_uniformTrailCache.eyeLow, rte.eyeLow);
         _trailProgram->setUniform(
             _uniformTrailCache.projectionTransform,
             data.camera.projectionMatrix()
@@ -890,6 +891,14 @@ void RenderableOrbitalKepler::updateBuffers() {
                 orbit.epoch
             );
 
+            // The number of revolutions at a time `t` is `(t - epoch) / period`. This is
+            // split into `t * (1 / period)` and the fractional part of
+            // `-epoch / period` so that the shaders can compute it in single precision
+            const double revolutionsAtZero = -orbit.epoch / orbit.period;
+            const float phase =
+                static_cast<float>(revolutionsAtZero - std::floor(revolutionsAtZero));
+            const glm::vec2 inversePeriod = splitDouble(1.0 / orbit.period);
+
             const int nVerts = _segmentsPerOrbit[index];
             const int offset = _vertexBufferOffset[index];
             const int nSegments = nVerts - 1;
@@ -902,9 +911,11 @@ void RenderableOrbitalKepler::updateBuffers() {
                 _vertexBufferData[offset + j].x = static_cast<float>(position.x);
                 _vertexBufferData[offset + j].y = static_cast<float>(position.y);
                 _vertexBufferData[offset + j].z = static_cast<float>(position.z);
-                _vertexBufferData[offset + j].time = timeOffset;
-                _vertexBufferData[offset + j].epoch = orbit.epoch;
-                _vertexBufferData[offset + j].period = orbit.period;
+                _vertexBufferData[offset + j].offsetPeriods =
+                    static_cast<float>(timeOffset / orbit.period);
+                _vertexBufferData[offset + j].phase = phase;
+                _vertexBufferData[offset + j].inversePeriodHigh = inversePeriod.x;
+                _vertexBufferData[offset + j].inversePeriodLow = inversePeriod.y;
             }
 
             _updateHelper[index].timePerStep = orbit.period / nSegments;

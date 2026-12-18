@@ -120,17 +120,20 @@ namespace {
       vec3 vsPosition;
     } out_data;
 
-    uniform dmat4 mvpMatrix;
-    uniform dmat4 modelViewTransform;
+    // The matrices are relative to the position of the label
+    uniform mat4 mvpMatrix;
+    uniform mat4 modelViewTransform;
+    uniform vec3 labelPosition;
 
 
     void main() {
       out_data.texCoords = in_texCoords;
       out_data.outlineTexCoords = in_outlineTexCoords;
-      vec4 finalPos = vec4(mvpMatrix * dvec4(in_position.xyz, 1.0));
+      vec4 position = vec4(in_position.xyz - labelPosition, 1.0);
+      vec4 finalPos = mvpMatrix * position;
       out_data.depth = finalPos.w;
       finalPos = z_normalization(finalPos);
-      out_data.vsPosition = vec3(modelViewTransform * dvec4(in_position.xyz, 1.0));
+      out_data.vsPosition = vec3(modelViewTransform * position);
       gl_Position = finalPos;
     })";
 
@@ -748,11 +751,18 @@ FontRenderer::BoundingBoxInformation FontRenderer::render(Font& font,
     _program->setUniform(_uniformCacheProjection.outlineColor, outlineColor);
     _program->setUniform(_uniformCacheProjection.tex, atlasUnit);
     _program->setUniform(_uniformCacheProjection.hasOutline, font.hasOutline());
-    _program->setUniform(_uniformMvp, labelInfo.mvpMatrix);
+    // The vertices are rendered relative to the label position, as the transformations
+    // can not be represented accurately in single precision
+    const glm::dmat4 labelTranslation = glm::translate(glm::dmat4(1.0), glm::dvec3(pos));
+    _program->setUniform(
+        _uniformMvp,
+        glm::mat4(labelInfo.mvpMatrix * labelTranslation)
+    );
     _program->setUniform(
         _uniformCacheProjection.modelViewTransform,
-        labelInfo.modelViewMatrix
+        glm::mat4(labelInfo.modelViewMatrix * labelTranslation)
     );
+    _program->setUniform(_uniformCacheProjection.labelPosition, pos);
     _program->setUniform(
         _uniformCacheProjection.enableFalseDepth,
         labelInfo.enableFalseDepth

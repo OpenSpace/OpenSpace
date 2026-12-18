@@ -24,7 +24,9 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
 #include "powerscaling/powerscaling_vs.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec3 in_color;
@@ -36,24 +38,29 @@ out Data {
   float starBrightness;
 } out_data;
 
-uniform dmat4 viewProjectionMatrix;
-uniform dmat4 modelMatrix;
-uniform dvec3 eyePosition;
+// The view-projection matrix for world space positions relative to the eye
+uniform mat4 viewProjectionMatrix;
+// Transforms model space positions relative to the eye into world space positions
+// relative to the eye
+uniform mat4 modelMatrix;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform vec3 eyePosition;
 
-const double Parsec = 3.08567756E16;
+const float Parsec = 3.08567756E16;
 
 
 void main() {
   out_data.position = vec4(in_position, 1.0);
 
-  double distanceToStar = length(dvec3(out_data.position.xyz) - eyePosition);
-  out_data.starBrightness = clamp(float(8000.0 * Parsec / distanceToStar), 0.0, 1.0);
+  float distanceToStar = safeLength(in_position - eyePosition);
+  out_data.starBrightness = clamp(8000.0 * Parsec / distanceToStar, 0.0, 1.0);
 
-  dvec4 dpos = dvec4(out_data.position) * dvec4(8.0, 8.0, 8.0, 1.0);
-  dpos = modelMatrix * dpos;
-  dpos /= Parsec;
+  // World space position relative to the eye
+  vec3 position = relativeToEye(in_position * 8.0, eyeHigh, eyeLow);
+  vec4 positionWorldSpace = modelMatrix * vec4(position, 1.0);
 
-  gl_Position = z_normalization(vec4(viewProjectionMatrix * dpos));
+  gl_Position = z_normalization((viewProjectionMatrix * positionWorldSpace) / Parsec);
   out_data.color = in_color;
   out_data.screenSpaceDepth = gl_Position.w;
 }

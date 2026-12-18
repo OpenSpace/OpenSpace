@@ -50,6 +50,7 @@ set(OPENSPACE_SHADERS
   ${PROJECT_SOURCE_DIR}/shaders/fragment.glsl
   ${PROJECT_SOURCE_DIR}/shaders/hdr.glsl
   ${PROJECT_SOURCE_DIR}/shaders/rand.glsl
+  ${PROJECT_SOURCE_DIR}/shaders/relativetoeye.glsl
   ${PROJECT_SOURCE_DIR}/shaders/render_fs.glsl
 )
 source_group("Shader Files" FILES ${OPENSPACE_SHADERS})
@@ -300,6 +301,7 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/labelscomponent.h
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/raycasterlistener.h
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/raycastermanager.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/rendering/relativetoeye.h
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/renderable.h
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/renderengine.h
     ${PROJECT_SOURCE_DIR}/include/openspace/rendering/screenspacerenderableframebuffer.h
@@ -609,6 +611,7 @@ target_sources(
     rendering/loadingscreen.cpp
     rendering/luaconsole.cpp
     rendering/raycastermanager.cpp
+    rendering/relativetoeye.cpp
     rendering/renderable.cpp
     rendering/renderengine.cpp
     rendering/renderengine_lua.inl

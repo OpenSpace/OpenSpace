@@ -31,6 +31,7 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/opengl/texture.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
 #include <optional>
@@ -65,7 +66,10 @@ void GalaxyRaycaster::initialize() {
 void GalaxyRaycaster::renderEntryPoints(const RenderData& data,
                                         opengl::ProgramObject& program)
 {
-    program.setUniform("modelViewTransform", modelViewTransform(data));
+    const RelativeToEye rte = relativeToEye(modelViewTransform(data));
+    program.setUniform("modelViewTransform", rte.transform);
+    program.setUniform("eyeHigh", rte.eyeHigh);
+    program.setUniform("eyeLow", rte.eyeLow);
     program.setUniform("projectionTransform", data.camera.projectionMatrix());
 
     // Cull back face
@@ -79,7 +83,10 @@ void GalaxyRaycaster::renderEntryPoints(const RenderData& data,
 void GalaxyRaycaster::renderExitPoints(const RenderData& data,
                                        opengl::ProgramObject& program)
 {
-    program.setUniform("modelViewTransform", modelViewTransform(data));
+    const RelativeToEye rte = relativeToEye(modelViewTransform(data));
+    program.setUniform("modelViewTransform", rte.transform);
+    program.setUniform("eyeHigh", rte.eyeHigh);
+    program.setUniform("eyeLow", rte.eyeLow);
     program.setUniform("projectionTransform", data.camera.projectionMatrix());
 
     // Cull front face
