@@ -1759,8 +1759,8 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     );
     _shaderProgram->setUniform("uniformColor", _color.uniformColor);
     _shaderProgram->setUniform("lineOpacity", _color.opacity);
-    _shaderProgram->setUniform("usingDomain", _filter.bounds.enabled);
-    _shaderProgram->setUniform("usingMasking", useMasking);
+    _shaderProgram->setUniform("useBounds", _filter.bounds.enabled);
+    _shaderProgram->setUniform("useMasking", useMasking);
 
     if (colorByQuantity) {
         _color.transferFunction->update();
@@ -1774,10 +1774,10 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
         _shaderProgram->setUniform("maskingRange", _filter.valueFilter.range.value());
     }
 
-    _shaderProgram->setUniform("domainLimR", _filter.bounds.r.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimX", _filter.bounds.x.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimY", _filter.bounds.y.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimZ", _filter.bounds.z.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsR", _filter.bounds.r.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsX", _filter.bounds.x.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsY", _filter.bounds.y.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsZ", _filter.bounds.z.value() * _scalingFactor);
 
     // Animated flow / particles
     _shaderProgram->setUniform("flowColor", _animatedFlow.color);
