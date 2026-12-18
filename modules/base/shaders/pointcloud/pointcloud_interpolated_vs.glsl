@@ -46,12 +46,15 @@ layout(location = 10) in vec4 in_orientation1; // quaternion
 layout(location = 11) in vec3 in_pointColor0;
 layout(location = 12) in vec3 in_pointColor1;
 
+layout(location = 13) in vec3 in_velocity;
+
 out Data {
   flat float textureLayer;
   flat float colorParameter;
   flat vec3 pointColor;
   flat float scalingParameter;
   flat vec4 orientation; // quaternion
+  flat vec3 velocity;
 } out_data;
 
 uniform bool useSpline;
@@ -133,6 +136,7 @@ void main() {
   out_data.pointColor = mix(in_pointColor0, in_pointColor1, t);
   out_data.scalingParameter = interpolateValue(in_scalingParameter0, in_scalingParameter1,
     t);
+  out_data.velocity = in_velocity;
 
   vec3 position = mix(in_position0, in_position1, t);
   if (useSpline) {

@@ -47,15 +47,25 @@ struct DataMapping {
 
     bool checkIfAllProvidedColumnsExist(const std::vector<std::string>& columns) const;
 
+    bool matchesColumnName(const std::string& left, const std::string& right) const;
+
     std::optional<std::string> xColumnName;
     std::optional<std::string> yColumnName;
     std::optional<std::string> zColumnName;
+
+    std::optional<std::string> vxColumnName;
+    std::optional<std::string> vyColumnName;
+    std::optional<std::string> vzColumnName;
+
     std::optional<std::string> nameColumn;
     std::optional<std::string> textureColumn;
 
     std::optional<std::filesystem::path> textureMap;
 
     std::optional<float> missingDataValue;
+
+    double properMotionEpoch = 0.0;
+    bool usingProperMotion = false;
 
     bool isCaseSensitive = false;
 
