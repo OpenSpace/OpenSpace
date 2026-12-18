@@ -9,30 +9,6 @@ local splatPly = asset.resource({
     Url = "https://liu-se.cdn.openspaceproject.com/files/examples/mipnerf360_garden_crop_table.ply"
 })
 
-local GardenTableAnchor = {
-    Identifier = "GardenTableAnchor",
-    Parent = earthTransforms.EarthIAU.Identifier,
-    Transform = {
-        Translation = {
-            Type = "GlobeTranslation",
-            Globe = "Earth",
-            Latitude = 40.7817,
-            Longitude = -73.9738,
-            Altitude = 28
-        },
-        Rotation = {
-            Type = "GlobeRotation",
-            Globe = "Earth",
-            Latitude = 40.7817,
-            Longitude = -73.9738
-        }
-    },
-    GUI = {
-        Name = "Garden Table Anchor",
-        Path = "/Examples/Gaussian Splatting",
-        Description = "Anchor point for Mip-NeRF 360 garden table rendered via 3D Gaussian Splatting outside AMNH."
-    }
-}
 
 local GardenTable = {
     Identifier = "GardenTableGaussianSplat",
