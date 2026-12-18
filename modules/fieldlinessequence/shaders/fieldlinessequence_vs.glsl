@@ -35,6 +35,8 @@ layout(location = 2) in float in_masking;
 
 out Data {
   vec4 color;
+  float visibility;
+  flat int isParticle;
   float depth;
 } out_data;
 
@@ -51,9 +53,6 @@ uniform vec2 selectedColorRange;
 
 // Animated Flow
 uniform bool showParticles;
-uniform float flowOpacity;
-uniform vec3 flowColor;
-uniform bool useFlowColor;
 uniform int particleSize;
 uniform int particleSpeed;
 uniform int particleSpacing;
@@ -110,35 +109,20 @@ void main() {
     }
   }
 
-  if (hasColor) {
-    bool isParticle = showParticles &&
-      isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing);
+  out_data.isParticle = int(showParticles &&
+    isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing));
 
+  out_data.visibility = hasColor ? 1.0 : 0.0;
+
+  if (hasColor) {
     vec4 lineColor = vec4(uniformColor, lineOpacity);
 
     if (colorMethod == ColorMethodColorByQuantity) {
       vec4 quantityColor = transferFunctionColor();
-      lineColor = vec4(quantityColor.rgb, lineColor.a * quantityColor.a);
+      lineColor = vec4(quantityColor.rgb, lineOpacity * quantityColor.a);
     }
 
     out_data.color = lineColor;
-
-    vec4 particleColor = lineColor;
-
-    if (isParticle && useFlowColor) {
-      particleColor = vec4(flowColor, flowOpacity);
-    }
-    else {
-      particleColor.a = flowOpacity;
-    }
-
-    if (isParticle) {
-      // The particle color is blended with the line color based on the particle's alpha
-      out_data.color = vec4(
-        particleColor.rgb * particleColor.a + lineColor.rgb * (1.0 - particleColor.a),
-        particleColor.a + lineColor.a * (1.0 - particleColor.a)
-      );
-    }
   }
   else {
     out_data.color = vec4(0.0);

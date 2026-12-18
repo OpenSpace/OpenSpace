@@ -129,11 +129,10 @@ namespace {
         .identifier = "Opacity",
         .name = "Line opacity",
         .description = "The opacity of the field lines, affecting both the uniform "
-            "color and the color by quantity. Reduce this to show the animated flow "
-            "particles more clearly if animation is used.",
+            "color and the color by quantity.",
         .visibility = Visibility::NoviceUser,
         .defaults = {
-            .value = 0.5f,
+            .value = 1.f,
             .minMax = { 0.f, 1.f }
         }
     };
@@ -246,7 +245,7 @@ namespace {
         .identifier = "Range",
         .name = "Value range",
         .description = "Lower and upper limit of the valid value range. The available "
-        "range is based on the loaded data for the selected quantity.",
+            "range is based on the loaded data for the selected quantity.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(0.f, 100.f),
@@ -264,10 +263,9 @@ namespace {
     const PropertyOwner::PropertyOwnerInfo AnimatedFlowInfo = {
         .identifier = "AnimatedFlow",
         .name = "Animated Flow",
-        .description = "Settings for animated flow along the field lines. The flow is "
-            "rendered along the lines using either a separate color or the line color at "
-            "higher opacity. If it's hard to see, try lowering the line opacity or "
-            "change the flow color."
+        .description = "Settings for animated flow along the field lines, which shows "
+            "the direction of the flow. If the flow is not visible, try changing its "
+            "color, or change the opacity of the flow lines."
     };
 
     constexpr BoolPropertyInfo AnimatedFlowEnabledInfo = {
@@ -283,13 +281,12 @@ namespace {
     constexpr Vec3PropertyInfo AnimatedFlowColorInfo = {
         .identifier = "Color",
         .name = "Color",
-        .description = "Color of particles flow direction indication. If not enabled, "
-            "the particle will have the same color as the line and its visibility "
-            "depends on the line opacity.",
+        .description = "Color of the particles indicating flow direction. If not "
+            "enabled, the particles will have the same color as the line.",
         .visibility = Visibility::NoviceUser,
         .isEnablable = IsEnablable::Yes,
         .defaults = {
-            .value = glm::vec3(0.96f, 0.88f, 0.8f),
+            .value = glm::vec3(1.f),
             .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
         }
     };
@@ -297,12 +294,10 @@ namespace {
     constexpr FloatPropertyInfo AnimatedFlowOpacityInfo = {
         .identifier = "Opacity",
         .name = "Opacity",
-        .description = "Opacity of particles flow direction indication. If the flow is "
-            "not visible even at max opacity, try reducing the opacity of the lines "
-            "themselves in the 'Color' settings.",
-        .visibility = Visibility::NoviceUser,
+        .description = "Opacity of the part of the line representing the animated flow.",
+        .visibility = Visibility::User,
         .defaults = {
-            .value = 1.f,
+            .value = 0.5f,
             .minMax = { 0.f, 1.f }
         }
     };
@@ -960,6 +955,11 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
         enabled = animatedFlow.enabled.value_or(enabled);
         reversed = animatedFlow.reversed.value_or(reversed);
         color = animatedFlow.color.value_or(color);
+        if (animatedFlow.color.has_value()) {
+            // @TODO (2026-12-17, emmbr): This should instead be specified in the asset,
+            // but for now, enable the color if it was specified
+            color.setIsEnabled(IsEnabled::Yes);
+        }
         opacity = animatedFlow.opacity.value_or(opacity);
         particleSize = animatedFlow.particleSize.value_or(particleSize);
         particleSpacing = animatedFlow.particleSpacing.value_or(particleSpacing);
@@ -969,8 +969,6 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
     addProperty(enabled);
     addProperty(reversed);
 
-    // A separate property lets us customize documentation and visibility, unlike
-    // Fadeable::_opacity (emmbr)
     addProperty(opacity);
 
     color.setViewOption(Property::ViewOptions::Color);
@@ -1781,10 +1779,8 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
 
     // Animated flow / particles
     _shaderProgram->setUniform("flowColor", _animatedFlow.color);
-    _shaderProgram->setUniform(
-        "flowOpacity",
-        _animatedFlow.opacity * _animatedFlow.Fadeable::opacity()
-    );
+    _shaderProgram->setUniform("flowFadeFactor", _animatedFlow.Fadeable::opacity());
+    _shaderProgram->setUniform("flowOpacity", _animatedFlow.opacity);
     _shaderProgram->setUniform("useFlowColor", _animatedFlow.color.isEnabled());
     _shaderProgram->setUniform("showParticles", _animatedFlow.enabled);
     _shaderProgram->setUniform("particleSize", _animatedFlow.particleSize);

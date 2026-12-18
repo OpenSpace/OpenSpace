@@ -34,10 +34,10 @@ local GanymedeMagnetosphere = {
       Opacity = 0.8
     },
     AnimatedFlow = {
-      ParticleSpacing = 42.0,
-      ParticleSize = 30.0,
+      ParticleSpacing = 42,
+      ParticleSize = 30,
       Color = { 1.0, 1.0, 1.0 },
-      Opacity = 0.1
+      Opacity = 0.02,
     }
   },
   GUI = {

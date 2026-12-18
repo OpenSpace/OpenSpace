@@ -26,22 +26,38 @@
 
 in Data {
   vec4 color;
+  float visibility;
+  flat int isParticle;
   float depth;
 } in_data;
 
 uniform bool usingAdditiveBlending;
 uniform float opacity;
+uniform bool showParticles;
+uniform float flowFadeFactor;
+uniform vec3 flowColor;
+uniform float flowOpacity;
+uniform bool useFlowColor;
 
 
 Fragment getFragment() {
-  if (in_data.color.a * opacity == 0.0) {
+  vec4 lineColor = in_data.color;
+
+  // Apply flow color and blending during fading of particles
+  if (in_data.isParticle != 0) {
+    vec4 particleColor = vec4(useFlowColor ? flowColor : lineColor.rgb, flowOpacity);
+    lineColor = mix(lineColor, particleColor * in_data.visibility, flowFadeFactor);
+  }
+
+  if (lineColor.a * opacity <= 0.0) {
     discard;
   }
 
   Fragment frag;
   frag.depth = in_data.depth;
-  frag.color = in_data.color;
+  frag.color = lineColor;
   frag.color.a *= opacity;
+
   if (usingAdditiveBlending) {
     frag.blend = BlendModeAdditive;
   }

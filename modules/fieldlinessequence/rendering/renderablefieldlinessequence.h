@@ -37,7 +37,6 @@
 #include <openspace/properties/scalar/intproperty.h>
 #include <openspace/properties/vector/vec2property.h>
 #include <openspace/properties/vector/vec3property.h>
-#include <openspace/properties/vector/vec4property.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/dynamicfilesequencedownloader.h>
 #include <deque>
@@ -292,6 +291,7 @@ private:
         BoolProperty enabled;
         /// Simulated particles' color
         Vec3Property color;
+        /// Opacity of the animated flow
         FloatProperty opacity;
         /// Size of simulated flow particles
         IntProperty particleSize;
