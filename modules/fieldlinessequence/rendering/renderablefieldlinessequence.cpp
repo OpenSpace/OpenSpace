@@ -297,7 +297,7 @@ namespace {
         .description = "Opacity of the part of the line representing the animated flow.",
         .visibility = Visibility::User,
         .defaults = {
-            .value = 0.5f,
+            .value = 0.2f,
             .minMax = { 0.f, 1.f }
         }
     };
