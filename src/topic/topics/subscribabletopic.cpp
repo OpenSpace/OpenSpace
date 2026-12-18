@@ -1,0 +1,184 @@
+/*****************************************************************************************
+ *                                                                                       *
+ * OpenSpace                                                                             *
+ *                                                                                       *
+ * Copyright (c) 2014-2026                                                               *
+ *                                                                                       *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this  *
+ * software and associated documentation files (the "Software"), to deal in the Software *
+ * without restriction, including without limitation the rights to use, copy, modify,    *
+ * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to    *
+ * permit persons to whom the Software is furnished to do so, subject to the following   *
+ * conditions:                                                                           *
+ *                                                                                       *
+ * The above copyright notice and this permission notice shall be included in all copies *
+ * or substantial portions of the Software.                                              *
+ *                                                                                       *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,   *
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A         *
+ * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT    *
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF  *
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE  *
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
+ ****************************************************************************************/
+
+ #include <openspace/topic/topics/subscribabletopic.h>
+
+#include <openspace/documentation/schema.h>
+#include <openspace/engine/globals.h>
+#include <openspace/subscribing/subscribablemanager.h>
+#include <openspace/subscribing/subscribable.h>
+
+#include <algorithm>
+
+namespace openspace {
+
+SubscribableTopic::~SubscribableTopic() {
+    for (const auto& [uri, subscription] : _subscriptions) {
+        Subscribable* s = global::subscribableManager->find(uri);
+        s->removeOnUpdate(subscription->handle);
+    }
+}
+
+void SubscribableTopic::handleJson(const nlohmann::json& json) {
+    const std::string event = json.at("event").get<std::string>();
+    if (event == "start_subscription") {
+        startSubscription(json);
+    }
+    else if (event == "stop_subscription") {
+        stopStubscription(json);
+    }
+
+}
+
+bool SubscribableTopic::isDone() const {
+    return _subscriptions.empty();
+}
+
+void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
+    std::string uri = payload.at("uri").get<std::string>();
+    const size_t intervalMs = payload.value("interval", 0);
+
+    Subscribable* sub = global::subscribableManager->find(uri);
+    if (!sub) {
+        throw RuntimeError(std::format("No subscribable found for URI: '{}'", uri));
+    }
+
+    auto it = _subscriptions.find(uri);
+    if (it != _subscriptions.end()) {
+        throw RuntimeError(std::format(
+            "Cannot subscribe, found duplicate Subscribable URI: '{}'", uri
+        ));
+    }
+
+    auto subscription = std::make_unique<Subscription>();
+    subscription->uri = std::move(uri);
+    subscription->intervalMs = intervalMs;
+
+    Subscription* ptr = subscription.get();
+    subscription->handle = sub->registerOnUpdate(
+        [this, ptr](const nlohmann::json& value, uint64_t version) {
+            if (version <= ptr->lastSentVersion) {
+                return;
+            }
+            const auto now = std::chrono::steady_clock::now();
+            const bool shouldSend = ptr->intervalMs == 0 ||
+                now - ptr->lastSendMs >= std::chrono::milliseconds(ptr->intervalMs);
+            if (!shouldSend) {
+                return;
+            }
+            nlohmann::json data;
+            data["uri"] = ptr->uri;
+            data["value"] = value;
+            sendData(data);
+            ptr->lastSendMs = now;
+            ptr->lastSentVersion = version;
+        }
+    );
+    _subscriptions[subscription->uri] = std::move(subscription);
+
+    // @TODO I don't think subscribableMode is needed, we basically decide via the throttle
+    // the kind it is, however, it could be that we instead specify whether it should send
+    // on subscription start or not. e.g., most current topics will want to send something
+    if (sub->mode() == SubscribableMode::Immediate) {
+        ptr->lastSentVersion = sub->version();
+        ptr->lastSendMs = std::chrono::steady_clock::now();
+        nlohmann::json data;
+        data["uri"] = ptr->uri;
+        data["value"] = sub->toJson();
+        sendData(data);
+    }
+}
+
+void SubscribableTopic::stopStubscription(const nlohmann::json& payload) {
+    std::string uri = payload.at("uri").get<std::string>();
+    if (uri.empty()) {
+        throw RuntimeError(std::format(
+            "Could not find URI in payload: {}", payload.dump()
+        ));
+    }
+
+    auto it = _subscriptions.find(uri);
+
+    if (it == _subscriptions.end()) {
+        throw RuntimeError(std::format("No active subscription for URI: '{}'", uri));
+    }
+
+    Subscribable* subscribable = global::subscribableManager->find(uri);
+    if (!subscribable) {
+        throw RuntimeError(std::format("No available SubscribableData for URI: '{}'", uri));
+    }
+    subscribable->removeOnUpdate((*it).second->handle);
+    _subscriptions.erase(it);
+}
+
+Schema SubscribableTopic::Schema() {
+    nlohmann::json schema = nlohmann::json::parse(R"(
+        {
+          "title": "SubscribableTopic",
+          "type": "object",
+          "properties": {
+            "topicId": { "const": "subscribable" },
+            "topicPayload": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "event": { "const": "start_subscription" },
+                    "uri": { "type": "string" },
+                    "interval": { "type": "number" }
+                  },
+                  "additionalProperties": false,
+                  "required": ["event", "uri"]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "event": { "const": "stop_subscription" },
+                    "uri": { "type": "string" }
+                  },
+                  "additionalProperties": false,
+                  "required": ["event", "uri"]
+                }
+              ]
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "uri": { "type": "string" },
+                "value": { "$ref": "subscribables.json/TODO-correct-link" }
+              },
+              "additionalProperties": false,
+              "required": ["uri", "value"]
+            }
+          },
+          "additionalProperties": false,
+          "required": ["topicId", "topicPayload", "data"]
+        }
+    )");
+
+    return { "subscribabletopic", schema };
+}
+
+} // namespace openspace

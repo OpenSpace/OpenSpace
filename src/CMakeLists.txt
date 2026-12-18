@@ -357,6 +357,7 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/propertytreetopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/sessionrecordingtopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/setpropertytopic.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/subscribabletopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/subscriptiontopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/timetopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/topic.h
@@ -674,6 +675,7 @@ target_sources(
     topic/topics/propertytreetopic.cpp
     topic/topics/sessionrecordingtopic.cpp
     topic/topics/setpropertytopic.cpp
+    topic/topics/subscribabletopic.cpp
     topic/topics/subscriptiontopic.cpp
     topic/topics/timetopic.cpp
     topic/topics/topic.cpp
