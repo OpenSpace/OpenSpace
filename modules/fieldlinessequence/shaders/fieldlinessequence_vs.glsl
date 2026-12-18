@@ -84,7 +84,12 @@ vec4 transferFunctionColor() {
 bool isPartOfParticle(double time, int vertexId, int particleSize, int particleSpeed,
                       int particleSpacing)
 {
-  int modulusResult = int(double(particleSpeed) * time + vertexId) % particleSpacing;
+  if (particleSpacing == 0) {
+    // No spacing => all vertices part of a particle
+    return true;
+  }
+
+  int modulusResult = int(double(particleSpeed) * time + vertexId) % (particleSpacing + 1);
   return modulusResult > 0 && modulusResult <= particleSize;
 }
 
