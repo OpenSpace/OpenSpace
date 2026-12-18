@@ -68,6 +68,11 @@ local ENLILSliceEqPlane11AU1 = {
       UniformColor = { 0.4, 0.15, 0.4 },
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
     }
   },
   GUI = {
@@ -91,6 +96,11 @@ local ENLILSliceEqPlane11AU2 = {
       UniformColor = { 0.4, 0.15, 0.4 },
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
     }
   },
   GUI = {
@@ -114,6 +124,11 @@ local ENLILSliceLat411AU1 = {
       UniformColor = { 0.4, 0.15, 0.4 },
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
     }
   },
   GUI = {
@@ -137,6 +152,11 @@ local ENLILSliceLat411AU2 = {
       UniformColor = { 0.4, 0.15, 0.4 },
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
     }
   },
   GUI = {
@@ -158,6 +178,14 @@ local ENLILEarth = {
       UniformColor = { 1.0, 1.0, 1.0 },
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2,
+      ParticleSize = 5,
+      ParticleSpacing = 25,
+      Speed = 25
     }
   },
   GUI = {
@@ -180,10 +208,10 @@ local ENLILStereoA = {
       Opacity = 0.6,
       QuantityColorMappings = colorMappings
     },
-    -- @TODO (emmbr) Remove these? They are note really visible
     AnimatedFlow = {
-      Enabled = true,
+      Enabled = false,
       Reversed = true,
+      Opacity = 0.2,
       ParticleSize = 5,
       ParticleSpacing = 25,
       Speed = 25

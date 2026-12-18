@@ -39,6 +39,10 @@ local EarthMagnetosphere = {
       },
       UniformColor = { 1.0, 0.725, 0.75 },
       Opacity = 0.8
+    },
+    AnimatedFlow = {
+      Enabled = false,
+      Opacity = 0.14
     }
   },
   GUI = {
