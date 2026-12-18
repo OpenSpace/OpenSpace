@@ -969,6 +969,8 @@ RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dicti
     addProperty(enabled);
     addProperty(reversed);
 
+    // Note that we don't use the Fadeable's opacity here, since we use the fading for
+    // a transition rather than pure fade
     addProperty(opacity);
 
     color.setViewOption(Property::ViewOptions::Color);
