@@ -24,6 +24,7 @@
 
 #include <openspace/io/model/modelmesh.h>
 
+#include <openspace/io/model/modelanimation.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/profiling.h>
@@ -68,9 +69,32 @@ void ModelMesh::generateDebugTexture(ModelMesh::Texture& texture) {
     texture.type = ModelMesh::TextureType::ColorDiffuse;
 }
 
-void ModelMesh::render(opengl::ProgramObject& program, const glm::mat4& meshTransform,
+void ModelMesh::render(opengl::ProgramObject& program, const glm::mat4& parentTransform,
+                       const glm::mat4& nodeTransform, const ModelAnimation* modelAnimation,
                        bool isFullyTexturedModel, bool isProjection) const
 {
+    // Calculate the transformation for this mesh
+    glm::mat4 meshTransform = parentTransform * nodeTransform;
+
+    // Apply bone transformations if there is any for this mesh
+    program.setUniform("hasBones", false);
+    program.setUniform("nBones", 0);
+    if (modelAnimation && modelAnimation->mode() == ModelAnimation::AnimationMode::Bone &&
+        _bones.size() > 0)
+    {
+        program.setUniform("hasBones", true);
+        program.setUniform("nBones", modelAnimation->numberOfBoneTransforms());
+        program.setSsboBinding(
+            "bonesTransforms",
+            modelAnimation->boneTransformsBindingNumber()
+        );
+
+        // Animation is given by Assimp in absolute format, i.e. bone tranform replaces
+        // node transform, i.e. ignore nodeTransform. Also the parent transform is
+        // already included in the finalBoneTransforms.
+        meshTransform = glm::mat4(1.f);
+    }
+
     // Count how many textures have image textures
     int counter = 0;
     for (const Texture& texture : _textures) {
@@ -209,6 +233,14 @@ float ModelMesh::calculateBoundingRadius(glm::mat4& transform) const {
     return maximumDistanceSquared;
 }
 
+void ModelMesh::setBones(std::vector<Bone> bones) {
+    _bones = bones;
+}
+
+bool ModelMesh::hasBones() const {
+    return !_bones.empty();
+}
+
 void ModelMesh::setInvisible(bool isInvisible) {
     _isInvisible = isInvisible;
 }
@@ -236,12 +268,24 @@ const std::vector<ModelMesh::Vertex>& ModelMesh::vertices() const {
     return _vertices;
 }
 
+std::vector<ModelMesh::Vertex>& ModelMesh::vertices() {
+    return _vertices;
+}
+
 const std::vector<unsigned int>& ModelMesh::indices() const {
     return _indices;
 }
 
 const std::vector<ModelMesh::Texture>& ModelMesh::textures() const {
     return _textures;
+}
+
+std::vector<ModelMesh::Bone>& ModelMesh::bones() {
+    return _bones;
+}
+
+const std::vector<ModelMesh::Bone>& ModelMesh::bones() const {
+    return _bones;
 }
 
 void ModelMesh::initialize() {
@@ -291,6 +335,35 @@ void ModelMesh::initialize() {
     glEnableVertexArrayAttrib(_vao, 4);
     glVertexArrayAttribFormat(_vao, 4, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, color));
     glVertexArrayAttribBinding(_vao, 4, 0);
+
+    // Arrays take one location slot per item in the array
+    GLuint currentArrayIndex = 5;
+    for (int i = 0; i < MaxBonesPerVertex; i++) {
+        glEnableVertexArrayAttrib(_vao, currentArrayIndex);
+        glVertexArrayAttribIFormat(
+            _vao,
+            currentArrayIndex,
+            1,
+            GL_INT,
+            offsetof(Vertex, boneIndicies[i])
+        );
+        glVertexArrayAttribBinding(_vao, currentArrayIndex, 0);
+        currentArrayIndex++;
+    }
+
+    for (int i = 0; i < MaxBonesPerVertex; i++) {
+        glEnableVertexArrayAttrib(_vao, currentArrayIndex);
+        glVertexArrayAttribFormat(
+            _vao,
+            currentArrayIndex,
+            1,
+            GL_FLOAT,
+            GL_FALSE,
+            offsetof(Vertex, boneWeights[i])
+        );
+        glVertexArrayAttribBinding(_vao, currentArrayIndex, 0);
+        currentArrayIndex++;
+    }
 
     // Initialize textures
     // Also check if there are several textures/colors of the same type for this mesh
