@@ -272,7 +272,7 @@ namespace {
         .identifier = "Enabled",
         .name = "Animated flow enabled",
         .description = "Enable/disable the animated simulated flow along the lines.",
-        .visibility = Visibility::NoviceUser,
+        .visibility = Visibility::User,
         .defaults = {
             .value = false
         }
@@ -283,7 +283,7 @@ namespace {
         .name = "Color",
         .description = "Color of the particles indicating flow direction. If not "
             "enabled, the particles will have the same color as the line.",
-        .visibility = Visibility::NoviceUser,
+        .visibility = Visibility::User,
         .isEnablable = IsEnablable::Yes,
         .defaults = {
             .value = glm::vec3(1.f),
