@@ -45,8 +45,19 @@ Fragment getFragment() {
 
   // Apply flow color and blending during fading of particles
   if (in_data.isParticle != 0) {
-    vec4 particleColor = vec4(useFlowColor ? flowColor : lineColor.rgb, flowOpacity);
-    lineColor = mix(lineColor, particleColor * in_data.visibility, flowFadeFactor);
+    vec4 particleColor = vec4(
+      useFlowColor ? flowColor : lineColor.rgb,
+      flowOpacity
+    ) * in_data.visibility;
+
+    // Straight RGB interpolation can make transparent colors visible during the fade.
+    // Weight the mix of the colors by opacity to prevent this
+    float colorFade = smoothstep(0.1, 1.0, flowFadeFactor);
+    float colorAlpha = mix(lineColor.a, particleColor.a, colorFade);
+    lineColor.rgb = colorAlpha > 0.0
+      ? mix(lineColor.rgb, particleColor.rgb, colorFade * particleColor.a / colorAlpha)
+      : vec3(0.0);
+    lineColor.a = mix(lineColor.a, particleColor.a, flowFadeFactor);
   }
 
   if (lineColor.a * opacity <= 0.0) {
