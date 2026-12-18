@@ -54,6 +54,7 @@
 #include <openspace/scene/profile.h>
 #include <openspace/scripting/scriptengine.h>
 #include <openspace/scripting/scriptscheduler.h>
+#include <openspace/subscribing/subscribablemanager.h>
 #include <openspace/topic/server.h>
 #include <openspace/util/downloadeventengine.h>
 #include <openspace/util/memorymanager.h>
@@ -75,7 +76,7 @@ namespace {
     // in some random global randoms
 #ifdef WIN32
     // The number of objects that are placed into the DataStorage below
-    constexpr int NumberOfGlobals = 33;
+    constexpr int NumberOfGlobals = 34;
 
     constexpr int TotalSize =
         sizeof(MemoryManager) +
@@ -110,6 +111,7 @@ namespace {
         sizeof(PropertyOwner) +
         sizeof(ScriptEngine) +
         sizeof(ScriptScheduler) +
+        sizeof(SubscribableManager) +
         sizeof(Profile) +
         // Every object has to start at an address that satisfies its own alignment
         // requirement, so there might be some padding in front of each of them. Reserve
@@ -208,6 +210,7 @@ void create() {
     );
     scriptEngine = createGlobal<ScriptEngine>(currentPos);
     scriptScheduler = createGlobal<ScriptScheduler>(currentPos);
+    subscribableManager = createGlobal<SubscribableManager>(currentPos);
     profile = createGlobal<Profile>(currentPos);
 }
 
@@ -461,6 +464,13 @@ void destroy() {
     syncEngine->~SyncEngine();
 #else // ^^^^ WIN32 / !WIN32 vvvv
     delete syncEngine;
+#endif // WIN32
+
+    LDEBUGC("Globals", "Destroying 'SubscribableManager'");
+#ifdef WIN32
+    subscribableManager->~SubscribableManager();
+#else // ^^^^ WIN32 / !WIN32 vvvv
+    delete subscribableManager;
 #endif // WIN32
 
     LDEBUGC("Globals", "Destroying 'MemoryManager'");

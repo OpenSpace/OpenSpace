@@ -81,6 +81,7 @@
 #include <openspace/scripting/lualibrary.h>
 #include <openspace/scripting/scriptscheduler.h>
 #include <openspace/scripting/scriptengine.h>
+#include <openspace/subscribing/subscribablemanager.h>
 #include <openspace/systemcapabilities/generalcapabilitiescomponent.h>
 #include <openspace/systemcapabilities/openglcapabilitiescomponent.h>
 #include <openspace/systemcapabilities/systemcapabilities.h>
@@ -1218,6 +1219,7 @@ void OpenSpaceEngine::preSynchronization() {
         global::sessionRecordingHandler->preSynchronization(dt);
         global::astrocast->preSynchronization();
         global::interactionHandler->preSynchronization();
+        global::subscribableManager->preSynchronization();
     }
 
     global::server->preSync();

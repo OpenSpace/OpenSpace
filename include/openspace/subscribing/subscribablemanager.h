@@ -41,9 +41,10 @@ public:
      * Walks all registered subscribables and calls `drain` on each. Must be called on the
      * main thread
      */
-    void drain() const;
+    void preSynchronization() const;
 
 private:
+    // Non-owning
     std::vector<Subscribable*> _subscribables;
     mutable std::mutex _mutex;
 };

@@ -31,6 +31,12 @@ namespace openspace {
 
 void SubscribableManager::registerSubscribable(Subscribable* subscribable) {
     std::scoped_lock lock(_mutex);
+    auto it = std::ranges::find(_subscribables, subscribable->uri(), &Subscribable::uri);
+    if (it != _subscribables.end()) {
+        throw RuntimeError(std::format(
+            "Duplicate Subscribable uri '{}'", subscribable->uri()
+        ));
+    }
     _subscribables.push_back(subscribable);
 }
 void SubscribableManager::unregisterSubscribable(const std::string& uri) {
@@ -45,18 +51,11 @@ void SubscribableManager::unregisterSubscribable(const std::string& uri) {
 
 Subscribable* SubscribableManager::find(const std::string& uri) const {
     std::scoped_lock lock(_mutex);
-    // @TODO
-    // auto it = std::ranges(_subscribables, uri, &Subscribables::uri);
-    auto it = std::ranges::find_if(
-        _subscribables,
-        [&uri](const Subscribable* s) {
-            return s->uri() == uri;
-        }
-    );
+    auto it = std::ranges::find(_subscribables, uri, &Subscribable::uri);
     return it != _subscribables.end() ? *it : nullptr;
 }
 
-void SubscribableManager::drain() const {
+void SubscribableManager::preSynchronization() const {
     std::vector<Subscribable*> subscribers;
     {
         std::scoped_lock lock(_mutex);
