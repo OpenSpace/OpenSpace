@@ -137,10 +137,10 @@ namespace {
         }
     };
 
-    constexpr BoolPropertyInfo ColorUseABlendingInfo = {
-        .identifier = "ABlendingEnabled",
-        .name = "Additive blending",
-        .description = "Activate/deactivate additive blending.",
+    constexpr BoolPropertyInfo UseAdditiveBlendingInfo = {
+        .identifier = "UseAdditiveBlending",
+        .name = "Use additive blending",
+        .description = "Enable or disable additive blending.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = true
@@ -492,7 +492,8 @@ namespace {
 
         std::optional<float> lineWidth [[codegen::Info(LineWidthInfo)]];
 
-        std::optional<bool> alphaBlendingEnabled [[codegen::Info(ColorUseABlendingInfo)]];
+        std::optional<bool> useAdditiveBlending
+            [[codegen::Info(UseAdditiveBlendingInfo)]];
 
         // Set if first/last file should render when time is outside of the sequence
         // interval. This can be used regardless of LoadingType. If this value is not
@@ -1056,7 +1057,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
     , _color(dictionary, _dataRanges)
     , _filter(dictionary, _dataRanges, _datasetBounds)
     , _animatedFlow(dictionary)
-    , _useAdditiveBlending(ColorUseABlendingInfo)
+    , _useAdditiveBlending(UseAdditiveBlendingInfo)
     , _lineWidth(LineWidthInfo)
     , _jumpToStart(TimeJumpButtonInfo)
     , _saveDownloadsOnShutdown(SaveDownloadsOnShutdown)
@@ -1155,7 +1156,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
 
     _extraVars = p.extraVariables.value_or(_extraVars);
 
-    _useAdditiveBlending = p.alphaBlendingEnabled.value_or(_useAdditiveBlending);
+    _useAdditiveBlending = p.useAdditiveBlending.value_or(_useAdditiveBlending);
     addProperty(_useAdditiveBlending);
 
     _lineWidth = p.lineWidth.value_or(_lineWidth);
