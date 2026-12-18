@@ -6,7 +6,7 @@ local splatPly = asset.resource({
     Type = "UrlSynchronization",
     Identifier = "gaussian_splat_mipnerf360_garden_table",
     Version = 1,
-    Url = "https://github.com/isl-org/open3d_downloads/releases/download/3dgs-1/mipnerf360_garden_crop_table.ply"
+    Url = "https://liu-se.cdn.openspaceproject.com/files/examples/mipnerf360_garden_crop_table.ply"
 })
 
 local GardenTableAnchor = {
