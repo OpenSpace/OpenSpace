@@ -27,7 +27,6 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <iterator>
-#include <ranges>
 
 namespace openspace::logging {
 
@@ -50,18 +49,25 @@ HTMLLog::HTMLLog(const std::filesystem::path& filename, int nLogRotation,
     , _useCustomStyling(cssIncludes.size() > 1 || jsIncludes.size() > 1)
 {
     std::string output = "<html>\n\t<head>\n\t\t<title>Log File</title>\n\t\t<style>\n";
-    std::back_insert_iterator<std::string> backInserter(output);
 
     for (const std::filesystem::path& c : cssIncludes) {
         std::ifstream cssInput = std::ifstream(c);
-        std::ranges::copy(std::views::istream<char>(cssInput), backInserter);
+        output.append(
+            std::istreambuf_iterator<char>(cssInput),
+            std::istreambuf_iterator<char>()
+        );
+        output += '\n';
     }
 
     output += "\t\t</style>\n\t\t<script>\n";
 
     for (const std::filesystem::path& j : jsIncludes) {
         std::ifstream jsInput = std::ifstream(j);
-        std::ranges::copy(std::views::istream<char>(jsInput), backInserter);
+        output.append(
+            std::istreambuf_iterator<char>(jsInput),
+            std::istreambuf_iterator<char>()
+        );
+        output += '\n';
     }
 
     output += "\t\t</script>\n\t</head>\n\t<body>\n\t<table>\n\t\t<thead>\n\t\t\t<tr>\n";
