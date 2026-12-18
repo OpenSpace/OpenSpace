@@ -12,7 +12,7 @@ local maps = asset.resource({
 
 local Layer = {
   Identifier = "Mars_Express_HRSC_100m",
-  Name = "Mars Express HRCS 100m",
+  Name = "Mars Express HRSC 100m",
   Enabled = asset.enabled,
   ZIndex = 10,
   FilePath = maps .. "mex_hrsc_100m_dem.vrt",
