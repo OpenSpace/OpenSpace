@@ -44,3 +44,6 @@ create_new_module(
   sync_module
   ${HEADER_FILES} ${SOURCE_FILES}
 )
+
+find_path(PICOSHA2_INCLUDE_DIRS "picosha2.h" REQUIRED)
+target_include_directories(${sync_module} SYSTEM PRIVATE ${PICOSHA2_INCLUDE_DIRS})
