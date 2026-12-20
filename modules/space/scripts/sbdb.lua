@@ -13,7 +13,9 @@ registerFunction(
       objects.
     ]],
     Function = function(object_search_string)
-      local Input = "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=" .. object_search_string .. "&full-prec=true"
+      -- Many names contain a space, like "2026 QQ8", which is not valid in a URL
+      local url_search_string = object_search_string:gsub(" ", "%%20")
+      local Input = "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=" .. url_search_string .. "&full-prec=true"
       local Output = openspace.absPath("${TEMPORARY}/module-space-sbdb.json")
       local WaitForCompletion = true
       local OverrideExistingFile = true
@@ -28,7 +30,22 @@ registerFunction(
 
       local object = json.object
       if object == nil then
-        error("Malformed small body object '" .. object_search_string .. "'")
+        if json.list then
+          -- The search matched more than one object. The list can be long, so only show
+          -- the first few, with the designation that finds exactly that object
+          local matches = {}
+          for i = 1, 5 do
+            local match = json.list[tostring(i)] -- loadJson uses strings as list keys
+            if match then
+              table.insert(matches, match.name .. ": '" .. match.pdes .. "'")
+            end
+          end
+          error(
+            "Several small bodies match '" .. object_search_string ..
+            "'. Try one of these instead: " .. table.concat(matches, ", ")
+          )
+        end
+        error("Could not find small body object '" .. object_search_string .. "'")
       end
 
       if not json.orbit then
@@ -93,7 +110,7 @@ registerFunction(
           Name = name .. " Trail",
           Path = "/Solar System/SBDB",
           Focusable = false,
-          Description = "More information at https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" .. object_search_string
+          Description = "More information at https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" .. url_search_string
         }
       }
 
@@ -106,7 +123,7 @@ registerFunction(
         GUI = {
           Name = name .. " Position",
           Path = "/Solar System/SBDB",
-          Description = "More information at https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" .. object_search_string
+          Description = "More information at https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=" .. url_search_string
         }
       }
 
