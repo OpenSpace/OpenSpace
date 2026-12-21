@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "eventengine_lua.inl"
 
@@ -240,11 +241,43 @@ void EventEngine::triggerTopics() const {
         return;
     }
 
+    // Collect the pruned URIs together with the position of the event that pruned them
+    std::vector<std::pair<size_t, std::string_view>> prunedUris;
+    size_t index = 0;
+    for (const Event* e = _firstEvent; e; e = e->next) {
+        if (e->type == Event::Type::PropertyTreePruned) {
+            const std::string_view uri =
+                static_cast<const EventPropertyTreePruned*>(e)->uri;
+            prunedUris.emplace_back(index, uri);
+        }
+        index++;
+    }
+
+    // Returns whether the `uri`, or one of its parents, was pruned by an event that comes
+    // after the event at position `i`
+    auto isPrunedLater = [&prunedUris](size_t i, std::string_view uri) {
+        return std::ranges::any_of(
+            prunedUris,
+            [i, uri](const std::pair<size_t, std::string_view>& p) {
+                const bool containsUri = uri.starts_with(p.second) &&
+                    (uri.size() == p.second.size() || uri[p.second.size()] == '.');
+                return p.first > i && containsUri;
+            }
+        );
+    };
+
     const Event* e = _firstEvent;
+    index = 0;
     while (e) {
         const auto it = _eventTopics.find(e->type);
 
-        if (it != _eventTopics.end()) {
+        // An update to a part of the property tree that is removed later in the same
+        // frame is not sent, as a client receiving it would request properties that no
+        // longer exist
+        const bool isStale = e->type == Event::Type::PropertyTreeUpdated &&
+            isPrunedLater(index, static_cast<const EventPropertyTreeUpdated*>(e)->uri);
+
+        if (it != _eventTopics.end() && !isStale) {
             const Dictionary params = toParameter(*e);
             for (const TopicInfo& ti : it->second) {
                 ti.callback(params);
@@ -252,6 +285,7 @@ void EventEngine::triggerTopics() const {
         }
 
         e = e->next;
+        index++;
     }
 }
 

@@ -38,15 +38,15 @@ namespace openspace {
  * A concreate ResourceSynchronization that will request a list of files from a central
  * server (the server list is provided in the constructor) by asking for a specific
  * identifier and a file version and application version addition. The server is expected
- * to return a flat list of files that can be then directly downloaded into the #directory
- * of this synchronization. That list of files can have empty lines and commented out
- * lines (starting with a #) that will be ignored. Every other line is URL that will be
- * downloaded into the #directory.
+ * to return a JSON object that contains the URL, size, and SHA-256 hash of every file.
+ * Every file is downloaded into the #directory of this synchronization and only counts
+ * as downloaded if its size and hash match the values provided by the server.
  *
  * Each requested set of files is identified by a triplet of (identifier, file version,
  * application version). The identifier is denoting the group of files that is requested,
  * the file version is the specific version of this set of files, and the application
- * version is reserved for changes in the data transfer format.
+ * version is reserved for changes in the data transfer format. Only application version
+ * 2 is supported.
  */
 class HttpSynchronization : public ResourceSynchronization {
 public:
@@ -121,8 +121,9 @@ protected:
 
 private:
     /**
-     * Tries to get a reply from the provided URL and returns that success to the caller.
-     * The transfer is cancelled when a stop is requested on the \p stopToken.
+     * Tries to get a reply from the provided URL, downloads all files that are listed in
+     * the reply, and returns that success to the caller. The transfer is cancelled when a
+     * stop is requested on the \p stopToken.
      */
     SynchronizationState trySyncFromUrl(std::string url, std::stop_token stopToken);
 

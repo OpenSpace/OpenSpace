@@ -2,8 +2,8 @@ local transforms = asset.require("./transforms")
 
 
 
-local Deimos = {
-  Identifier = "Deimos",
+local DeimosGlobe = {
+  Identifier = "DeimosGlobe",
   Parent = transforms.DeimosTransform.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
@@ -13,7 +13,7 @@ local Deimos = {
   },
   Tag = { "moon_solarSystem", "moon_terrestrial", "moon_mars" },
   GUI = {
-    Name = "Deimos_Globe",
+    Name = "Deimos Globe",
     Path = "/Solar System/Planets/Mars/Moons/Deimos",
     Description = "One of two moons of Mars"
   }
@@ -21,14 +21,14 @@ local Deimos = {
 
 
 asset.onInitialize(function()
-  openspace.addSceneGraphNode(Deimos)
+  openspace.addSceneGraphNode(DeimosGlobe)
 end)
 
 asset.onDeinitialize(function()
-  openspace.removeSceneGraphNode(Deimos)
+  openspace.removeSceneGraphNode(DeimosGlobe)
 end)
 
-asset.export(Deimos)
+asset.export(DeimosGlobe)
 
 
 

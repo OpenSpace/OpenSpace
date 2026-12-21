@@ -59,6 +59,17 @@
 namespace {
     using namespace openspace;
 
+    // 0.05 is the "alpha value" for which the trail should no longer be rendered.
+    // 0.05 is compared to a value in the shader that depends on the distance from the
+    // head of the trail to the part that's being rendered.
+    constexpr float ColorFadeCutoff = 0.05f;
+
+    // Vertex id and count used when drawing the trail
+    struct DrawRange {
+        int firstVertex = 0;
+        int vertexCount = 0;
+    };
+
     // The possible values for the _renderingModes property
     enum class RenderMode {
         RenderingModeTrail = 0,
@@ -260,8 +271,8 @@ namespace {
     };
 
     struct [[codegen::Dictionary(RenderableOrbitalKepler)]] Parameters {
-        // The file path or paths to the data file to read. If multiple paths are provided
-        // the contents are concatenated.
+        // The file path or paths to the data file to read. If multiple paths are
+        // provided the contents are concatenated.
         std::variant<std::filesystem::path, std::vector<std::filesystem::path>> path;
 
         enum class [[codegen::map(openspace::kepler::Format)]] Format {
@@ -324,6 +335,30 @@ namespace {
         std::optional<float> outlineWidth
             [[codegen::Info(OutlineWidthInfo), codegen::inrange(0.f, 1.f)]];
     };
+
+    float computeTrailFadeExponent(const FloatProperty& trailFade) {
+        const float difference = trailFade.maxValue() - trailFade.value();
+        return difference * difference;
+    }
+
+    std::pair<DrawRange, DrawRange> computeTrailDrawRanges(int head, int nSegments,
+        double visibleFraction)
+    {
+        const int trailSegments =
+            static_cast<int>(std::ceil(visibleFraction * nSegments));
+        if (trailSegments >= nSegments - 2) {
+            return {DrawRange{0, nSegments + 1}, DrawRange{}};
+        }
+
+        head %= nSegments;
+        const int first = head - 1 - trailSegments;
+        const int last = head + 1;
+        if (first < 0) {
+            return {DrawRange{first + nSegments, 1 - first}, DrawRange{0, last + 1}};
+        }
+
+        return {DrawRange{first, last - first + 1}, DrawRange{}};
+    }
 } // namespace
 #include "renderableorbitalkepler_codegen.cpp"
 
@@ -706,16 +741,15 @@ void RenderableOrbitalKepler::render(const RenderData& data, RendererTasks&) {
         );
 
         // Because we want the property to work similar to the planet trails
-        const float fade = std::pow(
-            _appearance.trailFade.maxValue() - _appearance.trailFade, 2.f
+        _trailProgram->setUniform(
+            _uniformTrailCache.trailFadeExponent,
+            computeTrailFadeExponent(_appearance.trailFade)
         );
-        _trailProgram->setUniform(_uniformTrailCache.trailFadeExponent, fade);
 
-        // 0.05 is the "alpha value" for which the trail should no longer be rendered. The
-        // value that's compared to 0.05 is calculated in the shader and depends on the
-        // distance from the head of the trail to the part that's being rendered. Value is
-        // passed as uniform due to it being used in both geometry and fragment shader
-        _trailProgram->setUniform(_uniformTrailCache.colorFadeCutoffValue, 0.05f);
+        _trailProgram->setUniform(
+            _uniformTrailCache.colorFadeCutoffValue,
+            ColorFadeCutoff
+        );
 
         glLineWidth(_appearance.trailWidth);
 
@@ -919,11 +953,9 @@ void RenderableOrbitalKepler::threadedSegmentCalculations(int threadId,
         selection == std::to_underlying(RenderMode::RenderingModeTrail) ||
         selection == std::to_underlying(RenderMode::RenderingModePointTrail);
 
-    const float fade = std::pow(
-        _appearance.trailFade.maxValue() - _appearance.trailFade,
-        2.f
-    );
-    const float threshold = 1.f - std::pow(0.05f, 1.f / fade);
+    const float exponent = computeTrailFadeExponent(_appearance.trailFade);
+    const double visibleFraction = exponent == 0.f ? 1.0 :
+        1.0 - std::pow(ColorFadeCutoff, 1.0 / exponent);
 
     int offset = std::accumulate(
         _orbitsPerThread.begin(),
@@ -954,72 +986,21 @@ void RenderableOrbitalKepler::threadedSegmentCalculations(int threadId,
             // We can always do this since it has no cost
             _startIndexPoints[i] = startVertexIndex + pointHead;
 
-            // There is a lot of what seems to be "magic numbers" in this section. They
-            // will most likely disappear when we change our method of determining the
-            // trail fade amount is changed
             if (_renderTrails) {
                 // When rendering a trail we don't know if the trail will pass over the
                 // starting point of the orbit or not. If the trail passes over the
                 // starting point of the orbit, then we can't draw the entire trail as
-                // line strip. Instead we need to divide the line strip into two parts,
-                // where p0 and p1 denotes the respctive line strips (parts)
-                int p0Start = -1;
-                int p0Length = -1;
-                int p1Start = -1;
-                int p1Length = -1;
-
-                const int trailLength =
-                    static_cast<int>(std::ceil(threshold * nSegments));
-                if (trailLength == nSegments) {
-                    // Whole trail should be visible
-                    p0Start = startVertexIndex;
-                    p0Length = nVerts;
-                    p1Start = 0;
-                    p1Length = 0;
-                }
-                else {
-                    const int trailHead = static_cast<int>(std::ceil(frac * nSegments));
-                    const int headVertexIndex = startVertexIndex + trailHead + 1;
-                    const int correctTrailLength = trailLength + 3;
-
-                    // Need to do this due to order of vertex data in the vertex buffer
-                    int correctVertexIndex = headVertexIndex - correctTrailLength;
-
-                    // If the start of the trail should be at the end of the orbit
-                    if (correctVertexIndex < startVertexIndex) {
-                        correctVertexIndex += nVerts;
-                    }
-
-                    // If the trail is length passes over the last point of the orbit
-                    const int lastVertexIndex = startVertexIndex + nVerts;
-                    if (correctVertexIndex + correctTrailLength > lastVertexIndex) {
-                        p0Start = startVertexIndex;
-                        p1Start = correctVertexIndex;
-
-                        // Special check to make sure we don't end up with segment
-                        // sections 1 vertex length. A segment must contain at least 2
-                        // vertices or more
-                        if (lastVertexIndex - correctVertexIndex == 1) {
-                            p1Length = 0;
-                            p0Length = correctTrailLength - 1;
-                        }
-                        else {
-                            p1Length = lastVertexIndex - correctVertexIndex;
-                            p0Length = correctTrailLength - p1Length;
-                        }
-                    }
-                    else {
-                        // If the entire trail is within the bounds of the orbit
-                        p0Start = correctVertexIndex;
-                        p0Length = correctTrailLength;
-                        p1Start = 0;
-                        p1Length = 0;
-                    }
-                }
-                _startIndexTrails[i * 2] = p0Start;
-                _segmentSizeTrails[i * 2] = p0Length;
-                _startIndexTrails[i * 2 + 1] = p1Start;
-                _segmentSizeTrails[i * 2 + 1] = p1Length;
+                // line strip. Instead we need to divide the line strip into two parts
+                const std::pair<DrawRange, DrawRange> trail = computeTrailDrawRanges(
+                    pointHead,
+                    nSegments,
+                    visibleFraction
+                );
+                _startIndexTrails[i * 2] = startVertexIndex + trail.first.firstVertex;
+                _segmentSizeTrails[i * 2] = trail.first.vertexCount;
+                _startIndexTrails[i * 2 + 1] =
+                    startVertexIndex + trail.second.firstVertex;
+                _segmentSizeTrails[i * 2 + 1] = trail.second.vertexCount;
             }
 
             _updateHelper[i].timestamp = orbit.epoch +

@@ -44,6 +44,7 @@ target_sources(
     test_dictionaryluaformatter.cpp
     test_distanceconversion.cpp
     test_documentation.cpp
+    test_eventengine.cpp
     test_filesystem.cpp
     test_globerotation.cpp
     test_horizons.cpp
@@ -80,6 +81,7 @@ target_sources(
     property/test_property_optionproperty.cpp
     property/test_property_listproperties.cpp
     property/test_property_selectionproperty.cpp
+    property/test_property_viewoptions.cpp
 
     regression/517.cpp
 

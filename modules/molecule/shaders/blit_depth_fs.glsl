@@ -28,14 +28,18 @@ out vec4 out_color;
 
 uniform sampler2D texColor;
 uniform sampler2D texDepth;
+// The textures contain the image at their origin, while the target viewport might be
+// offset, for example for the right eye of a side-by-side stereo window
+uniform ivec2 viewportOffset;
 
 
 void main() {
-  float depth = texelFetch(texDepth, ivec2(gl_FragCoord.xy), 0).x;
+  ivec2 coord = ivec2(gl_FragCoord.xy) - viewportOffset;
+  float depth = texelFetch(texDepth, coord, 0).x;
   if (depth == 1.0) {
     out_color = vec4(0.0, 0.0, 0.0, 0.0);
   }
   else {
-    out_color = texelFetch(texColor, ivec2(gl_FragCoord.xy), 0);
+    out_color = texelFetch(texColor, coord, 0);
   }
 }

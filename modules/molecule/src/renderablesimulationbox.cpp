@@ -586,6 +586,13 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     const GLenum bufs[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
     glDrawBuffers(2, bufs);
 
+    // The post-processing expects the image at the origin of the molecule framebuffer,
+    // but the current viewport might be offset, for example for the right eye of a
+    // side-by-side stereo window
+    std::array<GLint, 4> viewport;
+    glGetIntegerv(GL_VIEWPORT, viewport.data());
+    glViewport(0, 0, viewport[2], viewport[3]);
+
     // The molecule framebuffer uses the standard depth, not the reversed one of the
     // scene. The scope limits the standard convention to this block
     {
@@ -617,6 +624,7 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
 
         glBindFramebuffer(GL_FRAMEBUFFER, defaultFbo);
     }
+    global::renderEngine->openglStateCache().resetViewportState();
 
     // Draw billboard pre-rendered with molecule inside
     const glm::dmat4 billboardModel =

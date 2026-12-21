@@ -130,7 +130,7 @@ GdalWrapper::GdalWrapper(size_t maximumCacheSize, size_t maximumMaximumCacheSize
     setGdalProxyConfiguration();
     CPLSetErrorHandler(gdalErrorHandler);
 
-    _gdalMaximumCacheSize.onChange([this] {
+    _gdalMaximumCacheSize.onChange([this]() {
         // MB to Bytes
         GDALSetCacheMax64(
             static_cast<int64_t>(_gdalMaximumCacheSize) * 1024ULL * 1024ULL

@@ -217,7 +217,7 @@ RenderableNodeLine::RenderableNodeLine(const Dictionary& dictionary)
 
     addProperty(_startOffset);
     _startOffset.setExponent(7.f);
-    _startOffset.onChange([&] {
+    _startOffset.onChange([&]() {
         if (_useRelativeOffsets) {
             SceneGraphNode* node = global::renderEngine->scene()->sceneGraphNode(_start);
             if (!node || node->boundingSphere() > 0.0) {
@@ -234,7 +234,7 @@ RenderableNodeLine::RenderableNodeLine(const Dictionary& dictionary)
 
     addProperty(_endOffset);
     _endOffset.setExponent(7.f);
-    _endOffset.onChange([&] {
+    _endOffset.onChange([&]() {
         if (_useRelativeOffsets) {
             SceneGraphNode* node = global::renderEngine->scene()->sceneGraphNode(_end);
             if (!node || node->boundingSphere() > 0.0) {

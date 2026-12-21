@@ -54,6 +54,7 @@
     "nlohmann-json",
     "openjpeg",
     "oscpack",
+    "picosha2",
     "scnlib",
     {
       "name": "sgct",

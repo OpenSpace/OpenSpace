@@ -53,6 +53,16 @@ if (NOT OPENSPACE_USE_SYSTEM_QT)
   list(APPEND VCPKG_MANIFEST_FEATURES "qt")
 endif ()
 
+# Everyone reads prebuilt dependencies from the binary cache, but only those who have a
+# VCPKG_CACHE_TOKEN upload to it. This also has to happen before the first project() call
+# since vcpkg's toolchain file runs `vcpkg install` with the environment of this process
+set(OPENSPACE_VCPKG_CACHE "http,https://vcpkg.openspaceproject.com/cache/{sha}")
+if (NOT "$ENV{VCPKG_CACHE_TOKEN}" STREQUAL "")
+  set(ENV{VCPKG_BINARY_SOURCES} "default;${OPENSPACE_VCPKG_CACHE},readwrite,Authorization: Bearer $ENV{VCPKG_CACHE_TOKEN}")
+else ()
+  set(ENV{VCPKG_BINARY_SOURCES} "default;${OPENSPACE_VCPKG_CACHE},read")
+endif ()
+
 project(OpenSpace LANGUAGES C CXX)
 
 set(OPENSPACE_RELEASE_BUILD OFF)

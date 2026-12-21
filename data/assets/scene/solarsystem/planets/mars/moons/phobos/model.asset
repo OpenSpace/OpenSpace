@@ -11,8 +11,8 @@ local model = asset.resource({
 })
 
 
-local PhobosModel = {
-  Identifier = "PhobosModel",
+local Phobos = {
+  Identifier = "Phobos",
   Parent = transforms.PhobosTransform.Identifier,
   InteractionSphere = 15000,
   Renderable = {
@@ -37,14 +37,14 @@ local PhobosModel = {
 
 
 asset.onInitialize(function()
-  openspace.addSceneGraphNode(PhobosModel)
+  openspace.addSceneGraphNode(Phobos)
 end)
 
 asset.onDeinitialize(function()
-  openspace.removeSceneGraphNode(PhobosModel)
+  openspace.removeSceneGraphNode(Phobos)
 end)
 
-asset.export(PhobosModel)
+asset.export(Phobos)
 
 
 

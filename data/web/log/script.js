@@ -193,7 +193,7 @@ window.onload = function () {
   insert(headerTitle, header);
   insert(summary, header);
 
-  insert(selectFilterLabel, selectFilterGroup)
+  insert(selectFilterLabel, selectFilterGroup);
   insert(selectFilter, selectFilterGroup);
   insert(selectFilterGroup, header);
 
