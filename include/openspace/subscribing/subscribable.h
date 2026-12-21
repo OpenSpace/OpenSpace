@@ -25,6 +25,15 @@
 #ifndef __OPENSPACE_CORE___SUBSCRIBABLE___H__
 #define __OPENSPACE_CORE___SUBSCRIBABLE___H__
 
+#include <openspace/json.h>
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <type_traits>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace openspace {
 // Allow us to statically check that a `to_json` converter exists for the type T

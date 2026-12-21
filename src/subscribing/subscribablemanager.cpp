@@ -62,7 +62,7 @@ void SubscribableManager::preSynchronization() const {
         subscribers = _subscribables;
     }
 
-    for (Subscribable* subscribable :subscribers) {
+    for (Subscribable* subscribable : subscribers) {
         subscribable->drain();
     }
 }

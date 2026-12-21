@@ -166,6 +166,7 @@ void create() {
 #endif // WIN32
 
     memoryManager = createGlobal<MemoryManager>(currentPos);
+    subscribableManager = createGlobal<SubscribableManager>(currentPos);
     syncEngine = createGlobal<SyncEngine>(currentPos, 4096);
     server = createGlobal<Server>(currentPos);
     openSpaceEngine = createGlobal<OpenSpaceEngine>(currentPos);
@@ -210,7 +211,6 @@ void create() {
     );
     scriptEngine = createGlobal<ScriptEngine>(currentPos);
     scriptScheduler = createGlobal<ScriptScheduler>(currentPos);
-    subscribableManager = createGlobal<SubscribableManager>(currentPos);
     profile = createGlobal<Profile>(currentPos);
 }
 

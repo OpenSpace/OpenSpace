@@ -28,7 +28,6 @@
 #include <openspace/engine/globals.h>
 #include <openspace/subscribing/subscribablemanager.h>
 #include <openspace/subscribing/subscribable.h>
-
 #include <algorithm>
 
 namespace openspace {
@@ -50,7 +49,6 @@ void SubscribableTopic::handleJson(const nlohmann::json& json) {
     else if (event == "stop_subscription") {
         stopSubscription(json);
     }
-
 }
 
 bool SubscribableTopic::isDone() const {

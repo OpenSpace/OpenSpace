@@ -25,7 +25,8 @@
 #ifndef __OPENSPACE_CORE___SUBSCRIBABLEMANAGER___H__
 #define __OPENSPACE_CORE___SUBSCRIBABLEMANAGER___H__
 
-#include <atomic>
+#include <mutex>
+#include <vector>
 
 namespace openspace {
 class Subscribable;
@@ -48,8 +49,6 @@ private:
     std::vector<Subscribable*> _subscribables;
     mutable std::mutex _mutex;
 };
-
 } // namespace openspace
 
-
-#endif // !__OPENSPACE_CORE___SUBSCRIBABLEMANAGER___H__
+#endif // __OPENSPACE_CORE___SUBSCRIBABLEMANAGER___H__

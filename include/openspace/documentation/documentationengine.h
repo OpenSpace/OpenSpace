@@ -57,7 +57,7 @@ public:
 
     /**
      * Adds the \p schema to the list of Schema%s that are written to a schema json file
-     * with the writeJsonschema method.
+     * with the writeJsonSchema method.
      *
      * \param schema The Schema object that is to be stored for later use
      *
@@ -68,9 +68,9 @@ public:
 
     /**
      * Adds the \p schema to the list of PropertySchema%s that are written to the
-     * properties json file with the writeJsonschema method.
+     * properties json file with the writeJsonSchema method.
      *
-     * \param schema The property schema json object that is to be stored for later use
+     * \param schema The property schema object that is to be stored for later use
      */
     void addPropertySchema(const nlohmann::json& schema);
 

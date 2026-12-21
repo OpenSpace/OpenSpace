@@ -27,6 +27,7 @@
 
 #include <openspace/topic/topics/topic.h>
 
+#include <openspace/json.h>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -66,4 +67,4 @@ private:
 
 } // namespace openspace
 
-#endif // !__OPENSPACE_CORE___SUBSCRIBABLE_TOPIC___H__
+#endif // __OPENSPACE_CORE___SUBSCRIBABLE_TOPIC___H__
