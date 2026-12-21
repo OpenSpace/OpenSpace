@@ -21,7 +21,7 @@
     {
       "type": "property",
       "value": {
-        "property": "Scene.*.Renderable.Flow.FlowEnabled",
+        "property": "Scene.*.Renderable.AnimatedFlow.Enabled",
         "value": false
       }
     },

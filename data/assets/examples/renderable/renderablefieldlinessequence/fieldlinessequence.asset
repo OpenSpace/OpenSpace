@@ -1,0 +1,26 @@
+-- Basic
+-- This example loads static fieldlines from a single JSON file.
+
+local Fieldlines = {
+  Identifier = "RenderableFieldlinesSequence_Example",
+  Renderable = {
+    Type = "RenderableFieldlinesSequence",
+    SourceFolder = asset.resource("data_single"),
+    InputFileType = "Json",
+    -- Show the fieldlines at all times in the scene, not only the specific time step
+    ShowAtAllTimes = true
+  },
+  GUI = {
+    Name = "RenderableFieldlinesSequence - Basic (Single File)",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Fieldlines)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Fieldlines)
+end)
