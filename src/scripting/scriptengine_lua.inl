@@ -29,6 +29,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #else // ^^^^ WIN32 // !WIN32 vvvv
+#include <cerrno>
 #include <cstdlib>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -73,36 +74,56 @@ int printFatal(lua_State* L) {
 }
 
 /**
- * Open a file path using Windows explorer and in Linux the default explorer application.
+ * Opens a folder in the native file explorer. If `path` is a folder, that folder is
+ * opened directly. If `path` is a file, its containing folder is opened.
  *
- * \param path The file path to open in the file explorer
+ * \param path The file or folder path to open in the file explorer
  * \return Windows: `true` if the explorer window was successfully launched, `false`
  *         otherwise.
  *
  *         Linux: `true` if the request to launch the file manager was successfully handed
  *         off, `false` otherwise. This does not guarantee that xdg-open successfully
- *         opened the requested path
+ *         opened the requested path.
  */
 bool openFileLocation(const std::filesystem::path& path) {
-#ifdef WIN32
-    std::wstring arg = path.wstring();
-    if (std::filesystem::is_directory(path)) {
-        arg = std::format(L"/select,\"{}\"", path.wstring());
-    }
+    std::filesystem::path fullPath = std::filesystem::absolute(path);
+    fullPath.make_preferred();
 
-    HINSTANCE result = ShellExecuteW(
-        nullptr,
-        L"open",
-        L"explorer.exe",
-        arg.c_str(),
-        nullptr,
-        SW_SHOWNORMAL
-    );
+    const bool isDirectory = std::filesystem::is_directory(fullPath);
+
+#ifdef WIN32
+    HINSTANCE result = nullptr;
+    if (isDirectory) {
+        result = ShellExecuteW(
+            nullptr,
+            L"open",
+            fullPath.c_str(),
+            nullptr,
+            nullptr,
+            SW_SHOWNORMAL
+        );
+    }
+    else {
+        const std::wstring arg = std::format(L"/select,\"{}\"", fullPath.wstring());
+        result = ShellExecuteW(
+            nullptr,
+            L"open",
+            L"explorer.exe",
+            arg.c_str(),
+            nullptr,
+            SW_SHOWNORMAL
+        );
+    }
 
     // If successful ShellExecuteW returns a value greater than 32
     return reinterpret_cast<std::intptr_t>(result) > 32;
 #else // ^^^^ WIN32 // !WIN32 vvvv
-    // xdg-open doesn't have a "select this file" option
+    // xdg-open doesn't have a "highlight this file" option, so for files open the
+    // containing folder
+    const std::string target = isDirectory ?
+        fullPath.string() :
+        fullPath.parent_path().string();
+
     const pid_t pid = fork();
 
     if (pid < 0) {
@@ -117,19 +138,17 @@ bool openFileLocation(const std::filesystem::path& path) {
             _exit(EXIT_FAILURE);
         }
 
-        // We launch the xdg-open from a grandchild to avoid having to deal with zombie
-        // processes that we'd have to cleanup. Instead we let the grandchild be culled by
-        // the system
+        // Launch xdg-open from a grandchild so that the system reaps it when it
+        // exits. OpenSpace only needs to reap the intermediate child
         if (grandchild == 0) {
             execlp(
                 "xdg-open",
                 "xdg-open",
-                path.string().c_str(),
+                target.c_str(),
                 static_cast<char*>(nullptr)
             );
 
-            // `execlp` only returns if it failed and we're currently in the child process
-            // so we should kill it
+            // execlp only returns on failure, so terminate the grandchild
             _exit(EXIT_FAILURE);
         }
 
@@ -139,11 +158,16 @@ bool openFileLocation(const std::filesystem::path& path) {
 
     // Reap the intermediate child, should return almost immediately
     int status = 0;
-    if (waitpid(pid, &status, 0) == -1) {
+    pid_t waited = -1;
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+
+    if (waited == -1) {
         return false;
     }
 
-    // Successfully started the child process, which is now independent of OpenSpace
+    // Check whether the intermediate child successfully spawned the grandchild
     return WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS;
 #endif // WIN32
 }
@@ -334,8 +358,8 @@ bool openFileLocation(const std::filesystem::path& path) {
 }
 
 /**
- * Open a file or folder path in the native OS explorer window. For Windows the path is
- * opened in windows explorer and for Linux the default explorer app.
+ * Opens a file or folder path in the native OS file explorer. If the path is a folder,
+ * that folder is opened directly. If the path is a file, its containing folder is opened.
  */
 [[codegen::luawrap]] void openFileExplorer(std::filesystem::path path) {
     path.make_preferred();
