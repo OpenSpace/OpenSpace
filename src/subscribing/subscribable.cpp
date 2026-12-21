@@ -49,8 +49,6 @@ size_t Subscribable::registerOnUpdate(Subscribable::UpdateCallback callback) {
 }
 
 void Subscribable::removeOnUpdate(size_t handle) {
-
-
     std::scoped_lock lock(_subscriberMutex);
     std::erase_if(
         _subscribers,

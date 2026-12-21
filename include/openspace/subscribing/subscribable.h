@@ -25,7 +25,19 @@
 #ifndef __OPENSPACE_CORE___SUBSCRIBABLE___H__
 #define __OPENSPACE_CORE___SUBSCRIBABLE___H__
 
+
 namespace openspace {
+// Allow us to statically check that a `to_json` converter exists for the type T
+namespace detail {
+    template <typename T, typename = void>
+    struct has_to_json : std::false_type {};
+    template <typename T>
+    struct has_to_json<T, std::void_t<decltype(
+        to_json(std::declval<nlohmann::json&>(), std::declval<const T&>()))>>
+        : std::true_type {};
+    template <typename T>
+    inline constexpr bool has_to_json_v = has_to_json<T>::value;
+} // namespace detail
 
 enum class SubscribableMode {
     Immediate = 0,
@@ -112,8 +124,13 @@ public:
     }
 
     nlohmann::json toJson() const override {
+        static_assert(detail::has_to_json_v<T>,
+            "SubscribableData<T>: T must provide to_json(nlohmann::json&, const T&)"
+        );
         std::scoped_lock lock(_mutex);
-        return to_json(_data);
+        nlohmann::json j;
+        to_json(j, _data);
+        return j;
     }
 
 private:
