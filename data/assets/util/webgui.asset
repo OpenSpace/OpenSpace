@@ -4,7 +4,7 @@ local guiCustomization = asset.require("customization/gui")
 
 
 -- Select which commit hashes to use for the UI frontend
-local frontendHash = "64a003d0b49436b1ac37ebdc08f066b916cea4c6"
+local frontendHash = "e2f53342ef78a21b97e66709cde2bef6e9acf558"
 
 -- The name of the file to download from the server
 local frontendFile = "frontend.zip"
