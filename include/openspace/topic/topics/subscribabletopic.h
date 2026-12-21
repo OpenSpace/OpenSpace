@@ -60,7 +60,7 @@ private:
     };
 
     void startSubscription(const nlohmann::json& payload);
-    void stopStubscription(const nlohmann::json& payload);
+    void stopSubscription(const nlohmann::json& payload);
     std::unordered_map<Uri, std::unique_ptr<Subscription>> _subscriptions;
 };
 

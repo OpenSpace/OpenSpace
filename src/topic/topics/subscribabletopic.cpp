@@ -46,7 +46,7 @@ void SubscribableTopic::handleJson(const nlohmann::json& json) {
         startSubscription(json);
     }
     else if (event == "stop_subscription") {
-        stopStubscription(json);
+        stopSubscription(json);
     }
 
 }
@@ -110,7 +110,7 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
     }
 }
 
-void SubscribableTopic::stopStubscription(const nlohmann::json& payload) {
+void SubscribableTopic::stopSubscription(const nlohmann::json& payload) {
     std::string uri = payload.at("uri").get<std::string>();
     if (uri.empty()) {
         throw RuntimeError(std::format(
