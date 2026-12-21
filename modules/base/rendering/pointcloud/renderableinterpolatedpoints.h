@@ -56,7 +56,7 @@ protected:
 
     void initializeShadersAndGlExtras() override;
     void deinitializeShaders() override;
-    void setExtraUniforms() override;
+    void setExtraUniforms(const RenderData& data) override;
     void preUpdate() override;
 
     int nAttributesPerPoint() const override;
@@ -90,6 +90,10 @@ protected:
 
     void initializeBufferData();
     void updateBufferData() override;
+
+    UniformCache(
+        useSpline, interpolationValue
+    ) _uniformCacheInterp;
 
 private:
     bool isAtKnot() const;
