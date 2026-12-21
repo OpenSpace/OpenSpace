@@ -75,6 +75,14 @@ public:
     void addPropertySchema(const nlohmann::json& schema);
 
     /**
+     * Adds the \p schema to the list of SubscribableSchema%s that are written to the
+     * subscribables json file with the writeJsonSchema method.
+     *
+     * \param schema The Subscribable schema object that is to be stored for later use
+     */
+    void addSubscribableSchema(const Schema& schema);
+
+    /**
      * Returns a list of all registered Documentation%s.
      *
      * \return A list of all registered Documentation%s
@@ -114,6 +122,8 @@ private:
     std::vector<Schema> _schemas;
     // The list of all property Schema%s that are stored by the DocumentationEngine
     std::vector<nlohmann::json> _propertySchemas;
+    // The list of all Subscribable Schema&s that are stored by the DocumentationEngine
+    std::vector<Schema> _subscribableSchemas;
 
     static DocumentationEngine* _instance;
 };

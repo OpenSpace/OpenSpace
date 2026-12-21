@@ -36,7 +36,9 @@ namespace openspace {
 SubscribableTopic::~SubscribableTopic() {
     for (const auto& [uri, subscription] : _subscriptions) {
         Subscribable* s = global::subscribableManager->find(uri);
-        s->removeOnUpdate(subscription->handle);
+        if (s) {
+            s->removeOnUpdate(subscription->handle);
+        }
     }
 }
 
@@ -100,6 +102,12 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
     // @TODO I don't think subscribableMode is needed, we basically decide via the throttle
     // the kind it is, however, it could be that we instead specify whether it should send
     // on subscription start or not. e.g., most current topics will want to send something
+    // @UPDATE 2026-12-21: Actually I think the difference between an Immediate mode and
+    // Throttle mode is that Immediate sends regardless of interval (i.e., setting it does
+    // nothing). For example, EventTopic will need to always send its events, regardless
+    // of any set interval, otherwise the user would be missing out on data. Question is
+    // if we can hint the TypeScript types which subscribables are Immediate/Throtteled,
+    // and thus enforce the interval? parameter when starting the subscription.
     if (sub->mode() == SubscribableMode::Immediate) {
         ptr->lastSentVersion = sub->version();
         ptr->lastSendMs = std::chrono::steady_clock::now();
@@ -146,7 +154,7 @@ Schema SubscribableTopic::Schema() {
                   "type": "object",
                   "properties": {
                     "event": { "const": "start_subscription" },
-                    "uri": { "type": "string" },
+                    "uri": { "$ref": "subscribables.json#/$defs/SubscribableUri" },
                     "interval": { "type": "number" }
                   },
                   "additionalProperties": false,
@@ -156,22 +164,14 @@ Schema SubscribableTopic::Schema() {
                   "type": "object",
                   "properties": {
                     "event": { "const": "stop_subscription" },
-                    "uri": { "type": "string" }
+                    "uri": { "$ref": "subscribables.json#/$defs/SubscribableUri" }
                   },
                   "additionalProperties": false,
                   "required": ["event", "uri"]
                 }
               ]
             },
-            "data": {
-              "type": "object",
-              "properties": {
-                "uri": { "type": "string" },
-                "value": { "$ref": "subscribables.json/TODO-correct-link" }
-              },
-              "additionalProperties": false,
-              "required": ["uri", "value"]
-            }
+            "data": { "$ref": "subscribables.json#/$defs/AnySubscribableData" }
           },
           "additionalProperties": false,
           "required": ["topicId", "topicPayload", "data"]
