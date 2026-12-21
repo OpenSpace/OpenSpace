@@ -79,6 +79,29 @@ namespace {
             .value = true
         }
     };
+
+    constexpr FloatPropertyInfo SurfaceDepthOffsetInfo = {
+        .identifier = "SurfaceDepthOffset",
+        .name = "Surface Depth Offset",
+        .description = "GeoJson points, lines and polygons are depth tested as if they "
+            "were closer to the camera by this fraction of their distance. The terrain "
+            "mesh of the globe is coarser than the height map that places the features, "
+            "the more so the lower its level of detail, and straight segments between "
+            "tessellated vertices cut below the curved surface. Without the offset, "
+            "both hide features in valleys, on slopes and along long segments. Since "
+            "the globe picks its level of detail by distance, an offset proportional to "
+            "the distance keeps the features above the terrain at any level of detail. "
+            "Larger values also keep the full width of lines seen at grazing angles, "
+            "but let features show through terrain that is closer to them than this "
+            "fraction of their distance. 0 turns the offset off.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = 0.005f,
+            .minMax = { 0.f, 0.1f },
+            .stepSize = 0.0001f,
+            .exponent = 3.f
+        }
+    };
 } // namespace
 
 namespace openspace {
@@ -87,6 +110,7 @@ GeoJsonManager::GeoJsonManager()
     : PropertyOwner({ "GeographicOverlays", "Geographic Overlays" })
     , _performFrustumCulling(FrustumCullingInfo)
     , _performHorizonCulling(HorizonCullingInfo)
+    , _surfaceDepthOffset(SurfaceDepthOffsetInfo)
 {
     const auto invalidateCulling = [this]() {
         _emitIsDirty = true;
@@ -96,6 +120,7 @@ GeoJsonManager::GeoJsonManager()
     _performHorizonCulling.onChange(invalidateCulling);
     addProperty(_performFrustumCulling);
     addProperty(_performHorizonCulling);
+    addProperty(_surfaceDepthOffset);
 }
 
 void GeoJsonManager::initialize(RenderableGlobe* globe) {
@@ -495,6 +520,7 @@ void GeoJsonManager::renderBatchedLines(const RenderData& data) {
         "resolution",
         glm::vec2(global::renderEngine->renderingResolution())
     );
+    _linesProgram->setUniform("depthScale", 1.f - _surfaceDepthOffset);
 
     // Re-applied every frame, since the block binding is lost on shader hot-reload
     glBindBufferBase(
@@ -554,6 +580,7 @@ void GeoJsonManager::renderBatchedPoints(const RenderData& data) {
     _pointsProgram->setUniform("cameraRight", glm::vec3(orthoRight));
     _pointsProgram->setUniform("cameraPosition", data.camera.position());
     _pointsProgram->setUniform("cameraLookUp", glm::vec3(cameraUpDirWorld));
+    _pointsProgram->setUniform("depthScale", 1.f - _surfaceDepthOffset);
 
     // Re-applied every frame, since the block binding is lost on shader hot-reload
     glBindBufferBase(
@@ -605,6 +632,7 @@ void GeoJsonManager::renderBatchedPolygons(const RenderData& data) {
         "projectionTransform",
         glm::dmat4(data.camera.projectionMatrix())
     );
+    _polygonsProgram->setUniform("depthScale", 1.f - _surfaceDepthOffset);
 
     // Re-applied every frame, since the block binding is lost on shader hot-reload
     glBindBufferBase(

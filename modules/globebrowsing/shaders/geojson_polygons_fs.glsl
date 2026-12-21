@@ -31,6 +31,10 @@ in Data {
   flat uint flags;
 } in_data;
 
+// Scale of the depth, to draw the polygons in front of the globe's coarser terrain mesh
+// (see SurfaceDepthOffset in GeoJsonManager)
+uniform float depthScale;
+
 uniform float ambientIntensity = 0.2;
 uniform float diffuseIntensity = 0.8;
 
@@ -76,7 +80,7 @@ Fragment getFragment() {
     }
   }
 
-  frag.depth = in_data.depth;
+  frag.depth = in_data.depth * depthScale;
   frag.gPosition = in_data.positionViewSpace;
   frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
   return frag;

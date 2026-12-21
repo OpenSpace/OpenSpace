@@ -33,6 +33,10 @@ in Data {
 
 uniform sampler2D pointTexture;
 
+// Scale of the depth, to draw the points in front of the globe's coarser terrain mesh
+// (see SurfaceDepthOffset in GeoJsonManager)
+uniform float depthScale;
+
 // Can be used to preserve the whites in a point texture
 const bool PreserveWhite = true;
 
@@ -50,7 +54,7 @@ Fragment getFragment() {
     discard;
   }
 
-  frag.depth = in_data.screenSpaceDepth;
+  frag.depth = in_data.screenSpaceDepth * depthScale;
   frag.gPosition = in_data.positionViewSpace;
   frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
   return frag;

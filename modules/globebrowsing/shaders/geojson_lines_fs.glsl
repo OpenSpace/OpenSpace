@@ -32,6 +32,10 @@ in Data {
   float depth;
 } in_data;
 
+// Scale of the depth, to draw the lines in front of the globe's coarser terrain mesh (see
+// SurfaceDepthOffset in GeoJsonManager)
+uniform float depthScale;
+
 
 Fragment getFragment() {
   // Anti-alias with a one pixel feather across the line, replacing GL_LINE_SMOOTH
@@ -48,7 +52,7 @@ Fragment getFragment() {
 
   Fragment frag;
   frag.color = vec4(in_data.color.rgb, alpha);
-  frag.depth = in_data.depth;
+  frag.depth = in_data.depth * depthScale;
   frag.gPosition = in_data.positionViewSpace;
   frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
   return frag;

@@ -31,6 +31,7 @@
 #include <modules/globebrowsing/src/geojson/geojsonculling.h>
 #include <openspace/opengl/bufferbinding.h>
 #include <openspace/properties/scalar/boolproperty.h>
+#include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/rendering/multidrawbatch.h>
 #include <chrono>
 #include <map>
@@ -105,6 +106,7 @@ private:
 
     BoolProperty _performFrustumCulling;
     BoolProperty _performHorizonCulling;
+    FloatProperty _surfaceDepthOffset;
 
     /// Camera state captured at the last culled emit. The cull tests carry enough
     /// slack that their results stay correct while the camera stays within these
