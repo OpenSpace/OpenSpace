@@ -103,6 +103,16 @@ namespace {
         }
     };
 
+    constexpr OptionPropertyInfo AnimationPlaybackModeInfo = {
+        .identifier = "PlaybackMode",
+        .name = "Playback mode",
+        .description = "Controls how the model animation is played back.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 0
+        }
+    };
+
     constexpr StringPropertyInfo AnimationStartTimeInfo = {
         .identifier = "StartTime",
         .name = "Start time",
@@ -124,6 +134,16 @@ namespace {
         .name = "Jump to start time",
         .description = "Jumps to the animation start time.",
         .visibility = Visibility::User
+    };
+
+    constexpr DoublePropertyInfo AnimationTimeScaleInfo = {
+        .identifier = "TimeScale",
+        .name = "Animation time scale",
+        .description = "Scales the animation time relative to simulation time.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 1.0
+        }
     };
 
     constexpr FloatPropertyInfo AmbientIntensityInfo = {
@@ -337,7 +357,7 @@ namespace {
             std::optional<PlaybackMode> playbackMode;
         };
         // Settings related to the animation of the model. If the model does not have any
-        // animation then thesse setting have no effect.
+        // animation then thesse settings have no effect.
         std::optional<Animation> animation;
 
         std::optional<float> ambientIntensity [[codegen::Info(AmbientIntensityInfo)]];
@@ -432,13 +452,85 @@ Documentation RenderableModel::Documentation() {
 RenderableModel::Animation::Animation(const Dictionary& dictionary)
     : PropertyOwner({ "Animation", "Animation" }) // TODO: Docs
     , enabled(AnimationEnabledInfo)
+    , playbackMode(AnimationPlaybackModeInfo)
     , jumpToStartTime(JumpToAnimationStartTimeInfo)
     , startTime(AnimationStartTimeInfo)
     , setStartTimeToCurrentTime(SetAnimationStartTimeToCurrentTimeInfo)
+    , timeScale(AnimationTimeScaleInfo)
 {
     const Parameters fullParameters = codegen::bake<Parameters>(dictionary);
 
-    if (fullParameters.animation.has_value()) {
+    addProperty(enabled);
+
+    playbackMode.addOption(static_cast<int>(AnimationMode::Once), "Once");
+    playbackMode.addOption(
+        static_cast<int>(AnimationMode::LoopFromStart),
+        "Loop From Start"
+    );
+    playbackMode.addOption(
+        static_cast<int>(AnimationMode::LoopInfinitely),
+        "Loop Infinitely"
+    );
+    playbackMode.addOption(
+        static_cast<int>(AnimationMode::BounceFromStart),
+        "Bounce From Start"
+    );
+    playbackMode.addOption(
+        static_cast<int>(AnimationMode::BounceInfinitely),
+        "Bounce Infinitely"
+    );
+    addProperty(playbackMode);
+
+
+    jumpToStartTime.onChange([this]() {
+        if (startTime.value().empty()) {
+            LWARNING("Cannot jump to the animation start time: No start time is set");
+            return;
+        }
+        global::timeManager->setTimeNextFrame(Time(startTime.value()));
+    });
+    jumpToStartTime.setReadOnly(startTime.value().empty());
+    addProperty(jumpToStartTime);
+
+    startTime.onChange([this]() {
+        const std::string newStartTime = startTime.value();
+        if (newStartTime == _previousStartTime) {
+            return;
+        }
+
+        if (newStartTime.empty()) {
+            LWARNING("Animation requires a start time");
+            startTime = _previousStartTime;
+            return;
+        }
+
+        try {
+            Time::convertTime(newStartTime);
+        }
+        catch (const SpiceManager::SpiceException& e) {
+            LWARNING(std::format("Invalid animation start time: {}", e.what()));
+            startTime = _previousStartTime;
+            return;
+        }
+
+        _previousStartTime = newStartTime;
+        jumpToStartTime.setReadOnly(false);
+    });
+    addProperty(startTime);
+
+    setStartTimeToCurrentTime.onChange([this]() {
+        // Set using a script, so it shows up in the script log for the user to look at
+        global::scriptEngine->queueScript(std::format(
+            "openspace.setPropertyValueSingle('{}', '{}')",
+            startTime.uri(),
+            global::timeManager->time().ISO8601()
+        ));
+    });
+    addProperty(setStartTimeToCurrentTime);
+
+    addProperty(timeScale);
+
+        if (fullParameters.animation.has_value()) {
         const Parameters::Animation& p = *fullParameters.animation;
         enabled = p.enabled.value_or(enabled);
         startTime = p.startTime.value_or(startTime.value());
@@ -470,71 +562,25 @@ RenderableModel::Animation::Animation(const Dictionary& dictionary)
         if (p.playbackMode.has_value()) {
             switch (*p.playbackMode) {
             case Parameters::Animation::PlaybackMode::LoopFromStart:
-                playbackMode = AnimationMode::LoopFromStart;
+                playbackMode = static_cast<int>(AnimationMode::LoopFromStart);
                 break;
             case Parameters::Animation::PlaybackMode::LoopInfinitely:
-                playbackMode = AnimationMode::LoopInfinitely;
+                playbackMode = static_cast<int>(AnimationMode::LoopInfinitely);
                 break;
             case Parameters::Animation::PlaybackMode::BounceFromStart:
-                playbackMode = AnimationMode::BounceFromStart;
+                playbackMode = static_cast<int>(AnimationMode::BounceFromStart);
                 break;
             case Parameters::Animation::PlaybackMode::BounceInfinitely:
-                playbackMode = AnimationMode::BounceInfinitely;
+                playbackMode = static_cast<int>(AnimationMode::BounceInfinitely);
                 break;
             case Parameters::Animation::PlaybackMode::Once:
-                playbackMode = AnimationMode::Once;
+                playbackMode = static_cast<int>(AnimationMode::Once);
                 break;
             }
         }
     }
 
     _previousStartTime = startTime.value();
-    startTime.onChange([this]() {
-        const std::string newStartTime = startTime.value();
-        if (newStartTime == _previousStartTime) {
-            return;
-        }
-
-        if (newStartTime.empty()) {
-            LWARNING("Animation requires a start time");
-            startTime = _previousStartTime;
-            return;
-        }
-
-        try {
-            Time::convertTime(newStartTime);
-        }
-        catch (const SpiceManager::SpiceException& e) {
-            LWARNING(std::format("Invalid animation start time: {}", e.what()));
-            startTime = _previousStartTime;
-            return;
-        }
-
-        _previousStartTime = newStartTime;
-        jumpToStartTime.setReadOnly(false);
-    });
-
-    setStartTimeToCurrentTime.onChange([this]() {
-        // Set using a script, so it shows up in the script log for the user to look at
-        global::scriptEngine->queueScript(std::format(
-            "openspace.setPropertyValueSingle('{}', '{}')",
-            startTime.uri(),
-            global::timeManager->time().ISO8601()
-        ));
-    });
-    jumpToStartTime.onChange([this]() {
-        if (startTime.value().empty()) {
-            LWARNING("Cannot jump to the animation start time: No start time is set");
-            return;
-        }
-        global::timeManager->setTimeNextFrame(Time(startTime.value()));
-    });
-    jumpToStartTime.setReadOnly(startTime.value().empty());
-
-    addProperty(enabled);
-    addProperty(jumpToStartTime);
-    addProperty(startTime);
-    addProperty(setStartTimeToCurrentTime);
 }
 
 RenderableModel::RenderableModel(const Dictionary& dictionary)
@@ -559,6 +605,14 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
     , _customNodeTransformsOwner(CustomNodeTransformsInfo)
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    _animation.timeScale.onChange([this]() {
+        if (_geometry && _geometry->hasAnimation()) {
+            _geometry->setTimeScale(
+                static_cast<float>(_animation.timeScale.value())
+            );
+        }
+    });
 
     addProperty(Fadeable::_opacity);
 
@@ -903,7 +957,9 @@ void RenderableModel::initializeGL() {
         }
 
         // Set animation settings
-        _geometry->setTimeScale(static_cast<float>(_animation.timeScale));
+        _geometry->setTimeScale(
+            static_cast<float>(_animation.timeScale.value())
+        );
     }
 
     // Initialize shaders
@@ -1430,7 +1486,7 @@ void RenderableModel::update(const UpdateData& data) {
         // Explanation: s indicates start time, / indicates animation is played once
         // forwards, \ indicates animation is played once backwards, time moves to the
         // right.
-        switch (_animation.playbackMode) {
+        switch (static_cast<AnimationMode>(_animation.playbackMode.value())) {
             case AnimationMode::LoopFromStart:
                 // Start looping from the start time
                 // s//// ...

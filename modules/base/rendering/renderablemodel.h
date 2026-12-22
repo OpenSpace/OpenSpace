@@ -85,13 +85,12 @@ private:
     struct Animation : public PropertyOwner {
         explicit Animation(const Dictionary& dictionary);
 
-        AnimationMode playbackMode = AnimationMode::Once;
-        double timeScale = 1.0;
-
         BoolProperty enabled;
+        OptionProperty playbackMode;
         TriggerProperty jumpToStartTime;
         StringProperty startTime;
         TriggerProperty setStartTimeToCurrentTime;
+        DoubleProperty timeScale;
     private:
         std::string _previousStartTime;
     };
