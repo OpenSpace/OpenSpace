@@ -32,6 +32,7 @@
 #include <openspace/properties/matrix/dmat4property.h>
 #include <openspace/properties/misc/optionproperty.h>
 #include <openspace/properties/misc/stringproperty.h>
+#include <openspace/properties/misc/triggerproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
@@ -86,8 +87,13 @@ private:
 
         AnimationMode playbackMode = AnimationMode::Once;
         double timeScale = 1.0;
+
         BoolProperty enabled;
+        TriggerProperty jumpToStartTime;
         StringProperty startTime;
+        TriggerProperty setStartTimeToCurrentTime;
+    private:
+        std::string _previousStartTime;
     };
     Animation _animation;
 

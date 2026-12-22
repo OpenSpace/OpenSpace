@@ -50,8 +50,10 @@
 #include <openspace/scene/translation.h>
 #include <openspace/scripting/lualibrary.h>
 #include <openspace/util/distanceconversion.h>
+#include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
 #include <openspace/util/timeconversion.h>
+#include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <array>
 #include <cmath>
@@ -103,10 +105,24 @@ namespace {
     constexpr StringPropertyInfo AnimationStartTimeInfo = {
         .identifier = "StartTime",
         .name = "Start time",
-        .description = "The date and time at which the model animation starts. In format "
-            "'YYYY MM DD hh:mm:ss'.",
-        .visibility = Visibility::User,
-        .isReadOnly = IsReadOnly::Yes
+        .description = "The date and time at which the model animation starts, in a "
+            "SPICE-compatible date format, such as 'YYYY MM DD hh:mm:ss' or "
+            "'YYYY-MM-DDThh:mm:ss'.",
+        .visibility = Visibility::User
+    };
+
+    constexpr TriggerPropertyInfo SetAnimationStartTimeToCurrentTimeInfo = {
+        .identifier = "SetStartTimeToCurrentTime",
+        .name = "Set start time to current time",
+        .description = "Sets the animation start time to the current simulation time.",
+        .visibility = Visibility::User
+    };
+
+    constexpr TriggerPropertyInfo JumpToAnimationStartTimeInfo = {
+        .identifier = "JumpToStartTime",
+        .name = "Jump to start time",
+        .description = "Jumps to the animation start time.",
+        .visibility = Visibility::User
     };
 
     constexpr FloatPropertyInfo AmbientIntensityInfo = {
@@ -415,7 +431,9 @@ Documentation RenderableModel::Documentation() {
 RenderableModel::Animation::Animation(const Dictionary& dictionary)
     : PropertyOwner({ "Animation", "Animation" }) // TODO: Docs
     , enabled(AnimationEnabledInfo)
+    , jumpToStartTime(JumpToAnimationStartTimeInfo)
     , startTime(AnimationStartTimeInfo)
+    , setStartTimeToCurrentTime(SetAnimationStartTimeToCurrentTimeInfo)
 {
     const Parameters fullParameters = codegen::bake<Parameters>(dictionary);
 
@@ -469,8 +487,48 @@ RenderableModel::Animation::Animation(const Dictionary& dictionary)
         }
     }
 
+    _previousStartTime = startTime.value();
+    startTime.onChange([this]() {
+        const std::string newStartTime = startTime.value();
+        if (newStartTime == _previousStartTime) {
+            return;
+        }
+
+        if (newStartTime.empty()) {
+            LWARNING("Animation requires a start time");
+            startTime = _previousStartTime;
+            return;
+        }
+
+        try {
+            Time::convertTime(newStartTime);
+        }
+        catch (const SpiceManager::SpiceException& e) {
+            LWARNING(std::format("Invalid animation start time: {}", e.what()));
+            startTime = _previousStartTime;
+            return;
+        }
+
+        _previousStartTime = newStartTime;
+        jumpToStartTime.setReadOnly(false);
+    });
+
+    setStartTimeToCurrentTime.onChange([this]() {
+        startTime = std::string(global::timeManager->time().ISO8601());
+    });
+    jumpToStartTime.onChange([this]() {
+        if (startTime.value().empty()) {
+            LWARNING("Cannot jump to the animation start time: No start time is set");
+            return;
+        }
+        global::timeManager->setTimeNextFrame(Time(startTime.value()));
+    });
+    jumpToStartTime.setReadOnly(startTime.value().empty());
+
     addProperty(enabled);
+    addProperty(jumpToStartTime);
     addProperty(startTime);
+    addProperty(setStartTimeToCurrentTime);
 }
 
 RenderableModel::RenderableModel(const Dictionary& dictionary)
