@@ -27,7 +27,7 @@
 in Data {
   vec4 positionViewSpace;
   flat vec4 color;
-  float acrossLine;
+  noperspective float acrossLine;
   flat float halfWidth;
   float depth;
 } in_data;

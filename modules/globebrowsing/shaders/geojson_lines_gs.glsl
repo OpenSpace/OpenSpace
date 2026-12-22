@@ -41,8 +41,9 @@ layout(triangle_strip, max_vertices = 4) out;
 out Data {
   vec4 positionViewSpace;
   flat vec4 color;
-  // Signed distance from the line's center line, in pixels, for anti-aliasing
-  float acrossLine;
+  // Signed distance from the line's center line, in pixels, for anti-aliasing. The ends
+  // of the quad have different w, so a distance on the screen needs noperspective
+  noperspective float acrossLine;
   flat float halfWidth;
   float depth;
 } out_data;
