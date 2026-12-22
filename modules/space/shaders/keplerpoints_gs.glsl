@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(lines) in;
 in Data {
@@ -39,8 +40,10 @@ out Data {
   float projectionViewDepth;
 } out_data;
 
-uniform dmat4 modelTransform;
-uniform dmat4 viewTransform;
+uniform mat4 modelTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform mat4 viewTransform;
 uniform mat4 projectionTransform;
 uniform float pointSizeExponent;
 uniform bool enableMaxSize;
@@ -52,7 +55,6 @@ uniform vec3 cameraViewDirectionUp;
 uniform vec3 cameraViewDirectionRight;
 
 // Camera Normal
-uniform dvec3 cameraPositionWorld;
 uniform vec3 cameraUpWorld;
 
 const int RenderOptionCameraViewDirection = 0;
@@ -75,9 +77,10 @@ void main() {
 
   vec4 pos = mix(gl_in[0].gl_Position, gl_in[1].gl_Position, percentage);
 
-  // Calculate current vertex position to world space
-  dvec4 vertPosWorldSpace = modelTransform * pos;
-  vec3 camPosToVertPos = vec3(cameraPositionWorld - vertPosWorldSpace.xyz);
+  // Calculate current vertex position to world space relative to the camera
+  vec4 vertPosWorldSpace =
+    modelTransform * vec4(relativeToEye(pos.xyz, eyeHigh, eyeLow), pos.w);
+  vec3 camPosToVertPos = -vertPosWorldSpace.xyz;
 
   vec3 up;
   vec3 right;
@@ -111,36 +114,34 @@ void main() {
   }
 
   // Calculate and set corners of the new quad
-  dvec4 p0World = vertPosWorldSpace + vec4(up - right, 0.0);
-  dvec4 p1World = vertPosWorldSpace + vec4(-right - up, 0.0);
-  dvec4 p2World = vertPosWorldSpace + vec4(right + up, 0.0);
-  dvec4 p3World = vertPosWorldSpace + vec4(right - up, 0.0);
+  vec4 p0World = vertPosWorldSpace + vec4(up - right, 0.0);
+  vec4 p1World = vertPosWorldSpace + vec4(-right - up, 0.0);
+  vec4 p2World = vertPosWorldSpace + vec4(right + up, 0.0);
+  vec4 p3World = vertPosWorldSpace + vec4(right - up, 0.0);
+
+  mat4 viewProjectionTransform = projectionTransform * viewTransform;
 
   // Set some additional out parameters
-  out_data.viewSpace = z_normalization(
-    vec4(projectionTransform * viewTransform * modelTransform * pos)
-  );
+  out_data.viewSpace = z_normalization(viewProjectionTransform * vertPosWorldSpace);
   out_data.projectionViewDepth = out_data.viewSpace.w;
 
-  dmat4 viewProjectionTransform = projectionTransform * viewTransform;
-
   // left-top
-  gl_Position = z_normalization(vec4(viewProjectionTransform * p0World));
+  gl_Position = z_normalization(viewProjectionTransform * p0World);
   out_data.texCoords = vec2(0.0, 0.0);
   EmitVertex();
 
   // left-bot
-  gl_Position = z_normalization(vec4(viewProjectionTransform * p1World));
+  gl_Position = z_normalization(viewProjectionTransform * p1World);
   out_data.texCoords = vec2(1.0, 0.0);
   EmitVertex();
 
   // right-top
-  gl_Position = z_normalization(vec4(viewProjectionTransform * p2World));
+  gl_Position = z_normalization(viewProjectionTransform * p2World);
   out_data.texCoords = vec2(0.0, 1.0);
   EmitVertex();
 
   // right-bot
-  gl_Position = z_normalization(vec4(viewProjectionTransform * p3World));
+  gl_Position = z_normalization(viewProjectionTransform * p3World);
   out_data.texCoords = vec2(1.0, 1.0);
   EmitVertex();
 

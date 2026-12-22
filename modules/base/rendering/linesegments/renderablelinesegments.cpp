@@ -35,6 +35,7 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/properties/misc/optionproperty.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
@@ -494,10 +495,13 @@ void RenderableLineSegments::render(const RenderData& data, RendererTasks&) {
     const glm::dmat4 modelTransform = calcModelTransform(data);
     const glm::dmat4 modelViewTransform = calcModelViewTransform(data, modelTransform);
 
-    _program->setUniform(_uniformCache.modelViewTransform, modelViewTransform);
+    const RelativeToEye rte = relativeToEye(modelViewTransform);
+    _program->setUniform(_uniformCache.modelViewTransform, rte.transform);
+    _program->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _program->setUniform(_uniformCache.eyeLow, rte.eyeLow);
     _program->setUniform(
         _uniformCache.projectionTransform,
-        glm::dmat4(data.camera.projectionMatrix())
+        data.camera.projectionMatrix()
     );
     _program->setUniform(_uniformCache.color, _colorSettings.fixedColor);
     _program->setUniform(_uniformCache.opacity, opacity());

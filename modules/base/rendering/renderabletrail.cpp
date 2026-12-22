@@ -33,6 +33,7 @@
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/scene/translation.h>
 #include <openspace/util/time.h>
@@ -317,14 +318,14 @@ void RenderableTrail::internalRender(bool renderLines, bool renderPoints,
 {
     ZoneScoped;
 
-    // We pass in the model view transformation matrix as double in order to maintain high
-    // precision for vertices; especially for the trails, a high vertex precision is
-    // necessary as they are usually far away from their reference
+    // The vertices of trails are usually far away from their reference, so we pass the
+    // camera position in the coordinate system of the vertices with a high precision to
+    // the shader where it is subtracted from the vertices
     const glm::dmat4 modelViewTransform = calcModelViewTransform(data, modelTransform);
-    _programObject->setUniform(
-        _uniformCache.modelViewTransform,
-        modelViewTransform * info._localTransform
-    );
+    const RelativeToEye rte = relativeToEye(modelViewTransform * info._localTransform);
+    _programObject->setUniform(_uniformCache.modelViewTransform, rte.transform);
+    _programObject->setUniform(_uniformCache.eyeHigh, rte.eyeHigh);
+    _programObject->setUniform(_uniformCache.eyeLow, rte.eyeLow);
 
     const int sorting = [](RenderInformation::VertexSorting s) {
         switch (s) {

@@ -104,12 +104,15 @@ uniform vec2 textureOffset;
  *****           RELATIVE TO THE CENTER OF THE GLOBE                        ****
  *******************************************************************************/
 struct ShadowRenderingStruct {
-  double xu;
-  double xp;
-  double rs;
-  double rc;
-  dvec3 sourceCasterVec;
-  dvec3 casterPositionVec;
+  float xu;
+  float xp;
+  float rs;
+  float rc;
+  vec3 sourceCasterVec;
+  // The part of the caster position that is perpendicular to `sourceCasterVec`
+  vec3 casterPositionPerpendicular;
+  // The length of the caster position projected onto `sourceCasterVec`
+  float casterPositionProjected;
   bool isShadowing;
 };
 
@@ -121,27 +124,27 @@ uniform int shadows;
 uniform bool hardShadows;
 
 
-vec3 calcShadow(ShadowRenderingStruct shadowInfoArray[NSEclipseShadows], dvec3 position,
+vec3 calcShadow(ShadowRenderingStruct shadowInfoArray[NSEclipseShadows], vec3 position,
                 bool ground)
 {
   #for i in 0..#{nEclipseShadows}
     if (shadowInfoArray[#{i}].isShadowing) {
-      dvec3 pc = shadowInfoArray[#{i}].casterPositionVec - position;
-      dvec3 scNorm = shadowInfoArray[#{i}].sourceCasterVec;
-      dvec3 pcProj = dot(pc, scNorm) * scNorm;
-      dvec3 d = pc - pcProj;
+      // The vector from the position to the caster is split into the parts parallel and
+      // perpendicular to the source-caster direction. The parts of the caster position
+      // are much larger than the parts of the position and are calculated on the CPU
+      vec3 scNorm = shadowInfoArray[#{i}].sourceCasterVec;
+      float positionProj = dot(position, scNorm);
+      vec3 d = shadowInfoArray[#{i}].casterPositionPerpendicular -
+        (position - positionProj * scNorm);
 
-      float lengthD = float(length(d));
-      double lengthPcProj = length(pcProj);
+      float lengthD = length(d);
+      float lengthPcProj =
+        abs(shadowInfoArray[#{i}].casterPositionProjected - positionProj);
 
-      float rPenumbra = float(
-        shadowInfoArray[#{i}].rc *
-        (lengthPcProj + shadowInfoArray[#{i}].xp) / shadowInfoArray[#{i}].xp
-      );
-      float rUmbra = float(
-        shadowInfoArray[#{i}].rc *
-        (shadowInfoArray[#{i}].xu - lengthPcProj) / shadowInfoArray[#{i}].xu
-      );
+      float rPenumbra = shadowInfoArray[#{i}].rc *
+        (lengthPcProj + shadowInfoArray[#{i}].xp) / shadowInfoArray[#{i}].xp;
+      float rUmbra = shadowInfoArray[#{i}].rc *
+        (shadowInfoArray[#{i}].xu - lengthPcProj) / shadowInfoArray[#{i}].xu;
 
       if (lengthD < rUmbra) {
         // umbra
@@ -240,11 +243,7 @@ Fragment getFragment() {
 #endif // PERFORM_SHADING
 
 #if USE_ECLIPSE_SHADOWS
-  frag.color.rgb *= calcShadow(
-    shadowDataArray,
-    dvec3(in_data.positionWorldSpaceRelative),
-    true
-  );
+  frag.color.rgb *= calcShadow(shadowDataArray, in_data.positionWorldSpaceRelative, true);
 #endif // USE_ECLIPSE_SHADOWS
 
 #if USE_OVERLAY

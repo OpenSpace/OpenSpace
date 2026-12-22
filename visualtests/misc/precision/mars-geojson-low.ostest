@@ -1,0 +1,28 @@
+{
+  "profile": "default",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "examples/geojson/geojson_roverpath.asset"
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Mars",
+        "position": [
+          701207.3139455054,
+          3150138.0615298618,
+          1076356.119585993
+        ],
+        "timestamp": "2021 FEB 18 20:46:51"
+      }
+    },
+    {
+      "type": "wait",
+      "value": 15
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

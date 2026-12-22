@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "floatoperations.glsl"
+#include "relativetoeye.glsl"
 
 layout (std430) buffer ssbo_idx_data {
   int starsPerChunk[];
@@ -41,8 +42,11 @@ out Data {
   float cameraDistFromSun;
 } out_data;
 
-uniform dmat4 model;
-uniform dmat4 view;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+// The position of the model origin in view space
+uniform vec3 sunPosition;
 uniform mat4 projection;
 uniform float time;
 uniform int renderOption;
@@ -171,16 +175,16 @@ void main() {
   }
 
   // Apply camera transforms
-  dvec4 viewPosition = view * model * objectPosition;
-  vec4 sunPosition = vec4(view * model * dvec4(0.0, 0.0, 0.0, 1.0));
+  vec3 relativePosition = relativeToEye(objectPosition.xyz, eyeHigh, eyeLow);
+  vec4 viewPosition = modelViewTransform * vec4(relativePosition, 1.0);
 
   out_data.starDistFromSun = safeLength(objectPosition);
-  out_data.cameraDistFromSun = safeLength(sunPosition);
+  out_data.cameraDistFromSun = safeLength(vec4(sunPosition, 1.0));
 
   // Remove stars without position, happens when VBO chunk is stuffed with zeros
   if (length(position) > Eps) {
-    out_data.gPosition = vec4(model * objectPosition);
-    gl_Position = vec4(dmat4(projection) * viewPosition);
+    out_data.gPosition = viewPosition;
+    gl_Position = projection * viewPosition;
   }
   else {
     out_data.gPosition = vec4(0.0);

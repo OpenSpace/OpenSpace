@@ -33,7 +33,7 @@ in Data {
 } in_data;
 
 uniform int numSpacecraftCameraPlanes;
-uniform dvec3 planePositionSpacecraft[MaxSpacecraftObservatories];
+uniform vec3 planePositionSpacecraft[MaxSpacecraftObservatories];
 uniform sampler1D lut[MaxSpacecraftObservatories];
 uniform sampler2D imageryTexture[MaxSpacecraftObservatories];
 uniform bool hasLut[MaxSpacecraftObservatories];

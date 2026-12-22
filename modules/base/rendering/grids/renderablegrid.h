@@ -52,7 +52,7 @@ public:
 
 protected:
     struct Vertex {
-        double location[3];
+        float location[3];
     };
 
     opengl::ProgramObject* _gridProgram = nullptr;

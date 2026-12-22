@@ -77,7 +77,7 @@ private:
     BoolProperty _drawElements;
 
     std::unique_ptr<opengl::ProgramObject> _program = nullptr;
-    UniformCache(modelViewTransform, projectionTransform, opacity,
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform, opacity,
         color) _uniformCache;
 
     DistanceUnit _constellationUnit = DistanceUnit::Parsec;
