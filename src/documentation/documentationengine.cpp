@@ -1185,7 +1185,7 @@ void DocumentationEngine::writeJsonSchema() {
     // Generating a TypeScript .ts file will always create a default interface. We use a
     // dummy interface since all other properties and types are defined in $defs and does
     // not show up in the generated output ts file
-    propertiesJson["title"] = "DummyInterface";
+    propertiesJson["title"] = "DummyInterfaceProperties";
     propertiesJson["additionalProperties"] = false;
     const std::filesystem::path propertiesPath =
         absPath("${BASE}/support/types/properties.json");
@@ -1243,7 +1243,7 @@ void DocumentationEngine::writeJsonSchema() {
     // Generating a TypeScript .ts file will always create a default interface. We use a
     // dummy interface since all other properties and types are defined in $defs and does
     // not show up in the generated output ts file
-    subscribableJson["title"] = "DummyInterface";
+    subscribableJson["title"] = "DummyInterfaceSubscribables";
     subscribableJson["additionalProperties"] = false;
     const std::filesystem::path subscribablesPath =
         absPath("${BASE}/support/types/subscribables.json");
