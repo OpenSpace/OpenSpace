@@ -31,6 +31,7 @@
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/matrix/dmat4property.h>
 #include <openspace/properties/misc/optionproperty.h>
+#include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
@@ -83,10 +84,10 @@ private:
     struct Animation : public PropertyOwner {
         explicit Animation(const Dictionary& dictionary);
 
-        std::string startTime;
         AnimationMode playbackMode = AnimationMode::Once;
         double timeScale = 1.0;
         BoolProperty enabled;
+        StringProperty startTime;
     };
     Animation _animation;
 

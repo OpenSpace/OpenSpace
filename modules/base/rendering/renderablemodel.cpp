@@ -100,6 +100,15 @@ namespace {
         }
     };
 
+    constexpr StringPropertyInfo AnimationStartTimeInfo = {
+        .identifier = "StartTime",
+        .name = "Start time",
+        .description = "The date and time at which the model animation starts. In format "
+            "'YYYY MM DD hh:mm:ss'.",
+        .visibility = Visibility::User,
+        .isReadOnly = IsReadOnly::Yes
+    };
+
     constexpr FloatPropertyInfo AmbientIntensityInfo = {
         .identifier = "AmbientIntensity",
         .name = "Ambient intensity",
@@ -290,9 +299,8 @@ namespace {
         struct Animation {
             std::optional<bool> enabled [[codegen::Info(AnimationEnabledInfo)]];
 
-            // The date and time that the model animation should start. In format
-            // `'YYYY MM DD hh:mm:ss'`.
-            std::optional<std::string> startTime [[codegen::datetime()]];
+            std::optional<std::string> startTime
+                [[codegen::datetime(), codegen::Info(AnimationStartTimeInfo)]];
 
             // The time scale for the animation relative to seconds. For example, if the
             // animation is in milliseconds then `AnimationTimeScale = 0.001` or
@@ -407,13 +415,14 @@ Documentation RenderableModel::Documentation() {
 RenderableModel::Animation::Animation(const Dictionary& dictionary)
     : PropertyOwner({ "Animation", "Animation" }) // TODO: Docs
     , enabled(AnimationEnabledInfo)
+    , startTime(AnimationStartTimeInfo)
 {
     const Parameters fullParameters = codegen::bake<Parameters>(dictionary);
 
     if (fullParameters.animation.has_value()) {
         const Parameters::Animation& p = *fullParameters.animation;
         enabled = p.enabled.value_or(enabled);
-        startTime = p.startTime.value_or(startTime);
+        startTime = p.startTime.value_or(startTime.value());
 
         if (p.timeScale.has_value()) {
             if (std::holds_alternative<float>(*p.timeScale)) {
@@ -461,6 +470,7 @@ RenderableModel::Animation::Animation(const Dictionary& dictionary)
     }
 
     addProperty(enabled);
+    addProperty(startTime);
 }
 
 RenderableModel::RenderableModel(const Dictionary& dictionary)
@@ -617,7 +627,7 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
                 "Cannot enable animation for model '{}': It does not have any", _file
             ));
         }
-        else if (_animation.enabled && _animation.startTime.empty()) {
+        else if (_animation.enabled && _animation.startTime.value().empty()) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have a start time",
                 _file
@@ -799,7 +809,7 @@ void RenderableModel::initializeGL() {
     }
 
     if (!_modelHasAnimation) {
-        if (!_animation.startTime.empty()) {
+        if (!_animation.startTime.value().empty()) {
             LWARNING(std::format(
                 "Animation start time given to model '{}' without animation", _file
             ));
@@ -815,7 +825,7 @@ void RenderableModel::initializeGL() {
         removePropertySubOwner(_animation);
     }
     else {
-        if (_animation.enabled && _animation.startTime.empty()) {
+        if (_animation.enabled && _animation.startTime.value().empty()) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have a start time",
                 _file
@@ -1342,10 +1352,10 @@ void RenderableModel::update(const UpdateData& data) {
         _geometry->updateCustomNodeTransform(nodeName, finalTransform);
     }
 
-    if (_geometry->hasAnimation() && !_animation.startTime.empty()) {
+    if (_geometry->hasAnimation() && !_animation.startTime.value().empty()) {
         double relativeTime = 0.0;
         const double now = data.time.j2000Seconds();
-        const double startTime = Time::convertTime(_animation.startTime);
+        const double startTime = Time::convertTime(_animation.startTime.value());
         const double duration = _geometry->animationDuration();
 
         // The animation works in a time range 0 to duration where 0 in the animation is
