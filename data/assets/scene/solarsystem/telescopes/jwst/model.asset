@@ -23,10 +23,12 @@ local JWSTModel = {
     Enabled = asset.enabled,
     GeometryFile = models .. "jwst_anim74_2fps_2018_nb.osmodel",
     ModelScale = 0.0328, -- First scale down with centimeters then scale up with feet
-    EnableAnimation = true,
-    AnimationStartTime = "2021 12 25 12:20:00",
-    AnimationTimeScale = "Millisecond",
-    AnimationMode = "Once",
+    Animation = {
+      Enabled = true,
+      StartTime = "2021 12 25 12:20:00",
+      TimeScale = "Millisecond",
+      PlaybackMode = "Once"
+    },
     LightSources = {
       sunAsset.LightSource
     },

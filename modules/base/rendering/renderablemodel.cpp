@@ -90,9 +90,9 @@ namespace {
         .description = "Custom transformation for an internal model node."
     };
 
-    constexpr BoolPropertyInfo EnableAnimationInfo = {
-        .identifier = "EnableAnimation",
-        .name = "Enable animation",
+    constexpr BoolPropertyInfo AnimationEnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Animation enabled",
         .description = "Enable or disable the animation for the model if it has any.",
         .visibility = Visibility::User,
         .defaults = {
@@ -287,28 +287,33 @@ namespace {
         // should be forced to render or not.
         std::optional<bool> forceRenderInvisible;
 
-        std::optional<bool> enableAnimation [[codegen::Info(EnableAnimationInfo)]];
+        struct Animation {
+            std::optional<bool> enabled [[codegen::Info(AnimationEnabledInfo)]];
 
-        // The date and time that the model animation should start. In format
-        // `'YYYY MM DD hh:mm:ss'`.
-        std::optional<std::string> animationStartTime [[codegen::datetime()]];
+            // The date and time that the model animation should start. In format
+            // `'YYYY MM DD hh:mm:ss'`.
+            std::optional<std::string> startTime [[codegen::datetime()]];
 
-        // The time scale for the animation relative to seconds. For example, if the
-        // animation is in milliseconds then `AnimationTimeScale = 0.001` or
-        // `AnimationTimeScale = \"Millisecond\"`.
-        std::optional<std::variant<std::string, float>> animationTimeScale;
+            // The time scale for the animation relative to seconds. For example, if the
+            // animation is in milliseconds then `AnimationTimeScale = 0.001` or
+            // `AnimationTimeScale = \"Millisecond\"`.
+            std::optional<std::variant<std::string, float>> timeScale;
 
-        enum class AnimationMode {
-            Once,
-            LoopFromStart,
-            LoopInfinitely,
-            BounceFromStart,
-            BounceInfinitely
+            enum class PlaybackMode {
+                Once,
+                LoopFromStart,
+                LoopInfinitely,
+                BounceFromStart,
+                BounceInfinitely
+            };
+
+            // The mode of how the animation should be played back. Default is that the
+            // animation is played back once at the start time.
+            std::optional<PlaybackMode> playbackMode;
         };
-
-        // The mode of how the animation should be played back. Default is that the
-        // animation is played back once at the start time.
-        std::optional<AnimationMode> animationMode;
+        // Settings related to the animation of the model. If the model does not have any
+        // animation then thesse setting have no effect.
+        std::optional<Animation> animation;
 
         std::optional<float> ambientIntensity [[codegen::Info(AmbientIntensityInfo)]];
 
@@ -399,10 +404,69 @@ Documentation RenderableModel::Documentation() {
     );
 }
 
+RenderableModel::Animation::Animation(const Dictionary& dictionary)
+    : PropertyOwner({ "Animation", "Animation" }) // TODO: Docs
+    , enabled(AnimationEnabledInfo)
+{
+    const Parameters fullParameters = codegen::bake<Parameters>(dictionary);
+
+    if (fullParameters.animation.has_value()) {
+        const Parameters::Animation& p = *fullParameters.animation;
+        enabled = p.enabled.value_or(enabled);
+        startTime = p.startTime.value_or(startTime);
+
+        if (p.timeScale.has_value()) {
+            if (std::holds_alternative<float>(*p.timeScale)) {
+                timeScale = std::get<float>(*p.timeScale);
+            }
+            else if (std::holds_alternative<std::string>(*p.timeScale)) {
+                const std::string stringUnit = std::get<std::string>(*p.timeScale);
+
+                if (isValidTimeUnitName(stringUnit)) {
+                    TimeUnit timeUnit = timeUnitFromString(stringUnit);
+                    timeScale = convertTime(1.0, timeUnit, TimeUnit::Second);
+                }
+                else {
+                    LERROR(std::format(
+                        "The given unit name '{}' does not match any currently supported "
+                        "unit names", stringUnit
+                    ));
+                    timeScale = 1.0;
+                }
+            }
+            else {
+                throw MissingCaseException();
+            }
+        }
+
+        if (p.playbackMode.has_value()) {
+            switch (*p.playbackMode) {
+            case Parameters::Animation::PlaybackMode::LoopFromStart:
+                playbackMode = AnimationMode::LoopFromStart;
+                break;
+            case Parameters::Animation::PlaybackMode::LoopInfinitely:
+                playbackMode = AnimationMode::LoopInfinitely;
+                break;
+            case Parameters::Animation::PlaybackMode::BounceFromStart:
+                playbackMode = AnimationMode::BounceFromStart;
+                break;
+            case Parameters::Animation::PlaybackMode::BounceInfinitely:
+                playbackMode = AnimationMode::BounceInfinitely;
+                break;
+            case Parameters::Animation::PlaybackMode::Once:
+                playbackMode = AnimationMode::Once;
+                break;
+            }
+        }
+    }
+
+    addProperty(enabled);
+}
+
 RenderableModel::RenderableModel(const Dictionary& dictionary)
     : Renderable(dictionary, { .automaticallyUpdateRenderBin = false })
     , Shadower(dictionary)
-    , _enableAnimation(EnableAnimationInfo)
+    , _animation(dictionary)
     , _ambientIntensity(AmbientIntensityInfo)
     , _diffuseIntensity(DiffuseIntensityInfo)
     , _specularIntensity(SpecularIntensityInfo)
@@ -469,52 +533,6 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
 
     _modelTransform = p.modelTransform.value_or(_modelTransform);
     _pivot = p.pivot.value_or(_pivot);
-    _animationStart = p.animationStartTime.value_or(_animationStart);
-    _enableAnimation = p.enableAnimation.value_or(_enableAnimation);
-
-    if (p.animationTimeScale.has_value()) {
-        if (std::holds_alternative<float>(*p.animationTimeScale)) {
-            _animationTimeScale = std::get<float>(*p.animationTimeScale);
-        }
-        else if (std::holds_alternative<std::string>(*p.animationTimeScale)) {
-            const std::string stringUnit = std::get<std::string>(*p.animationTimeScale);
-
-            if (isValidTimeUnitName(stringUnit)) {
-                TimeUnit timeUnit = timeUnitFromString(stringUnit);
-                _animationTimeScale = convertTime(1.0, timeUnit, TimeUnit::Second);
-            }
-            else {
-                LERROR(std::format(
-                    "The given unit name '{}' does not match any currently supported "
-                    "unit names", stringUnit
-                ));
-                _animationTimeScale = 1.0;
-            }
-        }
-        else {
-            throw MissingCaseException();
-        }
-    }
-
-    if (p.animationMode.has_value()) {
-        switch (*p.animationMode) {
-            case Parameters::AnimationMode::LoopFromStart:
-                _animationMode = AnimationMode::LoopFromStart;
-                break;
-            case Parameters::AnimationMode::LoopInfinitely:
-                _animationMode = AnimationMode::LoopInfinitely;
-                break;
-            case Parameters::AnimationMode::BounceFromStart:
-                _animationMode = AnimationMode::BounceFromStart;
-                break;
-            case Parameters::AnimationMode::BounceInfinitely:
-                _animationMode = AnimationMode::BounceInfinitely;
-                break;
-            case Parameters::AnimationMode::Once:
-                _animationMode = AnimationMode::Once;
-                break;
-        }
-    }
 
     _ambientIntensity = p.ambientIntensity.value_or(_ambientIntensity);
     _diffuseIntensity = p.diffuseIntensity.value_or(_diffuseIntensity);
@@ -541,7 +559,6 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
 
     _overrideColor = p.overrideColor.value_or(_overrideColor);
 
-    addProperty(_enableAnimation);
     addPropertySubOwner(_lightSourcePropertyOwner);
     addProperty(_ambientIntensity);
     addProperty(_diffuseIntensity);
@@ -592,18 +609,20 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
         _modelTransform = glm::mat4_cast(glm::quat(glm::radians(_rotationVec.value())));
     });
 
-    _enableAnimation.onChange([this]() {
+    addPropertySubOwner(_animation);
+
+    _animation.enabled.onChange([this]() {
         if (!_modelHasAnimation) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have any", _file
             ));
         }
-        else if (_enableAnimation && _animationStart.empty()) {
+        else if (_animation.enabled && _animation.startTime.empty()) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have a start time",
                 _file
             ));
-            _enableAnimation = false;
+            _animation.enabled = false;
         }
         else {
             if (!_geometry) {
@@ -612,7 +631,7 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
                 ));
                 return;
             }
-            _geometry->enableAnimation(_enableAnimation);
+            _geometry->enableAnimation(_animation.enabled);
         }
     });
 
@@ -775,34 +794,34 @@ void RenderableModel::initializeGL() {
     // @TODO (abock, 2023-06-03) Leaving this here to address issue #2731. The
     // _modelHasAnimation has not been set to true in the constructor causing the
     // `enableAnimation` function not to be called
-    if (_enableAnimation) {
+    if (_animation.enabled) {
         _geometry->enableAnimation(true);
     }
 
     if (!_modelHasAnimation) {
-        if (!_animationStart.empty()) {
+        if (!_animation.startTime.empty()) {
             LWARNING(std::format(
                 "Animation start time given to model '{}' without animation", _file
             ));
         }
 
-        if (_enableAnimation) {
+        if (_animation.enabled) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have any", _file
             ));
-            _enableAnimation = false;
+            _animation.enabled = false;
         }
 
-        _enableAnimation.setReadOnly(true);
+        removePropertySubOwner(_animation);
     }
     else {
-        if (_enableAnimation && _animationStart.empty()) {
+        if (_animation.enabled && _animation.startTime.empty()) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have a start time",
                 _file
             ));
         }
-        else if (!_enableAnimation) {
+        else if (!_animation.enabled) {
             LINFO(std::format(
                 "Model '{}' with deactivated animation was found. The animation can be "
                 "activated by entering a start time in the asset file", _file
@@ -810,7 +829,7 @@ void RenderableModel::initializeGL() {
         }
 
         // Set animation settings
-        _geometry->setTimeScale(static_cast<float>(_animationTimeScale));
+        _geometry->setTimeScale(static_cast<float>(_animation.timeScale));
     }
 
     // Initialize shaders
@@ -1323,10 +1342,10 @@ void RenderableModel::update(const UpdateData& data) {
         _geometry->updateCustomNodeTransform(nodeName, finalTransform);
     }
 
-    if (_geometry->hasAnimation() && !_animationStart.empty()) {
+    if (_geometry->hasAnimation() && !_animation.startTime.empty()) {
         double relativeTime = 0.0;
         const double now = data.time.j2000Seconds();
-        const double startTime = Time::convertTime(_animationStart);
+        const double startTime = Time::convertTime(_animation.startTime);
         const double duration = _geometry->animationDuration();
 
         // The animation works in a time range 0 to duration where 0 in the animation is
@@ -1337,7 +1356,7 @@ void RenderableModel::update(const UpdateData& data) {
         // Explanation: s indicates start time, / indicates animation is played once
         // forwards, \ indicates animation is played once backwards, time moves to the
         // right.
-        switch (_animationMode) {
+        switch (_animation.playbackMode) {
             case AnimationMode::LoopFromStart:
                 // Start looping from the start time
                 // s//// ...

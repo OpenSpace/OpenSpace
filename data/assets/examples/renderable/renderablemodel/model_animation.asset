@@ -20,9 +20,11 @@ local Node = {
     --GeometryFile = "C:/path/to/model.fbx",
 
     -- Animation Parameters:
-    EnableAnimation = true,
-    -- Start the animation and play it once at this time
-    AnimationStartTime = "2024 07 09 12:00:00",
+    Animation = {
+      Enabled = true,
+      -- Start the animation and play it once at this time
+      StartTime = "2024 07 09 12:00:00"
+    },
   },
   GUI = {
     Name = "RenderableModel - Basic Animation",

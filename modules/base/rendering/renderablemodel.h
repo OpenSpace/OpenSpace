@@ -79,10 +79,16 @@ private:
     bool _forceRenderInvisible = false;
     bool _notifyInvisibleDropped = true;
     bool _modelHasAnimation = false;
-    std::string _animationStart;
-    AnimationMode _animationMode = AnimationMode::Once;
-    double _animationTimeScale = 1.0;
-    BoolProperty _enableAnimation;
+
+    struct Animation : public PropertyOwner {
+        explicit Animation(const Dictionary& dictionary);
+
+        std::string startTime;
+        AnimationMode playbackMode = AnimationMode::Once;
+        double timeScale = 1.0;
+        BoolProperty enabled;
+    };
+    Animation _animation;
 
     FloatProperty _ambientIntensity;
     FloatProperty _diffuseIntensity;
