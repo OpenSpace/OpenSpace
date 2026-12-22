@@ -77,21 +77,26 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
 
     Subscription* ptr = subscription.get();
     subscription->handle = sub->registerOnUpdate(
-        [this, ptr](const nlohmann::json& value, uint64_t version) {
+        [this, ptr, sub](const nlohmann::json& value, uint64_t version) {
             if (version <= ptr->lastSentVersion) {
                 return;
             }
-            const auto now = std::chrono::steady_clock::now();
-            const bool shouldSend = ptr->intervalMs == 0 ||
-                now - ptr->lastSendMs >= std::chrono::milliseconds(ptr->intervalMs);
-            if (!shouldSend) {
-                return;
+
+            if (sub->mode() == SubscribableMode::Throttle) {
+                const auto now = std::chrono::steady_clock::now();
+                const bool shouldSend = ptr->intervalMs == 0 ||
+                    now - ptr->lastSendMs >= std::chrono::milliseconds(ptr->intervalMs);
+                if (!shouldSend) {
+                    return;
+                }
+                ptr->lastSendMs = now;
             }
+            // else SubscribableMode::Immediate -> We always send updates
+
             nlohmann::json data;
             data["uri"] = ptr->uri;
             data["value"] = value;
             sendData(data);
-            ptr->lastSendMs = now;
             ptr->lastSentVersion = version;
         }
     );
@@ -106,14 +111,16 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
     // of any set interval, otherwise the user would be missing out on data. Question is
     // if we can hint the TypeScript types which subscribables are Immediate/Throtteled,
     // and thus enforce the interval? parameter when starting the subscription.
-    if (sub->mode() == SubscribableMode::Immediate) {
-        ptr->lastSentVersion = sub->version();
-        ptr->lastSendMs = std::chrono::steady_clock::now();
-        nlohmann::json data;
-        data["uri"] = ptr->uri;
-        data["value"] = sub->toJson();
-        sendData(data);
-    }
+    // @UPDATE 2026-12-22 I think we may even have to introduce a queue (batching?) when
+    // we start moving topics over, for example, if we keep immediate for things like
+    // the eventtopic or downloadeventtopic we may still risk missing out on data if
+    // multiple threads are pushing in the same frame before we have time to drain inbetween
+    ptr->lastSentVersion = sub->version();
+    ptr->lastSendMs = std::chrono::steady_clock::now();
+    nlohmann::json data;
+    data["uri"] = ptr->uri;
+    data["value"] = sub->toJson();
+    sendData(data);
 }
 
 void SubscribableTopic::stopSubscription(const nlohmann::json& payload) {
