@@ -119,7 +119,10 @@ namespace {
         .description = "The date and time at which the model animation starts, in a "
             "SPICE-compatible date format, such as 'YYYY MM DD hh:mm:ss' or "
             "'YYYY-MM-DDThh:mm:ss'.",
-        .visibility = Visibility::User
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = "2000-01-01T12:00:00"
+        }
     };
 
     constexpr TriggerPropertyInfo SetAnimationStartTimeToCurrentTimeInfo = {
@@ -745,13 +748,6 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
                 "Cannot enable animation for model '{}': It does not have any", _file
             ));
         }
-        else if (_animation.enabled && _animation.startTime.value().empty()) {
-            LWARNING(std::format(
-                "Cannot enable animation for model '{}': It does not have a start time",
-                _file
-            ));
-            _animation.enabled = false;
-        }
         else {
             if (!_geometry) {
                 LWARNING(std::format(
@@ -927,12 +923,6 @@ void RenderableModel::initializeGL() {
     }
 
     if (!_modelHasAnimation) {
-        if (!_animation.startTime.value().empty()) {
-            LWARNING(std::format(
-                "Animation start time given to model '{}' without animation", _file
-            ));
-        }
-
         if (_animation.enabled) {
             LWARNING(std::format(
                 "Cannot enable animation for model '{}': It does not have any", _file
@@ -943,16 +933,10 @@ void RenderableModel::initializeGL() {
         removePropertySubOwner(_animation);
     }
     else {
-        if (_animation.enabled && _animation.startTime.value().empty()) {
-            LWARNING(std::format(
-                "Cannot enable animation for model '{}': It does not have a start time",
-                _file
-            ));
-        }
-        else if (!_animation.enabled) {
+        if (!_animation.enabled) {
             LINFO(std::format(
                 "Model '{}' with deactivated animation was found. The animation can be "
-                "activated by entering a start time in the asset file", _file
+                "activated using the animation settings", _file
             ));
         }
 

@@ -1,6 +1,6 @@
 -- Animation Loop From Start
--- This example loads a model with an animation. The animation starts at a set time, in
--- this case "2024 07 09 12:00:00" and is set to loop after that time.
+-- This example loads a model with an animation that loops after the set start time has
+-- been reached. In this case, the default start time "2000 01 01 12:00:00" is used.
 
 -- Load the example model from OpenSpace servers
 -- If you want to use your own model, this block of code can be safely deleted
@@ -18,15 +18,11 @@ local Node = {
     GeometryFile = model .. "BoxAnimated.glb",
     -- Use the line below insted of the one above if you want to use your own model
     --GeometryFile = "C:/path/to/model.fbx",
-
-    -- Animation Parameters:
     Animation = {
       Enabled = true,
-      -- Start the animation and play it once at this time
-      StartTime = "2024 07 09 12:00:00",
       -- Loop the animation after the set start time
       PlaybackMode = "LoopFromStart"
-    },
+    }
   },
   GUI = {
     Name = "RenderableModel - Animation Loop From Start",
