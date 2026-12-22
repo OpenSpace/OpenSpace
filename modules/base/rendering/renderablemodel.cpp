@@ -81,6 +81,13 @@ namespace {
 
     constexpr glm::vec4 PosBufferClearVal = glm::vec4(1e32, 1e32, 1e32, 1.f);
 
+    constexpr PropertyOwner::PropertyOwnerInfo AnimationInfo = {
+        .identifier = "Animation",
+        .name = "Animation",
+        .description = "Controls the animation settings for the model, such as playback "
+            "mode and start time."
+    };
+
     constexpr PropertyOwner::PropertyOwnerInfo CustomNodeTransformsInfo = {
         .identifier = "CustomNodeTransforms",
         .name = "Custom Node Transforms",
@@ -453,7 +460,7 @@ Documentation RenderableModel::Documentation() {
 }
 
 RenderableModel::Animation::Animation(const Dictionary& dictionary)
-    : PropertyOwner({ "Animation", "Animation" }) // TODO: Docs
+    : PropertyOwner(AnimationInfo)
     , enabled(AnimationEnabledInfo)
     , playbackMode(AnimationPlaybackModeInfo)
     , jumpToStartTime(JumpToAnimationStartTimeInfo)
