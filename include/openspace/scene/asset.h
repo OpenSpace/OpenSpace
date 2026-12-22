@@ -172,7 +172,8 @@ public:
      * Starts the registered synchronizations of this asset and returns `true` if all its
      * synchronizations and required assets' synchronizations could start. When all
      * synchronizations have completed successfully, this Asset transitions into the
-     * Synchronized state.
+     * Synchronized state. If any synchronization of this Asset or its required assets
+     * has failed before, calling this function restarts those synchronizations.
      *
      * \pre This Asset must have been Loaded before
      */
@@ -237,8 +238,9 @@ public:
     void require(Asset* dependency);
 
     /**
-     * Returns `true` if the loading of the Asset has failed in any way so that
-     * recovering from the error is impossible.
+     * Returns `true` if the loading, synchronization, or initialization of the Asset has
+     * failed. A failed synchronization can be retried by calling #startSynchronizations
+     * again.
      *
      * \return `true` if the Asset handling failed in any way, `false` otherwise
      */

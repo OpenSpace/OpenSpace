@@ -179,8 +179,6 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
         render();
         manager.update();
 
-        std::vector<const Asset*> allAssets = manager.allAssets();
-
         std::vector<const ResourceSynchronization*> allSyncs =
             manager.allSynchronizations();
 
@@ -253,8 +251,13 @@ void LoadingScreen::exec(AssetManager& manager, Scene& scene) {
             return;
         }
 
+        // Initializing a root asset also initializes all of its required assets, so we
+        // are done once every root asset has either been initialized or has failed. The
+        // required assets of a failed root asset will never be initialized, so checking
+        // all assets would never finish
+        const std::vector<const Asset*> rootAssets = manager.rootAssets();
         const bool finishedLoading = std::ranges::all_of(
-            allAssets,
+            rootAssets,
             [](const Asset* asset) { return asset->isInitialized() || asset->isFailed(); }
         );
 
