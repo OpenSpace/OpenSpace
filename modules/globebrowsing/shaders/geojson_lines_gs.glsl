@@ -49,7 +49,7 @@ out Data {
 } out_data;
 
 uniform dmat4 projectionTransform;
-uniform vec2 resolution; // framebuffer resolution in pixels
+uniform vec2 resolution; // size of the current viewport in pixels
 
 // Segments shorter than this (in pixels) have no usable direction
 const float MinSegmentLength = 0.0001;

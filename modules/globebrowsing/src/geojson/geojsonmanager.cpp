@@ -42,6 +42,7 @@
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -516,10 +517,13 @@ void GeoJsonManager::renderBatchedLines(const RenderData& data) {
         "projectionTransform",
         glm::dmat4(data.camera.projectionMatrix())
     );
-    _linesProgram->setUniform(
-        "resolution",
-        glm::vec2(global::renderEngine->renderingResolution())
-    );
+
+    // The viewport can be smaller than the framebuffer, for example for side-by-side
+    // stereo or the cropped cube map faces of a fisheye
+    std::array<GLint, 4> viewport;
+    global::renderEngine->openglStateCache().viewport(viewport.data());
+    _linesProgram->setUniform("resolution", glm::vec2(viewport[2], viewport[3]));
+
     _linesProgram->setUniform("depthScale", 1.f - _surfaceDepthOffset);
 
     // Re-applied every frame, since the block binding is lost on shader hot-reload
