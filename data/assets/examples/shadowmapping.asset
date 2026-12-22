@@ -117,9 +117,11 @@ local AnimatedBox = {
   Renderable = {
     Type = "RenderableModel",
     GeometryFile = animated_box .. "BoxAnimated.glb",
-    EnableAnimation = true,
-    AnimationStartTime = "2024 07 09 12:00:00",
-    AnimationMode = "LoopInfinitely",
+    Animation = {
+      Enabled = true,
+      StartTime = "2024 07 09 12:00:00",
+      PlaybackMode = "LoopInfinitely"
+    },
     RotationVector = { 0.0, 0.0, 90.0 },
     LightSources = {
       sunAsset.LightSource

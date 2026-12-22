@@ -31,6 +31,8 @@
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/matrix/dmat4property.h>
 #include <openspace/properties/misc/optionproperty.h>
+#include <openspace/properties/misc/stringproperty.h>
+#include <openspace/properties/misc/triggerproperty.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
@@ -79,10 +81,20 @@ private:
     bool _forceRenderInvisible = false;
     bool _notifyInvisibleDropped = true;
     bool _modelHasAnimation = false;
-    std::string _animationStart;
-    AnimationMode _animationMode = AnimationMode::Once;
-    double _animationTimeScale = 1.0;
-    BoolProperty _enableAnimation;
+
+    struct Animation : public PropertyOwner {
+        explicit Animation(const Dictionary& dictionary);
+
+        BoolProperty enabled;
+        OptionProperty playbackMode;
+        TriggerProperty jumpToStartTime;
+        StringProperty startTime;
+        TriggerProperty setStartTimeToCurrentTime;
+        DoubleProperty timeScale;
+    private:
+        std::string _previousStartTime;
+    };
+    Animation _animation;
 
     FloatProperty _ambientIntensity;
     FloatProperty _diffuseIntensity;
