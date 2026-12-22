@@ -58,6 +58,7 @@ enum class SubscribableMode {
  */
 class Subscribable {
 public:
+    constexpr static uint64_t Uninitialized = 0;
     Subscribable(std::string uri, SubscribableMode mode);
     virtual ~Subscribable() = default;
 
@@ -105,8 +106,8 @@ private:
     std::string _uri;
     SubscribableMode _mode;
 
-    std::atomic<uint64_t> _version = 0;
-    uint64_t _lastDrainedVersion = 0;
+    std::atomic<uint64_t> _version = Uninitialized;
+    uint64_t _lastDrainedVersion = Uninitialized;
 
     std::vector<std::pair<size_t, UpdateCallback>> _subscribers;
     std::mutex _subscriberMutex;

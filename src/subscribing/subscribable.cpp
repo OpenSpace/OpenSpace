@@ -60,6 +60,12 @@ void Subscribable::removeOnUpdate(size_t handle) {
 
 void Subscribable::drain() {
     const uint64_t version = _version.load();
+    if (version == Uninitialized) {
+        // No publish has happened yet and _cachedValue would still be null, so there is
+        // nothing to deliver
+        return;
+    }
+
     if (version != _lastDrainedVersion) {
         // Serialize only when the value has changed
         _cachedValue = toJson();

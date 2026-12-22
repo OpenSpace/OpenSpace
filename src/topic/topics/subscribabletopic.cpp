@@ -92,7 +92,6 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
                 ptr->lastSendMs = now;
             }
             // else SubscribableMode::Immediate -> We always send updates
-
             nlohmann::json data;
             data["uri"] = ptr->uri;
             data["value"] = value;
@@ -115,12 +114,17 @@ void SubscribableTopic::startSubscription(const nlohmann::json& payload) {
     // we start moving topics over, for example, if we keep immediate for things like
     // the eventtopic or downloadeventtopic we may still risk missing out on data if
     // multiple threads are pushing in the same frame before we have time to drain inbetween
+
+    // Send a snapshot of the current value so the subscriber doesn't have to wait for
+    // the next change. If nothing has been published yet, there is no data to send
     ptr->lastSentVersion = sub->version();
-    ptr->lastSendMs = std::chrono::steady_clock::now();
-    nlohmann::json data;
-    data["uri"] = ptr->uri;
-    data["value"] = sub->toJson();
-    sendData(data);
+    if (ptr->lastSentVersion != Subscribable::Uninitialized) {
+        ptr->lastSendMs = std::chrono::steady_clock::now();
+        nlohmann::json data;
+        data["uri"] = ptr->uri;
+        data["value"] = sub->toJson();
+        sendData(data);
+    }
 }
 
 void SubscribableTopic::stopSubscription(const nlohmann::json& payload) {
