@@ -209,6 +209,13 @@ private:
     void computeMainFeatureMetaPropeties();
 
     /**
+     * Start a height refinement sweep that samples the height map for every feature that
+     * uses it, also for those whose reference heights have not changed and when automatic
+     * updates are prevented. The work is spread over the following frames.
+     */
+    void forceHeightSweep();
+
+    /**
      * Rebuild the per-feature bounding spheres used for culling, from the features'
      * built geometry. Called whenever any feature's geometry was rebuilt.
      */

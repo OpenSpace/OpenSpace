@@ -430,19 +430,13 @@ GeoJsonComponent::GeoJsonComponent(const Dictionary& dictionary, RenderableGlobe
         // The vertex positions are the same in every altitude mode, so the geometry
         // is kept. Only the heights from the height map may be missing; the
         // refinement sweep samples them, spread over the next frames
-        _forceResampleAll = true;
-        _heightSweepActive = true;
-        _heightSweepCursor = 0;
-        _lastSweepStart = std::chrono::steady_clock::now();
+        forceHeightSweep();
     });
 
     _forceUpdateHeightData.onChange([this]() {
         // Restart the refinement sweep in forced mode; the re-sampling is spread over
         // the next frames rather than done all at once
-        _forceResampleAll = true;
-        _heightSweepActive = true;
-        _heightSweepCursor = 0;
-        _lastSweepStart = std::chrono::steady_clock::now();
+        forceHeightSweep();
     });
     addProperty(_forceUpdateHeightData);
 
@@ -716,7 +710,7 @@ bool GeoJsonComponent::update() {
     // Heights may need re-sampling from the height map (RelativeToGround altitude
     // mode) as tiles stream in. Altitude mode overrides are static after load; the
     // default property is live. A globe without active height layers reports zero
-    // heights everywhere, so there is nothing to refine
+    // heights everywhere, so there is nothing to refine once the heights are zero
     using AltitudeMode = GeoJsonProperties::AltitudeMode;
     const bool anyRelativeToGround = _nRelativeToGroundOverride > 0 ||
         (_nAltitudeModeNoOverride > 0 &&
@@ -724,8 +718,10 @@ bool GeoJsonComponent::update() {
     const bool globeHasHeightLayers = !_globeNode.layerManager().layerGroup(
         layers::Group::ID::HeightLayers
     ).activeLayers().empty();
-    const bool heightsEnabled = anyRelativeToGround && globeHasHeightLayers &&
-        !_preventUpdatesFromHeightMap;
+    // Preventing updates only stops the automatic ones, not a forced sweep
+    const bool heightsEnabled = anyRelativeToGround &&
+        (globeHasHeightLayers || _maxSampledHeight > 0.f) &&
+        (!_preventUpdatesFromHeightMap || _forceResampleAll);
 
     const auto now = std::chrono::steady_clock::now();
     if (heightsEnabled && !_heightSweepActive &&
@@ -785,6 +781,12 @@ bool GeoJsonComponent::update() {
         _textureIsDirty = false;
         _dataIsDirty = false;
         _heightOffsetIsDirty = false;
+
+        // New geometry starts without heights. If no automatic update will fill them in,
+        // they have to be sampled once here
+        if (dataWasDirty && _preventUpdatesFromHeightMap) {
+            forceHeightSweep();
+        }
     }
 
     // Advance the height refinement sweep, budgeted per frame both in reference-point
@@ -835,6 +837,13 @@ bool GeoJsonComponent::update() {
     }
 
     return geometryChanged;
+}
+
+void GeoJsonComponent::forceHeightSweep() {
+    _forceResampleAll = true;
+    _heightSweepActive = true;
+    _heightSweepCursor = 0;
+    _lastSweepStart = std::chrono::steady_clock::now();
 }
 
 void GeoJsonComponent::rebuildCullSpheres() {
