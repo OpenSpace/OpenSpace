@@ -49,6 +49,7 @@
 #include <openspace/scene/scene.h>
 #include <openspace/scene/translation.h>
 #include <openspace/scripting/lualibrary.h>
+#include <openspace/scripting/scriptengine.h>
 #include <openspace/util/distanceconversion.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
@@ -514,7 +515,12 @@ RenderableModel::Animation::Animation(const Dictionary& dictionary)
     });
 
     setStartTimeToCurrentTime.onChange([this]() {
-        startTime = std::string(global::timeManager->time().ISO8601());
+        // Set using a script, so it shows up in the script log for the user to look at
+        global::scriptEngine->queueScript(std::format(
+            "openspace.setPropertyValueSingle('{}', '{}')",
+            startTime.uri(),
+            global::timeManager->time().ISO8601()
+        ));
     });
     jumpToStartTime.onChange([this]() {
         if (startTime.value().empty()) {
