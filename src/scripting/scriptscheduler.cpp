@@ -29,6 +29,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/scripting/lualibrary.h>
 #include <openspace/scripting/scriptengine.h>
+#include <openspace/subscribing/subscribablemanager.h>
 #include <openspace/util/time.h>
 #include <algorithm>
 #include <iterator>
@@ -101,9 +102,15 @@ ScriptScheduler::ScriptScheduler()
     : PropertyOwner({ "ScriptScheduler" })
     , _enabled(EnabledInfo)
     , _shouldRunAllTimeJump(ShouldRunAllTimeJumpInfo)
+    , _schedule("ScriptScheduler", SubscribableMode::Immediate)
 {
     addProperty(_enabled);
     addProperty(_shouldRunAllTimeJump);
+    global::subscribableManager->registerSubscribable(&_schedule);
+}
+
+ScriptScheduler::~ScriptScheduler() {
+    global::subscribableManager->unregisterSubscribable(_schedule.uri());
 }
 
 ScriptScheduler::ScheduledScript::ScheduledScript(const Dictionary& dict) {
@@ -138,6 +145,8 @@ void ScriptScheduler::loadScripts(std::vector<ScheduledScript> scheduledScripts)
         }
     );
 
+    _schedule.publish(_scripts);
+
     // Ensure _currentIndex and _currentTime is accurate after new scripts was added
     const double lastTime = _currentTime;
     rewind();
@@ -169,6 +178,7 @@ void ScriptScheduler::clearSchedule(std::optional<int> group) {
         rewind();
         _scripts.clear();
     }
+    _schedule.publish(_scripts);
 }
 
 std::vector<std::string> ScriptScheduler::progressTo(double newTime) {
@@ -291,5 +301,48 @@ LuaLibrary ScriptScheduler::luaLibrary() {
         }
     };
 }
+
+Schema ScriptScheduler::Schema() {
+    nlohmann::json typeDef = nlohmann::json::parse(R"(
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "backwardScript": { "type": "string" },
+              "forwardScript": { "type": "string" },
+              "group": { "type": "number" },
+              "time": { "type": "number" },
+              "universalScript": { "type": "string" }
+            },
+            "additionalProperties": false,
+            "required": [
+              "backwardScript",
+              "forwardScript",
+              "group",
+              "time",
+              "universalScript"
+            ]
+          }
+        }
+    )");
+    nlohmann::json schema;
+    schema["typedefs"]["ScriptSchedulerData"] = typeDef;
+    return { "ScriptScheduler", schema };
+}
+
+void to_json(nlohmann::json& j, const std::vector<ScriptScheduler::ScheduledScript>& s) {
+    j = nlohmann::json::array();
+    for (const ScriptScheduler::ScheduledScript& script : s) {
+        nlohmann::json entry;
+        entry["backwardScript"] = script.backwardScript;
+        entry["forwardScript"] = script.forwardScript;
+        entry["group"] = script.group;
+        entry["time"] = script.time;
+        entry["universalScript"] = script.universalScript;
+        j.push_back(entry);
+    }
+}
+
 
 } // namespace openspace

@@ -325,6 +325,8 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/scriptengine.h
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/scriptscheduler.h
     ${PROJECT_SOURCE_DIR}/include/openspace/scripting/systemcapabilitiesbinding.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/subscribing/subscribable.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/subscribing/subscribablemanager.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/generalcapabilitiescomponent.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/openglcapabilitiescomponent.h
     ${PROJECT_SOURCE_DIR}/include/openspace/systemcapabilities/systemcapabilities.h
@@ -355,6 +357,7 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/propertytreetopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/sessionrecordingtopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/setpropertytopic.h
+    ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/subscribabletopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/subscriptiontopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/timetopic.h
     ${PROJECT_SOURCE_DIR}/include/openspace/topic/topics/topic.h
@@ -641,6 +644,8 @@ target_sources(
     scripting/scriptscheduler_lua.inl
     scripting/systemcapabilitiesbinding.cpp
     scripting/systemcapabilitiesbinding_lua.inl
+    subscribing/subscribable.cpp
+    subscribing/subscribablemanager.cpp
     systemcapabilities/generalcapabilitiescomponent.cpp
     systemcapabilities/openglcapabilitiescomponent.cpp
     systemcapabilities/systemcapabilities.cpp
@@ -670,6 +675,7 @@ target_sources(
     topic/topics/propertytreetopic.cpp
     topic/topics/sessionrecordingtopic.cpp
     topic/topics/setpropertytopic.cpp
+    topic/topics/subscribabletopic.cpp
     topic/topics/subscriptiontopic.cpp
     topic/topics/timetopic.cpp
     topic/topics/topic.cpp

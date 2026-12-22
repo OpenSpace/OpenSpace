@@ -58,6 +58,7 @@
 #include <openspace/topic/topics/propertytreetopic.h>
 #include <openspace/topic/topics/sessionrecordingtopic.h>
 #include <openspace/topic/topics/setpropertytopic.h>
+#include <openspace/topic/topics/subscribabletopic.h>
 #include <openspace/topic/topics/subscriptiontopic.h>
 #include <openspace/topic/topics/timetopic.h>
 #include <openspace/topic/topics/topic.h>
@@ -163,6 +164,7 @@ void Server::initialize(const Dictionary& configuration) {
     fTopic->registerClass<PropertyTreeTopic>("propertyTree");
     fTopic->registerClass<SessionRecordingTopic>("sessionRecording");
     fTopic->registerClass<SetPropertyTopic>("set");
+    fTopic->registerClass<SubscribableTopic>("subscribable");
     fTopic->registerClass<SubscriptionTopic>("subscribe");
     fTopic->registerClass<TimeTopic>("time");
     fTopic->registerClass<TriggerPropertyTopic>("trigger");

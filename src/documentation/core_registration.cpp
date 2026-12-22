@@ -118,6 +118,7 @@
 #include <openspace/topic/topics/propertytreetopic.h>
 #include <openspace/topic/topics/sessionrecordingtopic.h>
 #include <openspace/topic/topics/setpropertytopic.h>
+#include <openspace/topic/topics/subscribabletopic.h>
 #include <openspace/topic/topics/subscriptiontopic.h>
 #include <openspace/topic/topics/timetopic.h>
 #include <openspace/topic/topics/triggerpropertytopic.h>
@@ -171,6 +172,7 @@ void registerCoreSchemas(DocumentationEngine& engine) {
     engine.addSchema(PropertyTreeTopic::Schema());
     engine.addSchema(SessionRecordingTopic::Schema());
     engine.addSchema(SetPropertyTopic::Schema());
+    engine.addSchema(SubscribableTopic::Schema());
     engine.addSchema(SubscriptionTopic::Schema());
     engine.addSchema(TimeTopic::Schema());
     engine.addSchema(TriggerPropertyTopic::Schema());
@@ -216,6 +218,9 @@ void registerCoreSchemas(DocumentationEngine& engine) {
     engine.addPropertySchema(Vec2Property::Schema());
     engine.addPropertySchema(Vec3Property::Schema());
     engine.addPropertySchema(Vec4Property::Schema());
+
+    // SubscribableData
+    engine.addSubscribableSchema(ScriptScheduler::Schema());
 }
 
 // NOTE: should this be in the documentation/core_reg.cpp file? Seems to be here just
