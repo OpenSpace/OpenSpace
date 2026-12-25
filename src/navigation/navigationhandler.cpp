@@ -36,6 +36,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/invariants.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/navigation/waypoint.h>
 #include <openspace/network/astrocast.h>
@@ -57,10 +58,6 @@
 
 namespace {
     using namespace openspace;
-
-    // Helper structs for the visitor pattern of the std::variant
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     constexpr std::string_view _loggerCat = "NavigationHandler";
 

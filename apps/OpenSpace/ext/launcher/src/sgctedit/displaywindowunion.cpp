@@ -27,6 +27,7 @@
 #include "sgctedit/windowcontrol.h"
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
+#include <openspace/misc/overloaded.h>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -34,11 +35,6 @@
 #include <cstdlib>
 #include <optional>
 #include <variant>
-
-namespace {
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
-} // namespace
 
 DisplayWindowUnion::DisplayWindowUnion(const std::vector<QRect>& monitorResolutions,
                                        int nMaxWindows, QWidget* parent)

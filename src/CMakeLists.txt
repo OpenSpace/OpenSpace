@@ -189,6 +189,7 @@ target_sources(
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/memorypool.inl
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/objectmanager.h
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/objectmanager.inl
+    ${PROJECT_SOURCE_DIR}/include/openspace/misc/overloaded.h
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/profiling.h
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/sharedmemory.h
     ${PROJECT_SOURCE_DIR}/include/openspace/misc/stacktrace.h

@@ -37,6 +37,7 @@
 #include <openspace/misc/easing.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/invariants.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/properties/property.h>
@@ -297,9 +298,6 @@ namespace {
             }
         }
     }
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 } // namespace
 
 namespace openspace {

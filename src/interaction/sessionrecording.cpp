@@ -28,6 +28,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <algorithm>
 #include <array>
@@ -43,9 +44,6 @@
 
 namespace {
     using namespace openspace;
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     class LoadingError final : public RuntimeError {
     public:

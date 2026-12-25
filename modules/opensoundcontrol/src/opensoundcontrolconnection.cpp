@@ -25,15 +25,13 @@
 #include <modules/opensoundcontrol/include/opensoundcontrolconnection.h>
 
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/overloaded.h>
 #include <ip/IpEndpointName.h>
 #include <string_view>
 
 namespace {
     constexpr std::string_view _loggerCat = "OpenSoundControlConnection";
     constexpr int BufferSize = 1024;
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 } // namespace
 
 namespace openspace {

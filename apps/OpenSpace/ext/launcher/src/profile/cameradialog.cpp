@@ -25,6 +25,7 @@
 #include "profile/cameradialog.h"
 
 #include "profile/line.h"
+#include <openspace/misc/overloaded.h>
 #include <openspace/navigation/navigationstate.h>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -45,9 +46,6 @@ namespace {
     constexpr int CameraTypeNode = 0;
     constexpr int CameraTypeNav = 1;
     constexpr int CameraTypeGeo = 2;
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     bool inNumericalRange(QLineEdit* le, float min, float max) {
         const QString s = le->text();

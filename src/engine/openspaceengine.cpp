@@ -58,6 +58,7 @@
 #include <openspace/misc/defer.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/misc/stacktrace.h>
 #include <openspace/misc/stringconversion.h>
@@ -119,10 +120,6 @@
 
 namespace {
     using namespace openspace;
-
-    // Helper structs for the visitor pattern of the std::variant
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     constexpr std::string_view _loggerCat = "OpenSpaceEngine";
 
