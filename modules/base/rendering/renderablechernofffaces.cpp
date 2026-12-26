@@ -53,16 +53,16 @@ namespace {
 
     struct GPUPoint {
         glm::vec3 pos;
-        float faceW;
-        float faceH;
+        float faceWidth;
+        float faceHeight;
         float eyeSize;
         float eyeSlant;
         float pupil;
         float brow;
         float smile;
-        float mouthW;
+        float mouthWidth;
         float nose;
-        float colorVal;
+        float color;
     };
 
     constexpr StringPropertyInfo CsvFileInfo = {
@@ -339,7 +339,7 @@ void RenderableChernoffFaces::loadCsvData(const std::filesystem::path& filepath)
         m.property.addOption(-1, "None (Default 0.5)");
         int targetIdx = -1;
 
-        for (int i = 0; i < static_cast<int>(_csvHeaderNames.size()); ++i) {
+        for (int i = 0; i < static_cast<int>(_csvHeaderNames.size()); i++) {
             m.property.addOption(i, _csvHeaderNames[i]);
             if (_csvHeaderNames[i] == m.initialColumnName) {
                 targetIdx = i;
@@ -360,26 +360,21 @@ void RenderableChernoffFaces::loadCsvData(const std::filesystem::path& filepath)
     populateProp(_mapNoseSize);
     populateProp(_mapColorParameter);
 
-    int xIdx = -1;
-    int yIdx = -1;
-    int zIdx = -1;
-    for (size_t i = 0; i < _csvHeaderNames.size(); ++i) {
-        if (_csvHeaderNames[i] == "X") {
-            xIdx = static_cast<int>(i);
-        }
-        else if (_csvHeaderNames[i] == "Y") {
-            yIdx = static_cast<int>(i);
-        }
-        else if (_csvHeaderNames[i] == "Z") {
-            zIdx = static_cast<int>(i);
-        }
-    }
-
-    if (xIdx == -1 || yIdx == -1 || zIdx == -1) {
-        LERROR("CSV file must contain 'X', 'Y', and 'Z' coordinate columns");
-        _dataDirty = false;
-        return;
-    }
+    const auto itX = std::ranges::find(_csvHeaderNames, "X");
+    const auto itY = std::ranges::find(_csvHeaderNames, "Y");
+    const auto itZ = std::ranges::find(_csvHeaderNames, "Z");
+
+    if (itX == _csvHeaderNames.end() || itY == _csvHeaderNames.end() ||
+        itZ == _csvHeaderNames.end())
+    {
+        LERROR("CSV file must contain 'X', 'Y', and 'Z' coordinate columns");
+        _dataDirty = false;
+        return;
+    }
+
+    const size_t xIdx = static_cast<size_t>(std::distance(_csvHeaderNames.begin(), itX));
+    const size_t yIdx = static_cast<size_t>(std::distance(_csvHeaderNames.begin(), itY));
+    const size_t zIdx = static_cast<size_t>(std::distance(_csvHeaderNames.begin(), itZ));
 
     std::vector<float> mins(_csvHeaderNames.size(), std::numeric_limits<float>::max());
     std::vector<float> maxs(_csvHeaderNames.size(), std::numeric_limits<float>::lowest());
@@ -412,8 +407,8 @@ void RenderableChernoffFaces::loadCsvData(const std::filesystem::path& filepath)
     for (const std::vector<float>& row : rawRows) {
         PointData pt;
         pt.position = glm::vec3(row[xIdx], row[yIdx], row[zIdx]);
-        pt.features.resize(row.size());
-        for (size_t i = 0; i < row.size(); ++i) {
+        pt.features.reserve(row.size());
+        for (size_t i = 0; i < row.size(); i++) {
             const float range = maxs[i] - mins[i];
             pt.features[i] = (range > 1e-5f) ? (row[i] - mins[i]) / range : 0.5f;
         }
@@ -487,4 +482,5 @@ void RenderableChernoffFaces::render(const RenderData& data, RendererTasks&) {
     global::renderEngine->openglStateCache().resetBlendState();
 }
 
-} // namespace openspace
+} // namespace openspace
+
