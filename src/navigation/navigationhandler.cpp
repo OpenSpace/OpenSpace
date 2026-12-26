@@ -253,24 +253,26 @@ void NavigationHandler::updateCamera(double deltaTime) {
 void NavigationHandler::applyPendingState() {
     assert_msg(_pendingState.has_value(), "Pending pose must have a value");
 
-    std::variant<NodeCameraStateSpec, NavigationState> pending = *_pendingState;
-    if (std::holds_alternative<NavigationState>(pending)) {
-        const NavigationState ns = std::get<NavigationState>(pending);
-        _orbitalNavigator.setAnchorNode(ns.anchor, _pendingStateIsCameraInteraction);
-        _orbitalNavigator.setAimNode(ns.aim);
-        _camera->setPose(ns.cameraPose());
-    }
-    else if (std::holds_alternative<NodeCameraStateSpec>(pending)) {
-        const NodeCameraStateSpec spec = std::get<NodeCameraStateSpec>(pending);
-        const Waypoint wp = computeWaypointFromNodeInfo(spec);
+    std::visit(overloaded{
+        [this](const NavigationState& value) {
+            _orbitalNavigator.setAnchorNode(
+                value.anchor,
+                _pendingStateIsCameraInteraction
+            );
+            _orbitalNavigator.setAimNode(value.aim);
+            _camera->setPose(value.cameraPose());
+        },
+        [this](const NodeCameraStateSpec& value) {
+            const Waypoint wp = computeWaypointFromNodeInfo(value);
 
-        _orbitalNavigator.setAnchorNode(
-            wp.nodeIdentifier(),
-            _pendingStateIsCameraInteraction
-        );
-        _orbitalNavigator.setAimNode("");
-        _camera->setPose(wp.pose());
-    }
+            _orbitalNavigator.setAnchorNode(
+                wp.nodeIdentifier(),
+                _pendingStateIsCameraInteraction
+            );
+            _orbitalNavigator.setAimNode("");
+            _camera->setPose(wp.pose());
+        }
+    }, *_pendingState);
 
     resetNavigationUpdateVariables();
     _pendingState.reset();

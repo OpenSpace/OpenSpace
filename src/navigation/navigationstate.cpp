@@ -28,6 +28,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/query/query.h>
 #include <openspace/scene/scenegraphnode.h>
 #include <openspace/util/spicemanager.h>
@@ -103,14 +104,12 @@ NavigationState::NavigationState(const Dictionary& dictionary) {
     pitch = p.pitch.value_or(pitch);
 
     if (p.timestamp.has_value()) {
-        if (std::holds_alternative<double>(*p.timestamp)) {
-            timestamp = std::get<double>(*p.timestamp);
-        }
-        else {
-            timestamp = SpiceManager::ref().ephemerisTimeFromDate(
-                std::get<std::string>(*p.timestamp)
-            );
-        }
+        timestamp = std::visit(overloaded{
+            passthrough<double>,
+            [](const std::string& value) {
+                return SpiceManager::ref().ephemerisTimeFromDate(value);
+            }
+        }, *p.timestamp);
     }
 }
 

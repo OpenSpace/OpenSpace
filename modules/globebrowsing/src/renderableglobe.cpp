@@ -40,6 +40,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/memorypool.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
@@ -718,15 +719,11 @@ RenderableGlobe::RenderableGlobe(const Dictionary& dictionary)
 
     // Read the radii in to its own dictionary
     if (p.radii.has_value()) {
-        if (std::holds_alternative<glm::dvec3>(*p.radii)) {
-            _ellipsoid = Ellipsoid(std::get<glm::dvec3>(*p.radii));
-            setBoundingSphere(_ellipsoid.maximumRadius());
-        }
-        else if (std::holds_alternative<double>(*p.radii)) {
-            const double radius = std::get<double>(*p.radii);
-            _ellipsoid = Ellipsoid({ radius, radius, radius });
-            setBoundingSphere(_ellipsoid.maximumRadius());
-        }
+        _ellipsoid = std::visit(overloaded{
+            [](glm::dvec3 value) { return Ellipsoid(std::move(value)); },
+            [](double value) { return Ellipsoid(glm::dvec3(value, value, value)); }
+        }, *p.radii);
+        setBoundingSphere(_ellipsoid.maximumRadius());
     }
 
     // For globes, the interaction sphere is always the same as the bounding sphere

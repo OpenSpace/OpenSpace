@@ -31,6 +31,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/util/downloadeventengine.h>
 #include <openspace/util/httprequest.h>
@@ -112,16 +113,10 @@ UrlSynchronization::UrlSynchronization(const Dictionary& dictionary,
 {
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    if (std::holds_alternative<std::string>(p.url)) {
-        _urls.push_back(std::get<std::string>(p.url));
-
-    }
-    else if (std::holds_alternative<std::vector<std::string>>(p.url)) {
-        _urls = std::get<std::vector<std::string>>(p.url);
-    }
-    else {
-        throw MissingCaseException();
-    }
+    _urls = std::visit(overloaded{
+        passthrough<std::vector<std::string>>,
+        [](std::string value) { return std::vector<std::string>{ std::move(value) }; }
+    }, p.url);
 
     _filename = p.filename.value_or(_filename);
     _forceOverride = p.forceOverride.value_or(_forceOverride);

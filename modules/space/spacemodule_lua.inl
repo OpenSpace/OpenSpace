@@ -24,6 +24,7 @@
 
 #include <modules/space/kepler.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/coordinateconversion.h>
 
 using namespace openspace;
@@ -40,31 +41,21 @@ namespace {
                                             std::variant<double, std::string> declination,
                                                                           double distance)
 {
-    glm::dvec2 degrees = glm::dvec2(0.0);
-    if (std::holds_alternative<double>(rightAscension) &&
-        std::holds_alternative<double>(declination))
-    {
-        degrees = glm::dvec2(
-            std::get<double>(rightAscension),
-            std::get<double>(declination)
-        );
-    }
-    else if (std::holds_alternative<std::string>(rightAscension) &&
-             std::holds_alternative<std::string>(declination))
-    {
-        degrees = icrsToDecimalDegrees(
-            std::get<std::string>(rightAscension),
-            std::get<std::string>(declination)
-        );
-    }
-    else {
-        throw lua::LuaError(
-            "Ra and Dec have to be of the same type, either String or Number"
-        );
-    }
+    glm::dvec2 degrees = std::visit(overloaded{
+        [](double ra, double dec) {
+            return glm::dvec2(ra, dec);
+        },
+        [](const std::string& ra, const std::string& dec) {
+            return icrsToDecimalDegrees(ra, dec);
+        },
+        [](const auto&, const auto&) -> glm::dvec2 {
+            throw lua::LuaError(
+                "Ra and Dec have to be of the same type, either String or Number"
+            );
+        }
+    }, rightAscension, declination);
 
-    glm::dvec3 pos = icrsToGalacticCartesian(degrees.x, degrees.y, distance);
-    return pos;
+    return icrsToGalacticCartesian(degrees.x, degrees.y, distance);
 }
 
 /**

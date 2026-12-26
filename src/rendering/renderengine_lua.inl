@@ -23,6 +23,7 @@
  ****************************************************************************************/
 
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/overloaded.h>
 #include <string>
 #include <utility>
 #include <variant>
@@ -48,19 +49,8 @@ namespace {
 [[codegen::luawrap]] void removeScreenSpaceRenderable(
                                          std::variant<std::string, Dictionary> identifier)
 {
-    std::string identifierStr;
-    if (std::holds_alternative<std::string>(identifier)) {
-        identifierStr = std::get<std::string>(identifier);
-    }
-    else {
-        Dictionary d = std::get<Dictionary>(identifier);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError("Passed table does not contain an Identifier");
-        }
-        identifierStr = d.value<std::string>("Identifier");
-    }
-
-    global::renderEngine->removeScreenSpaceRenderable(identifierStr);
+    const std::string id = identifierFrom(identifier);
+    global::renderEngine->removeScreenSpaceRenderable(id);
 }
 
 /**

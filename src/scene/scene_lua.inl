@@ -27,6 +27,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/defer.h>
 #include <openspace/misc/managedmemoryuniqueptr.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/properties/propertyowner.h>
 #include <openspace/properties/list/stringlistproperty.h>
@@ -976,19 +977,7 @@ namespace {
  */
 [[codegen::luawrap]] void removeSceneGraphNode(std::variant<std::string, Dictionary> node)
 {
-    std::string identifier;
-    if (std::holds_alternative<std::string>(node)) {
-        identifier = std::get<std::string>(node);
-    }
-    else {
-        Dictionary d = std::get<Dictionary>(node);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError(
-                "Table passed to removeSceneGraphNode does not contain an Identifier"
-            );
-        }
-        identifier = d.value<std::string>("Identifier");
-    }
+    const std::string identifier = identifierFrom(node);
 
     if (identifier == "Root") {
         throw lua::LuaError("Cannot remove the 'Root' scene graph node");

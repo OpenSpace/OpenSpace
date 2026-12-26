@@ -29,6 +29,7 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
 #include "SpiceUsr.h"
@@ -103,21 +104,17 @@ void TimeFrameKernel::initialize() {
     }
 
     if (p.object.has_value()) {
-        if (std::holds_alternative<std::string>(*p.object)) {
-            _object = SpiceManager::ref().naifId(std::get<std::string>(*p.object));
-        }
-        else {
-            _object = std::get<int>(*p.object);
-        }
+        _object = std::visit(overloaded{
+            passthrough<int>,
+            [](const std::string& value) { return SpiceManager::ref().naifId(value); }
+        }, *p.object);
     }
 
     if (p.reference.has_value()) {
-        if (std::holds_alternative<std::string>(*p.reference)) {
-            _reference = SpiceManager::ref().frameId(std::get<std::string>(*p.reference));
-        }
-        else {
-            _reference = std::get<int>(*p.reference);
-        }
+        _reference = std::visit(overloaded{
+            passthrough<int>,
+            [](const std::string& value) { return SpiceManager::ref().frameId(value); }
+        }, *p.reference);
     }
 
     _initialization = Dictionary();

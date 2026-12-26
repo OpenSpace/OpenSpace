@@ -25,6 +25,7 @@
 #include <openspace/opengl/texture.h>
 
 #include <openspace/misc/assert.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <cstring>
 
@@ -130,16 +131,10 @@ namespace {
                                                          Texture::WrappingModes
                                                      > wrappingMode)
     {
-        if (std::holds_alternative<Texture::WrappingMode>(wrappingMode)) {
-            return {
-                std::get<Texture::WrappingMode>(wrappingMode),
-                std::get<Texture::WrappingMode>(wrappingMode),
-                std::get<Texture::WrappingMode>(wrappingMode)
-            };
-        }
-        else {
-            return std::get<Texture::WrappingModes>(wrappingMode);
-        }
+        return std::visit(overloaded{
+            passthrough<Texture::WrappingModes>,
+            [](Texture::WrappingMode v) { return Texture::WrappingModes { v, v, v }; }
+        }, wrappingMode);
     }
 
 

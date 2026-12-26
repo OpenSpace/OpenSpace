@@ -33,6 +33,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/defer.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
@@ -300,14 +301,10 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     });
     addProperty(Fadeable::_opacity);
 
-    if (p.size.has_value()) {
-        if (std::holds_alternative<float>(*p.size)) {
-            _size = glm::vec2(std::get<float>(*p.size));
-        }
-        else {
-            _size = std::get<glm::vec2>(*p.size);
-        }
-    }
+    _size = std::visit(overloaded{
+        [](float value) { return glm::vec2(value); },
+        passthrough<glm::vec2>
+    }, p.size.value_or(_size));
     _size.setExponent(15.f);
     _size.onChange([this]() { _planeIsDirty = true; });
     addProperty(_size);
@@ -337,27 +334,14 @@ RenderablePlane::RenderablePlane(const Dictionary& dictionary,
     _renderOption.addOption(RenderOption::PositionNormal, "Camera Position Normal");
     _renderOption.addOption(RenderOption::FixedRotation, "Fixed Rotation");
 
-    if (p.billboard.has_value()) {
-        assert_msg(
-            std::holds_alternative<bool>(*p.billboard) ||
-            std::holds_alternative<Parameters::RenderOption>(*p.billboard),
-            "Wrong type"
-        );
-
-        if (std::holds_alternative<bool>(*p.billboard)) {
-            _renderOption = std::get<bool>(*p.billboard) ?
-                RenderOption::ViewDirection :
-                RenderOption::FixedRotation;
+    _renderOption = std::visit(overloaded{
+        [](bool value) {
+            return value ? RenderOption::ViewDirection : RenderOption::FixedRotation;
+        },
+        [](Parameters::RenderOption value) {
+            return codegen::map<RenderOption>(value);
         }
-        else {
-            _renderOption = codegen::map<RenderOption>(
-                std::get<Parameters::RenderOption>(*p.billboard)
-            );
-        }
-    }
-    else {
-        _renderOption = RenderOption::FixedRotation;
-    }
+    }, p.billboard.value_or(Parameters::RenderOption::FixedRotation));
     addProperty(_renderOption);
 
     _mirrorBackside = p.mirrorBackside.value_or(_mirrorBackside);

@@ -34,6 +34,7 @@
 #include <openspace/lua/lua_helper.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
 #include <cfloat>
@@ -110,22 +111,20 @@ HorizonsTranslation::HorizonsTranslation(const Dictionary& dictionary)
         });
     addProperty(_horizonsFiles);
 
-    if (std::holds_alternative<std::filesystem::path>(p.horizonsTextFile)) {
-        std::filesystem::path file = std::get<std::filesystem::path>(p.horizonsTextFile);
-        _horizonsFiles = { file.string() };
-    }
-    else {
-        const std::vector<std::filesystem::path> files =
-            std::get<std::vector<std::filesystem::path>>(p.horizonsTextFile);
-
-        std::vector<std::string> f;
-        std::ranges::transform(
-            files,
-            std::back_inserter(f),
-            [](const std::filesystem::path& path) { return path.string(); }
-        );
-        _horizonsFiles = f;
-    }
+    _horizonsFiles = std::visit(overloaded{
+        [](const std::filesystem::path& value) {
+            return std::vector<std::string>{ value.string() };
+        },
+        [](const std::vector<std::filesystem::path>& value) {
+            std::vector<std::string> f;
+            std::ranges::transform(
+                value,
+                std::back_inserter(f),
+                [](const std::filesystem::path& path) { return path.string(); }
+            );
+            return f;
+        }
+    }, p.horizonsTextFile);
 }
 
 glm::dvec3 HorizonsTranslation::position(const UpdateData& data) const {

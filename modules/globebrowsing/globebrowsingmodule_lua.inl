@@ -25,6 +25,7 @@
 #include <modules/globebrowsing/src/layergroup.h>
 #include <openspace/engine/moduleengine.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/query/query.h>
 #include <openspace/rendering/renderengine.h>
@@ -111,20 +112,7 @@ namespace {
         throw lua::LuaError("Unknown layer group: " + layerGroup);
     }
 
-    std::string layerName;
-    if (std::holds_alternative<std::string>(layerOrName)) {
-        layerName = std::get<std::string>(layerOrName);
-    }
-    else {
-        Dictionary d = std::get<Dictionary>(layerOrName);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError(
-                "Table passed to deleteLayer does not contain an Identifier"
-            );
-        }
-        layerName = d.value<std::string>("Identifier");
-    }
-
+    const std::string layerName = identifierFrom(layerOrName);
     globe->layerManager().deleteLayer(groupID, layerName);
 }
 
@@ -210,47 +198,27 @@ namespace {
 
     std::vector<Layer*> layers = lg.layers();
 
-    int sourceIdx = 0;
-    if (std::holds_alternative<int>(source)) {
-        sourceIdx = std::get<int>(source);
-    }
-    else {
-        auto it = std::ranges::find_if(
-            layers,
-            [s = std::get<std::string>(source)](Layer* l) {
-                return l->identifier() == s;
+    auto findIdx = [&layers](std::variant<int, std::string> value) {
+        return std::visit(overloaded{
+            passthrough<int>,
+            [&layers](const std::string& value) {
+                auto it = std::ranges::find_if(
+                    layers,
+                    [&value](Layer* l) { return l->identifier() == value; }
+                );
+                if (it == layers.cend()) {
+                    throw lua::LuaError(std::format(
+                        "Could not find source layer '{}'", value
+                    ));
+                }
+
+                return static_cast<int>(std::distance(layers.begin(), it));
             }
-        );
-        if (it == layers.cend()) {
-            throw lua::LuaError(std::format(
-                "Could not find source layer '{}'", std::get<std::string>(source)
-            ));
-        }
+        }, value);
+    };
 
-        sourceIdx = static_cast<int>(std::distance(layers.begin(), it));
-    }
-
-    int destinationIdx = 0;
-    if (std::holds_alternative<int>(destination)) {
-        destinationIdx = std::get<int>(destination);
-    }
-    else {
-        auto it = std::ranges::find_if(
-            layers,
-            [d = std::get<std::string>(destination)](Layer* l) {
-                return l->identifier() == d;
-            }
-        );
-        if (it == layers.cend()) {
-            throw lua::LuaError(std::format(
-                "Could not find destination layer '{}'", std::get<std::string>(source)
-            ));
-        }
-
-        // +1 since we want to move the layer _below_ the specified layer
-        destinationIdx = static_cast<int>(std::distance(layers.begin(), it));
-    }
-
+    const int sourceIdx = findIdx(source);
+    const int destinationIdx = findIdx(destination);
     lg.moveLayer(sourceIdx, destinationIdx);
 }
 
@@ -436,20 +404,7 @@ namespace {
         throw lua::LuaError("Renderable is not a globe: " + globeIdentifier);
     }
 
-    std::string identifier;
-    if (std::holds_alternative<std::string>(tableOrIdentifier)) {
-        identifier = std::get<std::string>(tableOrIdentifier);
-    }
-    else {
-        Dictionary d = std::get<Dictionary>(tableOrIdentifier);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError(
-                "Table passed to deleteLayer does not contain an Identifier"
-            );
-        }
-        identifier = d.value<std::string>("Identifier");
-    }
-
+    const std::string identifier = identifierFrom(tableOrIdentifier);
     globe->geoJsonManager().deleteLayer(identifier);
 }
 

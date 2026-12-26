@@ -27,6 +27,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/format.h>
 #include <openspace/util/distanceconversion.h>
 #include <optional>
@@ -215,17 +216,15 @@ SizeMappingComponent::SizeMappingComponent(const Dictionary& dictionary)
         ));
     }
 
-    if (p.scaleFactor.has_value()) {
-        if (std::holds_alternative<Parameters::ScaleUnit>(*p.scaleFactor)) {
-            const Parameters::ScaleUnit scaleUnit =
-                std::get<Parameters::ScaleUnit>(*p.scaleFactor);
-            const DistanceUnit distanceUnit = codegen::map<DistanceUnit>(scaleUnit);
-            scaleFactor = static_cast<float>(toMeter(distanceUnit));
+    scaleFactor = std::visit(overloaded{
+        [](Parameters::ScaleUnit value) {
+            const DistanceUnit distanceUnit = codegen::map<DistanceUnit>(value);
+            return static_cast<float>(toMeter(distanceUnit));
+        },
+        [](double value) {
+            return static_cast<float>(value);
         }
-        else if (std::holds_alternative<double>(*p.scaleFactor)) {
-            scaleFactor = static_cast<float>(std::get<double>(*p.scaleFactor));
-        }
-    }
+    }, p.scaleFactor.value_or(scaleFactor));
 
     isRadius = p.isRadius.value_or(isRadius);
     invertScale = p.invertScale.value_or(invertScale);

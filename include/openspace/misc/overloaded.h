@@ -25,6 +25,9 @@
 #ifndef __OPENSPACE_CORE___OVERLOADED___H__
 #define __OPENSPACE_CORE___OVERLOADED___H__
 
+#include <openspace/misc/dictionary.h>
+#include <openspace/lua/lua_helper.h>
+
 /**
  * Defines a helper struct that can be used in calls to std::visit to type-safe handle a
  * std::variant type
@@ -39,5 +42,29 @@
 
 template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
 template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
+
+/**
+ * A lambda function that just returns the value as is; unchanged.
+ */
+template <typename T>
+constexpr auto passthrough = [](T value) { return value; };
+
+/**
+ * A helper function to be used when either an identifier is passed directory, or a
+ * dictionary is passed from which the identifier is stored in the `Identifier` key.
+ */
+inline std::string identifierFrom(const std::variant<std::string,
+                                  openspace::Dictionary>& value)
+{
+    return std::visit(overloaded{
+        passthrough<std::string>,
+        [](const openspace::Dictionary& dictionary) -> std::string {
+            if (!dictionary.hasValue<std::string>("Identifier")) {
+                throw openspace::lua::LuaError("Table does not contain an Identifier");
+            }
+            return dictionary.value<std::string>("Identifier");
+        }
+    }, value);
+}
 
 #endif // __OPENSPACE_CORE___OVERLOADED___H__

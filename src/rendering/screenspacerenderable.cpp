@@ -31,6 +31,7 @@
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/programobject.h>
@@ -518,19 +519,18 @@ ScreenSpaceRenderable::ScreenSpaceRenderable(const Dictionary& dictionary)
     addProperty(_renderDuringBlackout);
 
     if (p.tag.has_value()) {
-        if (std::holds_alternative<std::string>(*p.tag)) {
-            addTag(std::get<std::string>(*p.tag));
-        }
-        else if (std::holds_alternative<std::vector<std::string>>(*p.tag)) {
-            for (const std::string& t : std::get<std::vector<std::string>>(*p.tag)) {
-                if (!t.empty()) {
-                    addTag(t);
+        std::visit(overloaded{
+            [this](std::string value) {
+                addTag(std::move(value));
+            },
+            [this](std::vector<std::string> value) {
+                for (const std::string& t : value) {
+                    if (!t.empty()) {
+                        addTag(t);
+                    }
                 }
             }
-        }
-        else {
-            throw MissingCaseException();
-        }
+        }, *p.tag);
     }
 
     _guiIsHidden = p.hidden.value_or(_guiIsHidden);

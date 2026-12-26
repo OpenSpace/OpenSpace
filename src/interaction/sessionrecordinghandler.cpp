@@ -164,10 +164,8 @@ void SessionRecordingHandler::tickPlayback(double dt) {
 
     // All script entries between _previous and now have to be applied
     for (auto& it = _currentEntry; it != probe; it++) {
-        if (std::holds_alternative<SessionRecording::Entry::Script>(it->value)) {
-            global::scriptEngine->queueScript(
-                std::get<SessionRecording::Entry::Script>(it->value)
-            );
+        if (const auto* v = std::get_if<SessionRecording::Entry::Script>(&it->value)) {
+            global::scriptEngine->queueScript(*v);
         }
     }
 

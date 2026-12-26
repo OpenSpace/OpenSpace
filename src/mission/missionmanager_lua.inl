@@ -24,6 +24,7 @@
 
 #include <openspace/lua/lua_helper.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <variant>
 #include <utility>
 
@@ -45,19 +46,7 @@ namespace {
 [[codegen::luawrap]] void unloadMission(
                                 std::variant<std::string, Dictionary> identifierOrMission)
 {
-    std::string identifier;
-    if (std::holds_alternative<std::string>(identifierOrMission)) {
-        identifier = std::move(std::get<std::string>(identifierOrMission));
-    }
-    else {
-        Dictionary dict = std::get<Dictionary>(identifierOrMission);
-        if (!dict.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError("Mission table needs 'Identifier'");
-        }
-
-        identifier = dict.value<std::string>("Identifier");
-    }
-
+    const std::string identifier = identifierFrom(identifierOrMission);
 
     if (identifier.empty()) {
         throw lua::LuaError("Mission identifier is empty");
