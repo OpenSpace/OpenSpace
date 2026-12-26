@@ -45,6 +45,13 @@ uniform mat4 projectionTransform;
 uniform float baseSize;
 uniform float scaleExponent;
 
+    const vec2 Corners[4] = vec2[](
+        vec2(-1.0, -1.0),
+        vec2( 1.0, -1.0),
+        vec2(-1.0,  1.0),
+        vec2( 1.0,  1.0)
+    );
+
 void main() {
     vec4 centerViewPos = modelViewTransform * gl_in[0].gl_Position;
     float dist = length(centerViewPos.xyz);
@@ -59,15 +66,23 @@ void main() {
     );
 
     for (int i = 0; i < 4; ++i) {
-        vec4 offsetViewPos = centerViewPos + vec4(corners[i] * size, 0.0, 0.0);
+        vec4 offsetViewPos = centerViewPos + vec4(Corners[i] * size, 0.0, 0.0);
         gl_Position = z_normalization(projectionTransform * offsetViewPos);
-        positionViewSpace = offsetViewPos;
-        screenSpaceDepth = gl_Position.w;
-        uv = corners[i];
-        gs_featuresA = vs_featuresA[0];
-        gs_featuresB = vs_featuresB[0];
-        gs_featuresC = vs_featuresC[0];
+        out_data.positionViewSpace = offsetViewPos;
+        out_data.screenSpaceDepth = gl_Position.w;
+        out_data.uv = corners[i];
+        out_data.faceWidth = in_data[].faceWidth;
+        out_data.faceHeight = in_data[].faceHeight;
+        out_data.eyeSize = in_data[].eyeSize;
+        out_data.eyeSlant = in_data[].eyeSlant;
+        out_data.pupilSize = in_data[].pupilSize;
+        out_data.browAngle = in_data[].browAngle;
+        out_data.mouthSmile = in_data[].mouthSmile;
+        out_data.mouthWidth = in_data[].mouthWidth;
+        out_data.noseSize = in_data[].noseSize;
+        out_data.color = in_data[].color;
         EmitVertex();
     }
     EndPrimitive();
 }
+

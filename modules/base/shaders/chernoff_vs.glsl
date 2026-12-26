@@ -24,18 +24,42 @@
 
 #version 460 core
 
-layout (location = 0) in vec3 in_position;
-layout (location = 1) in vec4 in_featuresA; // faceW, faceH, eyeSize, eyeSlant
-layout (location = 2) in vec4 in_featuresB; // pupil, brow, smile, mouthW
-layout (location = 3) in vec2 in_featuresC; // nose, colorVal
+layout(location = 0) in vec3 in_position;
+layout(location = 1) in float in_faceWidth;
+layout(location = 2) in float in_faceHeight;
+layout(location = 3) in float in_eyeSize;
+layout(location = 4) in float in_eyeSlant;
+layout(location = 5) in float in_pupilSize;
+layout(location = 6) in float in_browAngle;
+layout(location = 7) in float in_mouthSmile;
+layout(location = 8) in float in_mouthWidth;
+layout(location = 9) in float in_noseSize;
+layout(location = 10) in float in_color;
 
-out vec4 vs_featuresA;
-out vec4 vs_featuresB;
-out vec2 vs_featuresC;
+out Data {
+  float faceWidth;
+  float faceHeight;
+  float eyeSize;
+  float eyeSlant;
+  float pupilSize;
+  float browAngle;
+  float mouthSmile;
+  float mouthWidth;
+  float noseSize;
+  float color;
+} out_data;
 
 void main() {
     gl_Position = vec4(in_position, 1.0);
-    vs_featuresA = in_featuresA;
-    vs_featuresB = in_featuresB;
-    vs_featuresC = in_featuresC;
+    out_data.faceWidth = in_faceWidth;
+    out_data.faceHeight = in_faceHeight;
+    out_data.eyeSize = in_eyeSize;
+    out_data.eyeSlant = in_eyeSlant;
+    out_data.pupilSize = in_pupilSize;
+    out_data.browAngle = in_browAngle;
+    out_data.mouthSmile = in_mouthSmile;
+    out_data.mouthWidth = in_mouthWidth;
+    out_data.noseSize = in_noseSize;
+    out_data.color = in_color;
 }
+
