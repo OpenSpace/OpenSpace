@@ -52,6 +52,7 @@
 #include <modules/base/rendering/pointcloud/renderablepolygoncloud.h>
 #include <modules/base/rendering/pointcloud/sizemappingcomponent.h>
 #include <modules/base/rendering/renderablecartesianaxes.h>
+#include <modules/base/rendering/renderablechernofffaces.h>
 #include <modules/base/rendering/renderabledisc.h>
 #include <modules/base/rendering/renderabledistancelabel.h>
 #include <modules/base/rendering/renderablelabel.h>
@@ -176,6 +177,7 @@ void BaseModule::internalInitialize(const Dictionary&) {
 
     fRenderable->registerClass<RenderableBoxGrid>("RenderableBoxGrid");
     fRenderable->registerClass<RenderableCartesianAxes>("RenderableCartesianAxes");
+    fRenderable->registerClass<RenderableChernoffFaces>("RenderableChernoffFaces");
     fRenderable->registerClass<RenderableDisc>("RenderableDisc");
     fRenderable->registerClass<RenderableDistanceLabel>("RenderableDistanceLabel");
     fRenderable->registerClass<RenderableGrid>("RenderableGrid");
@@ -287,6 +289,7 @@ std::vector<Documentation> BaseModule::documentations() const {
 
         RenderableBoxGrid::Documentation(),
         RenderableCartesianAxes::Documentation(),
+        RenderableChernoffFaces::Documentation(),
         RenderableDisc::Documentation(),
         RenderableDistanceLabel::Documentation(),
         RenderableGrid::Documentation(),

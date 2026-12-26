@@ -53,6 +53,7 @@ set(HEADER_FILES
   rendering/pointcloud/renderablepolygoncloud.h
   rendering/pointcloud/sizemappingcomponent.h
   rendering/renderablecartesianaxes.h
+  rendering/renderablechernofffaces.h
   rendering/renderabledisc.h
   rendering/renderabledistancelabel.h
   rendering/renderablelabel.h
@@ -133,6 +134,7 @@ set(SOURCE_FILES
   rendering/pointcloud/renderablepolygoncloud.cpp
   rendering/pointcloud/sizemappingcomponent.cpp
   rendering/renderablecartesianaxes.cpp
+  rendering/renderablechernofffaces.cpp
   rendering/renderabledisc.cpp
   rendering/renderabledistancelabel.cpp
   rendering/renderablelabel.cpp
@@ -191,6 +193,9 @@ set(SHADER_FILES
   shaders/arrow_vs.glsl
   shaders/axes_fs.glsl
   shaders/axes_vs.glsl
+  shaders/chernoff_fs.glsl
+  shaders/chernoff_gs.glsl
+  shaders/chernoff_vs.glsl
   shaders/disc_fs.glsl
   shaders/disc_vs.glsl
   shaders/grid_vs.glsl

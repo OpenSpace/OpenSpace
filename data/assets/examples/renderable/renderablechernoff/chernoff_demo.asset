@@ -1,0 +1,44 @@
+local earthTransforms = asset.require("scene/solarsystem/planets/earth/globe")
+
+local Node = {
+    Identifier = "RenderableChernoffFaces_Example",
+    Parent = earthTransforms.Earth.Identifier,
+    Renderable = {
+        Type = "RenderableChernoffFaces",
+        File = asset.resource("./chernoff_test.csv"),
+        BaseSize = 3.1,
+        ScaleExponent = 0,
+        Opacity = 0.95,
+        FaceWidth = "Salinity_PSU",
+        FaceHeight = "Depth_m",
+        EyeSize = "Chlorophyll_mgm3",
+        EyeSlant = "Velocity_cms",
+        PupilSize = "Oxygen_umolkg",
+        BrowAngle = "Nitrate_umolkg",
+        MouthSmile = "Temperature_C",
+        MouthWidth = "pH",
+        NoseSize = "BBP_Unified_m1",
+        ColorParam = "Temperature_C"
+    },
+    GUI = {
+        Name = "RenderableChernoffFaces - Basic",
+        Path = "/Examples"
+    }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(exampleChernoffNode)
+  openspace.setPropertyValueSingle("Scene.Example_Chernoff_Faces.Scale.Scale", 1.02) -- Ensure faces appear above Earth's surface
+end)
+
+asset.onDeinitialize(function()
+    openspace.removeSceneGraphNode(exampleChernoffNode)
+end)
+
+asset.meta = {
+    Name = "Chernoff Faces Multivariate Visualizer",
+    Description = "Visualizes multidimensional point data using dynamic procedural Chernoff faces",
+    Author = "OpenSpace Community",
+    URL = "https://openspaceproject.com"
+}
