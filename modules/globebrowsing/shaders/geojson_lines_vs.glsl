@@ -22,53 +22,29 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#include "fragment.glsl"
+#version 460 core
 
-in Data {
+#include "geojson_drawdata.glsl"
+
+layout(location = 0) in vec3 in_position;
+layout(location = 2) in float in_height;
+
+out Data {
   vec4 positionViewSpace;
-  vec3 normal;
-  float depth;
-} in_data;
+  flat int drawIndex;
+} out_data;
 
-uniform vec3 color;
-uniform float opacity;
-
-uniform float ambientIntensity = 0.2;
-uniform float diffuseIntensity = 0.8;
-uniform bool performShading = true;
-
-uniform uint nLightSources;
-uniform vec3 lightDirectionsViewSpace[8];
-uniform float lightIntensities[8];
-
-const vec3 LightColor = vec3(1.0);
+uniform dmat4 modelTransform;
+uniform dmat4 viewTransform;
 
 
-Fragment getFragment() {
-  if (opacity == 0.0) {
-    discard;
-  }
+void main() {
+  int drawIndex = baseDrawId + gl_DrawID;
+  DrawElement element = drawElements[drawIndex];
 
-  Fragment frag;
-  frag.color = vec4(color, opacity);
+  // Offset model pos based on height info
+  dvec4 modelPos = offsetByHeight(in_position, in_height, element);
 
-  // Simple diffuse phong shading based on light sources
-  if (performShading && nLightSources > 0) {
-    // @TODO: Fix faulty triangle normals. This should not have to be inverted
-    vec3 n = -normalize(in_data.normal);
-
-    // Ambient color
-    frag.color.xyz = ambientIntensity * color;
-
-    for (int i = 0; i < nLightSources; i++) {
-      vec3 l = lightDirectionsViewSpace[i];
-      vec3 diffuseColor = diffuseIntensity * max(dot(n, l), 0.0) * color;
-      frag.color.xyz += lightIntensities[i] * (LightColor * diffuseColor);
-    }
-  }
-
-  frag.depth = in_data.depth;
-  frag.gPosition = in_data.positionViewSpace;
-  frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
-  return frag;
+  out_data.positionViewSpace = vec4(viewTransform * modelTransform * modelPos);
+  out_data.drawIndex = drawIndex;
 }

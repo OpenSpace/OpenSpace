@@ -62,7 +62,9 @@ struct [[codegen::Dictionary(Error)]] Parameters {
 };
 )";
     CHECK_THROWS_MATCHES(
-        [Source](){
+        // MSVC warns about an explicit capture of Source (C5258), while clang requires
+        // one, so the capture default satisfies both
+        [&](){
             const Code code = parse(Source);
             generateResult(code);
         }(),

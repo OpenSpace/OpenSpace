@@ -25,9 +25,11 @@
 #ifndef __OPENSPACE_CORE___PROPERTYOWNER___H__
 #define __OPENSPACE_CORE___PROPERTYOWNER___H__
 
+#include <openspace/misc/map.h>
 #include <map>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace openspace {
@@ -270,6 +272,22 @@ public:
     void addProperty(Property& prop);
 
     /**
+     * Makes the Property \p prop, which is owned by one of the sub-owners of this
+     * PropertyOwner, reachable under \p oldIdentifier as if it were still owned by this
+     * PropertyOwner directly. This keeps scripts working that address a Property by the
+     * URI it had before it was moved into a sub-owner. The alias is only used by
+     * #property; it is not part of the list of Propertys, and the first lookup through
+     * an old identifier writes the new URI to the log.
+     *
+     * \param oldIdentifier The identifier the Property had as a direct child
+     * \param prop The Property the identifier should refer to
+     *
+     * \pre \p oldIdentifier must not be empty
+     * \pre \p prop must not be nullptr
+     */
+    void addPropertyAlias(std::string oldIdentifier, Property* prop);
+
+    /**
      * Adds the provided PropertyOwner to the list of sub-owners for this PropertyOwner.
      * This means that the name of the \p owner has to be unique amongst the direct
      * Property's as well as other PropertyOwner's that this PropertyOwner owns. This
@@ -351,6 +369,8 @@ protected:
     std::vector<Property*> _properties;
     /// A list of all sub-owners
     std::vector<PropertyOwner*> _subOwners;
+    /// Former identifiers of Property's that were moved into a sub-owner
+    std::vector<std::pair<std::string, Property*>> _propertyAliases;
     /// The associations between group identifiers of Property's and human-readable names
     std::map<std::string, std::string> _groupNames;
     /// Collection of string tag(s) assigned to this property
@@ -367,6 +387,15 @@ private:
      * indirectly owned properties.
      */
     void updateUriCaches();
+
+    /// Index of _subOwners by identifier for O(1) lookup with many sub-owners. Kept in
+    /// sync by addPropertySubOwner / removePropertySubOwner / setIdentifier; _subOwners
+    /// remains the source of truth for (GUI) ordering
+    std::unordered_map<
+        std::string, PropertyOwner*,
+        transparent_string_hash,
+        std::equal_to<>
+    > _subOwnerIndex;
 };
 
 } // namespace openspace

@@ -230,6 +230,25 @@ subdivideTriangle(const glm::vec3& v0, const glm::vec3& v1, const glm::vec3& v2,
 {
     std::vector<rendering::VertexXYZNormal> vertices;
 
+    // A triangle whose edges are all short enough is its own subdivision. Most
+    // triangles of a detailed polygon layer are, and for them the triangulation below
+    // only returns the same three points, at many times the cost
+    const bool isSmall = glm::distance(glm::dvec3(v0), glm::dvec3(v1)) <= maxDistance &&
+        glm::distance(glm::dvec3(v0), glm::dvec3(v2)) <= maxDistance &&
+        glm::distance(glm::dvec3(v1), glm::dvec3(v2)) <= maxDistance;
+    if (isSmall) {
+        // The triangulation below returns triangles that face away from the globe, so
+        // that winding is kept here
+        const bool isFacingOut = glm::dot(glm::cross(v1 - v0, v2 - v0), v0) >= 0.f;
+        const glm::vec3 second = isFacingOut ? v1 : v2;
+        const glm::vec3 third = isFacingOut ? v2 : v1;
+        const glm::vec3 n = -glm::normalize(glm::cross(second - v0, third - v0));
+        vertices.push_back({ .position = v0, .normal = n });
+        vertices.push_back({ .position = second, .normal = n });
+        vertices.push_back({ .position = third, .normal = n });
+        return vertices;
+    }
+
     // Subdivide edges
     std::vector<PosHeightPair> edge01 = subdivideLine(v0, v1, h0, h1, maxDistance);
     std::vector<PosHeightPair> edge02 = subdivideLine(v0, v2, h0, h2, maxDistance);

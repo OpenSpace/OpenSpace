@@ -125,6 +125,9 @@ namespace {
 
         std::optional<std::string> webSocketInterface
             [[codegen::Info(WebSocketInterfaceInfo)]];
+
+        std::optional<std::vector<std::string>> directories
+            [[codegen::Info(DirectoriesInfo)]];
     };
 } // namespace
 #include "webguimodule_codegen.cpp"
@@ -188,6 +191,10 @@ void WebGuiModule::internalInitialize(const Dictionary& configuration) {
     _port = p.port.value_or(_port);
     _address = p.address;
     _webSocketInterface = p.webSocketInterface.value_or(_webSocketInterface);
+    // Endpoint/directory pairs from the configuration file. Assets that add their own
+    // endpoints later (e.g. util/webgui.asset) read and append to this property, so
+    // entries seeded here survive
+    _directories = p.directories.value_or(_directories);
 
     auto startOrStop = [this]() {
         if (_enabled && !_entryPoint.value().empty()) {

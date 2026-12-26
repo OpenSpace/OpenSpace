@@ -39,20 +39,34 @@
 using namespace openspace;
 
 namespace {
+    // A monotonic virtual clock that drives the property interpolations. Advancing it
+    // instead of sleeping makes the interpolation tests independent of timer granularity
+    // and scheduling (`sleep_for` can oversleep by a whole scheduler tick on Windows).
+    // Only the time elapsed since an interpolation started matters, so the clock is
+    // never reset between tests
+    std::chrono::steady_clock::time_point virtualInterpolationTime;
+
     // Offloading this into a separate function as it would otherwise be a lot of
     // non-intuitive copy-and-paste that we might want to change later anyway
     void triggerScriptRun() {
+        // Interpolations started by the scripts take their begin time from the same
+        // clock that updateInterpolations advances
+        if (Scene* scene = global::renderEngine->scene()) {
+            scene->setInterpolationTimeReference(virtualInterpolationTime);
+        }
         global::scriptEngine->preSync(true);
         global::scriptEngine->postSync(true);
     }
 
-    // Updates any ongoing interpolations with an optional time delay
+    // Updates any ongoing interpolations, optionally advancing the virtual clock first
     void updateInterpolations(std::optional<std::chrono::milliseconds> ms = std::nullopt)
     {
         if (ms.has_value()) {
-            std::this_thread::sleep_for(*ms);
+            virtualInterpolationTime += *ms;
         }
-        global::renderEngine->scene()->updateInterpolations();
+        Scene* scene = global::renderEngine->scene();
+        scene->setInterpolationTimeReference(virtualInterpolationTime);
+        scene->updateInterpolations();
     }
 } // namespace
 
@@ -396,10 +410,6 @@ TEST_CASE("SetPropertyValueSingle: PostScript 0 duration", "[setpropertyvalue]")
 }
 
 TEST_CASE("SetPropertyValueSingle: Bouncing", "[setpropertyvalue]") {
-#ifdef NDEBUG
-    // Disabling this test in Debug mode as it is very sensitive to performance-based
-    // timers
-
     std::unique_ptr<Scene> scene = std::make_unique<Scene>(
         std::make_unique<SceneInitializer>()
     );
@@ -482,7 +492,6 @@ TEST_CASE("SetPropertyValueSingle: Bouncing", "[setpropertyvalue]") {
         CHECK(p1 == 1.f);
         CHECK(p2 == 0.75f);
     }
-#endif // !(defined(NDEBUG) || defined(DEBUG))
 }
 
 TEST_CASE("SetPropertyValue: Basic", "[setpropertyvalue]") {

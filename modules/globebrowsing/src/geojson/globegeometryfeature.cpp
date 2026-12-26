@@ -51,17 +51,18 @@
 #include <geos/util/IllegalStateException.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
 namespace {
     constexpr std::string_view _loggerCat = "GlobeGeometryFeature";
-
-    constexpr std::chrono::milliseconds HeightUpdateInterval(10000);
 } // namespace
 
 namespace openspace {
@@ -74,7 +75,6 @@ GlobeGeometryFeature::GlobeGeometryFeature(const RenderableGlobe& globe,
         .defaultValues = defaultProperties,
         .overrideValues = overrideProperties
     })
-    , _lastHeightUpdateTime(std::chrono::system_clock::now())
 {}
 
 std::string GlobeGeometryFeature::key() const {
@@ -85,31 +85,29 @@ void GlobeGeometryFeature::setOffsets(glm::vec3 offsets) {
     _offsets = std::move(offsets);
 }
 
-void GlobeGeometryFeature::initializeGL(opengl::ProgramObject* pointsProgram,
-                                        opengl::ProgramObject* linesAndPolygonsProgram)
+void GlobeGeometryFeature::initializeGL(rendering::MultiDrawBatch* pointsBatch,
+                                        rendering::MultiDrawBatch* linesBatch,
+                                        rendering::MultiDrawBatch* polygonsBatch,
+                                        PointTextureCache& pointTextures)
 {
-    _pointsProgram = pointsProgram;
-    _linesAndPolygonsProgram = linesAndPolygonsProgram;
+    _pointsBatch = pointsBatch;
+    _linesBatch = linesBatch;
+    _polygonsBatch = polygonsBatch;
 
     if (isPoints()) {
-        updateTexture(true);
+        updateTexture(pointTextures, true);
     }
 }
 
 void GlobeGeometryFeature::deinitializeGL() {
-    for (const RenderFeature& r : _renderFeatures) {
-        glDeleteVertexArrays(1, &r.vaoId);
-        glDeleteBuffers(1, &r.vertexVboId);
-        glDeleteBuffers(1, &r.heightVboId);
-    }
-
+    clearRenderFeatures();
     _pointTexture = nullptr;
 }
 
 bool GlobeGeometryFeature::isReady() const {
-    const bool shadersAreReady = _linesAndPolygonsProgram && _pointsProgram;
+    const bool resourcesAreReady = _pointsBatch && _linesBatch && _polygonsBatch;
     const bool textureIsReady = !_hasTexture || _pointTexture;
-    return shadersAreReady && textureIsReady;
+    return resourcesAreReady && textureIsReady;
 }
 
 bool GlobeGeometryFeature::isPoints() const {
@@ -121,7 +119,13 @@ bool GlobeGeometryFeature::useHeightMap() const {
         GeoJsonProperties::AltitudeMode::RelativeToGround;
 }
 
-void GlobeGeometryFeature::updateTexture(bool isInitializeStep) {
+const TextureComponent* GlobeGeometryFeature::pointTexture() const {
+    return _pointTexture;
+}
+
+void GlobeGeometryFeature::updateTexture(PointTextureCache& pointTextures,
+                                         bool isInitializeStep)
+{
     std::filesystem::path texture;
     GlobeBrowsingModule* m = global::moduleEngine->module<GlobeBrowsingModule>();
 
@@ -143,15 +147,19 @@ void GlobeGeometryFeature::updateTexture(bool isInitializeStep) {
         return;
     }
 
-    if (isInitializeStep || !_pointTexture) {
-        _pointTexture = std::make_unique<TextureComponent>(2);
-        _pointTexture->setFilterMode(opengl::Texture::FilterMode::AnisotropicMipMap);
-        _pointTexture->setWrapping(opengl::Texture::WrappingMode::ClampToEdge);
-    }
-
     if (std::filesystem::is_regular_file(texture)) {
+        // Every feature of a layer usually uses the same texture file. Loading it once
+        // per feature creates one GL texture per feature, which runs out of memory for
+        // layers with tens of thousands of points
+        std::unique_ptr<TextureComponent>& shared = pointTextures[texture];
+        if (!shared) {
+            shared = std::make_unique<TextureComponent>(2);
+            shared->setFilterMode(opengl::Texture::FilterMode::AnisotropicMipMap);
+            shared->setWrapping(opengl::Texture::WrappingMode::ClampToEdge);
+            shared->loadFromFile(texture);
+        }
         _hasTexture = true;
-        _pointTexture->loadFromFile(texture);
+        _pointTexture = shared.get();
     }
     else {
         LERROR(std::format(
@@ -282,207 +290,163 @@ void GlobeGeometryFeature::createFromSingleGeosGeometry(const geos::geom::Geomet
     }
 }
 
-void GlobeGeometryFeature::render(const RenderData& renderData, int pass,
-                                  float mainOpacity,
-                                  const ExtraRenderData& extraRenderData)
-{
-    assert_msg(pass >= 0 && pass < 2, "Render pass variable out of accepted range");
+GlobeGeometryFeature::GeometryType GlobeGeometryFeature::type() const {
+    return _type;
+}
 
+const std::vector<std::vector<Geodetic3>>& GlobeGeometryFeature::geoCoordinates() const {
+    return _geoCoordinates;
+}
+
+const std::vector<Geodetic3>& GlobeGeometryFeature::triangleCoordinates() const {
+    return _triangleCoordinates;
+}
+
+const std::vector<Geodetic3>& GlobeGeometryFeature::heightUpdateReferencePoints() const {
+    return _heightUpdateReferencePoints;
+}
+
+void GlobeGeometryFeature::setFromCachedData(GeometryType type,
+                                       std::vector<std::vector<Geodetic3>> geoCoordinates,
+                                       std::vector<Geodetic3> triangleCoordinates,
+                                       std::vector<Geodetic3> heightUpdateReferencePoints,
+                                       std::string key)
+{
+    _type = type;
+    _geoCoordinates = std::move(geoCoordinates);
+    _triangleCoordinates = std::move(triangleCoordinates);
+    _heightUpdateReferencePoints = std::move(heightUpdateReferencePoints);
+    _key = std::move(key);
+}
+
+void GlobeGeometryFeature::emitBatchedDraws(float mainOpacity,
+                                            const ExtraRenderData& extraRenderData,
+                                            bool wireframe,
+                              std::map<int64_t, opengl::Texture*>& pointTextures)
+{
     const float opacity = mainOpacity * _properties.opacity();
     const float fillOpacity = mainOpacity * _properties.fillOpacity();
 
-    const glm::dmat4 globeModelTransform = _globe.modelTransform();
-    const glm::dmat4 modelViewTransform =
-        renderData.camera.combinedViewMatrix() * globeModelTransform;
-
-    const glm::mat3 normalTransform = glm::mat3(
-        glm::transpose(glm::inverse(modelViewTransform))
-    );
-
-    const glm::dmat4 projectionTransform = renderData.camera.projectionMatrix();
-
-    glLineWidth(_properties.lineWidth() * extraRenderData.lineWidthScale);
+    constexpr int64_t WireframeBit = GeoJsonDrawRecord::WireframeGroupBit;
 
     for (const RenderFeature& r : _renderFeatures) {
+        if (r.batchHandle == rendering::MultiDrawBatch::InvalidHandle) {
+            continue;
+        }
         if (r.isExtrusionFeature && !_properties.extrude()) {
             continue;
         }
 
-        const bool shouldRenderTwice = (r.type == RenderType::Polygon) &&
-            fillOpacity < 1.f && _properties.extrude();
+        GeoJsonDrawRecord record;
+        record.heightOffset = _offsets.z;
+        record.flags = useHeightMap() ? GeoJsonDrawRecord::FlagUseHeightMap : 0;
 
-        if (pass > 0 && !shouldRenderTwice) {
-            continue;
+        if (r.type == RenderType::Lines) {
+            const glm::vec3 color = r.isExtrusionFeature ?
+                _properties.fillColor() : _properties.color();
+            record.color =
+                glm::vec4(color, r.isExtrusionFeature ? fillOpacity : opacity);
+            record.sizeOrWidth =
+                _properties.lineWidth() * extraRenderData.lineWidthScale;
+
+            _linesBatch->emitDraw(r.batchHandle, &record, wireframe ? WireframeBit : 0);
         }
+        else if (r.type == RenderType::Points) {
+            record.color = glm::vec4(_properties.color(), opacity);
 
-        opengl::ProgramObject* shader = (r.type == RenderType::Points) ?
-            _pointsProgram : _linesAndPolygonsProgram;
+            const float bs = static_cast<float>(_globe.boundingSphere());
+            record.sizeOrWidth =
+                0.001f * extraRenderData.pointSizeScale * _properties.pointSize() * bs;
 
-        shader->activate();
-        shader->setUniform("modelTransform", globeModelTransform);
-        shader->setUniform("viewTransform", renderData.camera.combinedViewMatrix());
-        shader->setUniform("projectionTransform", projectionTransform);
+            opengl::Texture* texture =
+                _pointTexture ? _pointTexture->texture() : nullptr;
+            record.textureWidthFactor = texture ?
+                static_cast<float>(texture->dimensions().x) /
+                static_cast<float>(texture->dimensions().y) :
+                1.f;
 
-        shader->setUniform("heightOffset", _offsets.z);
-        shader->setUniform("useHeightMapData", useHeightMap());
+            using TextureAnchor = GeoJsonProperties::PointTextureAnchor;
+            if (_properties.pointTextureAnchor() != TextureAnchor::Center) {
+                record.flags |= GeoJsonDrawRecord::FlagBottomAnchor;
+            }
+            record.flags |=
+                static_cast<uint32_t>(extraRenderData.pointRenderMode) <<
+                GeoJsonDrawRecord::FlagsRenderModeShift;
 
-        if (shader == _linesAndPolygonsProgram) {
-            const rendering::LightSourceRenderData& ls = extraRenderData.lightSourceData;
-            shader->setUniform("normalTransform", normalTransform);
-            shader->setUniform("nLightSources", ls.nLightSources);
-            shader->setUniform("lightIntensities", ls.intensitiesBuffer);
-            shader->setUniform("lightDirectionsViewSpace", ls.directionsViewSpaceBuffer);
+            int64_t key =
+                texture ? static_cast<int64_t>(static_cast<GLuint>(*texture)) : 0;
+            if (wireframe) {
+                key |= WireframeBit;
+            }
+            pointTextures[key] = texture;
+
+            _pointsBatch->emitDraw(r.batchHandle, &record, key);
         }
+        else if (r.type == RenderType::Polygon) {
+            // Fill triangles and extrusion walls both use the fill color
+            record.color = glm::vec4(_properties.fillColor(), fillOpacity);
+            if (_properties.performShading()) {
+                record.flags |= GeoJsonDrawRecord::FlagPerformShading;
+            }
 
-        glBindVertexArray(r.vaoId);
-
-        switch (r.type) {
-            case RenderType::Lines:
-                shader->setUniform(
-                    "opacity",
-                    r.isExtrusionFeature ? fillOpacity : opacity
+            const int64_t base = extraRenderData.polygonGroupBase;
+            if (fillOpacity < 1.f && _properties.extrude()) {
+                // Transparent extruded features are drawn twice for correct opacity of
+                // overlapping surfaces: first the back faces, then the front faces
+                _polygonsBatch->emitDraw(
+                    r.batchHandle,
+                    &record,
+                    base | GeoJsonDrawRecord::PolygonBackFacePass
                 );
-                renderLines(r);
-                break;
-            case RenderType::Points:
-                shader->setUniform("opacity", opacity);
-                renderPoints(
-                    r,
-                    renderData,
-                    extraRenderData.pointRenderMode,
-                    extraRenderData.pointSizeScale
+                _polygonsBatch->emitDraw(
+                    r.batchHandle,
+                    &record,
+                    base | GeoJsonDrawRecord::PolygonFrontFacePass
                 );
-                break;
-            case RenderType::Polygon:
-                shader->setUniform("opacity", fillOpacity);
-                renderPolygons(r, shouldRenderTwice, pass);
-                break;
-            default:
-                throw MissingCaseException();
+            }
+            else {
+                _polygonsBatch->emitDraw(r.batchHandle, &record, base);
+            }
         }
-
-        shader->deactivate();
     }
-
-    glBindVertexArray(0);
-
-    // Reset when we're done rendering all the polygon features
-    global::renderEngine->openglStateCache().resetPolygonAndClippingState();
 }
 
-void GlobeGeometryFeature::renderPoints(const RenderFeature& feature,
-                                        const RenderData& renderData,
-                                        const PointRenderMode& renderMode,
-                                        float sizeScale) const
+void GlobeGeometryFeature::setPendingCachedHeights(
+                                                 std::vector<std::vector<float>> heights,
+                                                       std::vector<double> controlHeights)
 {
-    assert_msg(feature.type == RenderType::Points, "Trying to render faulty geometry");
-    _pointsProgram->setUniform("color", _properties.color());
+    _pendingCachedHeights = std::move(heights);
+    _pendingControlHeights = std::move(controlHeights);
+    _pendingHeightsCursor = 0;
+    _pendingHeightsValid = !_pendingCachedHeights.empty();
+}
 
-    const float bs = static_cast<float>(_globe.boundingSphere());
-    const float size = 0.001f * sizeScale * _properties.pointSize() * bs;
-    _pointsProgram->setUniform("pointSize", size);
-
-    _pointsProgram->setUniform("renderMode", static_cast<int>(renderMode));
-
-    using TextureAnchor = GeoJsonProperties::PointTextureAnchor;
-    _pointsProgram->setUniform(
-        "useBottomAnchorPoint",
-        _properties.pointTextureAnchor() != TextureAnchor::Center
-    );
-
-    // Points are rendered as billboards
-    const glm::dvec3 cameraViewDirWorld = -renderData.camera.viewDirectionWorldSpace();
-    const glm::dvec3 cameraUpDirWorld = renderData.camera.lookUpVectorWorldSpace();
-    glm::dvec3 orthoRight = glm::normalize(
-        glm::cross(cameraUpDirWorld, cameraViewDirWorld)
-    );
-    if (orthoRight == glm::dvec3(0.0)) {
-        // For some reason, the up vector and camera view vector were the same. Use a
-        // slightly different vector
-        const glm::dvec3 otherVector = glm::vec3(
-            cameraUpDirWorld.y,
-            cameraUpDirWorld.x,
-            cameraUpDirWorld.z
-        );
-        orthoRight = glm::normalize(glm::cross(otherVector, cameraViewDirWorld));
+std::vector<std::vector<float>> GlobeGeometryFeature::currentHeights() const {
+    std::vector<std::vector<float>> res;
+    res.reserve(_renderFeatures.size());
+    for (const RenderFeature& f : _renderFeatures) {
+        res.push_back(f.heights);
     }
-    const glm::dvec3 orthoUp = glm::normalize(glm::cross(cameraViewDirWorld, orthoRight));
-
-    _pointsProgram->setUniform("cameraUp", glm::vec3(orthoUp));
-    _pointsProgram->setUniform("cameraRight", glm::vec3(orthoRight));
-
-    const glm::dvec3 cameraPositionWorld = renderData.camera.position();
-    _pointsProgram->setUniform("cameraPosition", cameraPositionWorld);
-    _pointsProgram->setUniform("cameraLookUp", glm::vec3(cameraUpDirWorld));
-
-    opengl::TextureUnit unit;
-    unit.bind(*_pointTexture->texture());
-    _pointsProgram->setUniform("pointTexture", unit);
-
-    const float widthHeightRatio =
-        static_cast<float>(_pointTexture->texture()->dimensions().x) /
-        static_cast<float>(_pointTexture->texture()->dimensions().y);
-    _pointsProgram->setUniform("textureWidthFactor", widthHeightRatio);
-
-    glEnable(GL_PROGRAM_POINT_SIZE);
-    glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(feature.nVertices));
-    glDisable(GL_PROGRAM_POINT_SIZE);
+    return res;
 }
 
-void GlobeGeometryFeature::renderLines(const RenderFeature& feature) const {
-    assert_msg(feature.type == RenderType::Lines, "Trying to render faulty geometry");
-
-    const glm::vec3 color = feature.isExtrusionFeature ?
-        _properties.fillColor() : _properties.color();
-
-    _linesAndPolygonsProgram->setUniform("color", color);
-    _linesAndPolygonsProgram->setUniform("performShading", false);
-
-    glEnable(GL_LINE_SMOOTH);
-    glDrawArrays(GL_LINE_STRIP, 0, static_cast<GLsizei>(feature.nVertices));
-    glDisable(GL_LINE_SMOOTH);
+const std::vector<double>& GlobeGeometryFeature::lastControlHeights() const {
+    return _lastControlHeights;
 }
 
-void GlobeGeometryFeature::renderPolygons(const RenderFeature& feature,
-                                          bool shouldRenderTwice, int renderPass) const
+std::optional<std::vector<double>> GlobeGeometryFeature::checkHeightMapChange(
+                                                                        bool force) const
 {
-    assert_msg(renderPass == 0 || renderPass == 1, "Invalid render pass");
-    assert_msg(
-        feature.type == RenderType::Polygon,
-        "Trying to render faulty geometry"
-    );
-
-    _linesAndPolygonsProgram->setUniform("color", _properties.fillColor());
-    _linesAndPolygonsProgram->setUniform("performShading", _properties.performShading());
-
-    if (shouldRenderTwice) {
-        glEnable(GL_CULL_FACE);
-        // First draw back faces, then front faces
-        glCullFace(renderPass == 0 ? GL_FRONT : GL_BACK);
-    }
-    else {
-        glDisable(GL_CULL_FACE);
-    }
-    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(feature.nVertices));
-}
-
-bool GlobeGeometryFeature::shouldUpdateDueToHeightMapChange() const {
     if (_properties.altitudeMode() != GeoJsonProperties::AltitudeMode::RelativeToGround) {
-        return false;
+        return std::nullopt;
     }
 
-    // Cap the update to a given time interval
-    const auto now = std::chrono::system_clock::now();
-    if (now - _lastHeightUpdateTime < HeightUpdateInterval) {
-        return false;
-    }
-
-    // TODO: Change computation so that we return true immediately if even one height
-    // value is different
-
-    // Check if last height values for the control positions have changed
     std::vector<double> newHeights = getCurrentReferencePointsHeights();
+    if (force) {
+        return newHeights;
+    }
 
+    // Check if the height values at the control positions have changed
     const bool isSame = std::ranges::equal(
         _lastControlHeights,
         newHeights,
@@ -490,47 +454,156 @@ bool GlobeGeometryFeature::shouldUpdateDueToHeightMapChange() const {
             return std::abs(a - b) < std::numeric_limits<double>::epsilon();
         }
     );
-    return !isSame;
+    if (isSame) {
+        return std::nullopt;
+    }
+    return newHeights;
 }
 
-void GlobeGeometryFeature::update(bool dataIsDirty, bool preventHeightUpdates) {
-    if (!preventHeightUpdates && shouldUpdateDueToHeightMapChange()) {
-        updateHeightsFromHeightMap();
-    }
-    else if (dataIsDirty) {
-        updateGeometry();
+void GlobeGeometryFeature::applyHeightUpdate(std::vector<double> newControlHeights) {
+    for (RenderFeature& f : _renderFeatures) {
+        if (f.vertices.empty()) {
+            // The geodetic position of every vertex is only needed here, so it is
+            // computed on the first re-sample instead of at build time
+            computeGeodeticVertices(f);
+            if (f.vertices.empty()) {
+                continue;
+            }
+        }
+        f.heights = heightMapHeightsFromGeodetic2List(_globe, f.vertices);
+        for (const float h : f.heights) {
+            _maxAbsSampledHeight = std::max(_maxAbsSampledHeight, std::abs(h));
+        }
+        bufferDynamicHeightData(f);
     }
 
-    if (_pointTexture) {
-        _pointTexture->update();
+    // Store the reference state the heights were computed with, so the next check
+    // compares against the applied heights instead of re-resampling forever
+    _lastControlHeights = std::move(newControlHeights);
+}
+
+void GlobeGeometryFeature::computeGeodeticVertices(RenderFeature& feature) const {
+    if (feature.batchHandle == rendering::MultiDrawBatch::InvalidHandle ||
+        feature.nVertices == 0)
+    {
+        return;
     }
+
+    // The positions are the first three floats of each vertex in the first stream of
+    // every batch; the stride differs between the batches
+    const std::span<const std::byte> data =
+        batchForRenderType(feature.type)->streamData(feature.batchHandle, 0);
+    const size_t stride = data.size() / feature.nVertices;
+
+    feature.vertices.reserve(feature.nVertices);
+    for (size_t i = 0; i < feature.nVertices; i++) {
+        glm::vec3 position;
+        std::memcpy(&position, data.data() + i * stride, sizeof(glm::vec3));
+        feature.vertices.push_back(_globe.ellipsoid().cartesianToGeodetic2(position));
+    }
+}
+
+size_t GlobeGeometryFeature::heightVertexCount() const {
+    size_t count = 0;
+    for (const RenderFeature& f : _renderFeatures) {
+        count += f.nVertices;
+    }
+    return count;
+}
+
+bool GlobeGeometryFeature::hasCullSphere() const {
+    return _cullAabbMin.x <= _cullAabbMax.x;
+}
+
+glm::dvec3 GlobeGeometryFeature::cullSphereCenter() const {
+    return 0.5 * (glm::dvec3(_cullAabbMin) + glm::dvec3(_cullAabbMax));
+}
+
+double GlobeGeometryFeature::cullSphereRadius() const {
+    return 0.5 * glm::length(glm::dvec3(_cullAabbMax) - glm::dvec3(_cullAabbMin));
+}
+
+float GlobeGeometryFeature::maxAbsSampledHeight() const {
+    return _maxAbsSampledHeight;
+}
+
+double GlobeGeometryFeature::pointCullSlack(float pointSizeScale) const {
+    if (_type != GeometryType::Point) {
+        return 0.0;
+    }
+
+    // Must match the size computation in emitBatchedDraws
+    const double size =
+        0.001 * pointSizeScale * _properties.pointSize() * _globe.boundingSphere();
+
+    double aspect = 1.0;
+    if (_pointTexture && _pointTexture->texture()) {
+        const glm::uvec3 dimensions = _pointTexture->texture()->dimensions();
+        if (dimensions.y > 0) {
+            aspect = static_cast<double>(dimensions.x) / dimensions.y;
+        }
+    }
+
+    // The billboard extends at most half its (aspect-scaled) width sideways and, with
+    // a bottom anchor, its full height up from the anchor vertex
+    return size * (1.0 + 0.5 * aspect);
+}
+
+bool GlobeGeometryFeature::update(bool dataIsDirty) {
+    bool geometryChanged = false;
+    if (dataIsDirty) {
+        updateGeometry();
+        geometryChanged = true;
+    }
+
+    return geometryChanged;
 }
 
 void GlobeGeometryFeature::updateGeometry() {
     // Update vertex data and compute model coordinates based on globe
-    _renderFeatures.clear();
+    clearRenderFeatures();
+
+    _cullAabbMin = glm::vec3(std::numeric_limits<float>::max());
+    _cullAabbMax = glm::vec3(std::numeric_limits<float>::lowest());
+    _maxAbsSampledHeight = 0.f;
 
     if (_type == GeometryType::Point) {
         createPointGeometry();
     }
     else {
         const std::vector<std::vector<glm::vec3>> edgeVertices = createLineGeometry();
-        createExtrudedGeometry(edgeVertices);
+        // The extrusion walls can be a large amount of geometry (two triangles per
+        // boundary edge), so they are only built when actually drawn. The extrude
+        // property marks the component's data dirty, so a toggle rebuilds the geometry
+        if (_properties.extrude()) {
+            createExtrudedGeometry(edgeVertices);
+        }
         createPolygonGeometry();
     }
 
-    // Compute new heights - to see if height map changed
-    _lastControlHeights = getCurrentReferencePointsHeights();
-}
-
-void GlobeGeometryFeature::updateHeightsFromHeightMap() {
-    // @TODO: do the updating piece by piece, not all in one frame
-    for (RenderFeature& f : _renderFeatures) {
-        f.heights = heightMapHeightsFromGeodetic2List(_globe, f.vertices);
-        bufferDynamicHeightData(f);
+    // Reference heights that the current per-vertex heights were computed with. With
+    // fully consumed cached heights the cached reference state applies; otherwise
+    // start at zero, which is what an unstreamed height map reports, so the first
+    // refinement sweep detects the difference once tiles stream in. No globe queries
+    // happen here
+    if (!useHeightMap()) {
+        _lastControlHeights.clear();
+    }
+    else if (_pendingHeightsValid &&
+             _pendingHeightsCursor == _pendingCachedHeights.size())
+    {
+        _lastControlHeights = std::move(_pendingControlHeights);
+    }
+    else {
+        _lastControlHeights.assign(_heightUpdateReferencePoints.size(), 0.0);
     }
 
-    _lastHeightUpdateTime = std::chrono::system_clock::now();
+    // Cached heights are only valid for the first build after installation; later
+    // rebuilds (changed tessellation, offsets, ...) sample fresh values
+    _pendingCachedHeights.clear();
+    _pendingControlHeights.clear();
+    _pendingHeightsCursor = 0;
+    _pendingHeightsValid = false;
 }
 
 std::vector<std::vector<glm::vec3>> GlobeGeometryFeature::createLineGeometry() {
@@ -751,60 +824,98 @@ void GlobeGeometryFeature::createPolygonGeometry() {
 void GlobeGeometryFeature::initializeRenderFeature(RenderFeature& feature,
                                                    const std::vector<Vertex>& vertices)
 {
-    // Get height map heights
-    feature.vertices = geodetic2FromVertexList(_globe, vertices);
-    feature.heights = heightMapHeightsFromGeodetic2List(_globe, feature.vertices);
-
-    assert_msg(_pointsProgram, "Shader program must be initialized");
-    assert_msg(_linesAndPolygonsProgram, "Shader program must be initialized");
-
-    opengl::ProgramObject* program = _linesAndPolygonsProgram;
-    if (feature.type == RenderType::Points) {
-        program = _pointsProgram;
+    for (const Vertex& v : vertices) {
+        _cullAabbMin = glm::min(_cullAabbMin, v.position);
+        _cullAabbMax = glm::max(_cullAabbMax, v.position);
     }
 
-    // Generate buffers and buffer data
-    glCreateBuffers(1, &feature.vertexVboId);
-    glNamedBufferData(
-        feature.vertexVboId,
-        vertices.size() * sizeof(Vertex),
-        vertices.data(),
-        GL_STATIC_DRAW
+    if (useHeightMap()) {
+        if (_pendingHeightsValid &&
+            _pendingHeightsCursor < _pendingCachedHeights.size() &&
+            _pendingCachedHeights[_pendingHeightsCursor].size() == vertices.size())
+        {
+            // Use the heights loaded from the heights cache
+            feature.heights = std::move(_pendingCachedHeights[_pendingHeightsCursor]);
+            _pendingHeightsCursor++;
+        }
+        else {
+            // No cached heights, or the cached build configuration drifted. Start at
+            // zero, which is what an unstreamed height map reports, and let the
+            // refinement sweep fill in real values once tiles stream in. This avoids
+            // one globe height query per vertex at load time. Alignment with the
+            // cached vectors is positional, so a mismatch discards the rest
+            _pendingHeightsValid = false;
+            feature.heights.assign(vertices.size(), 0.f);
+        }
+    }
+    else {
+        // The heights are only consumed by the shaders in RelativeToGround mode. If the
+        // altitude mode changes later, the refinement sweep of the component fills
+        // them in
+        feature.heights.assign(vertices.size(), 0.f);
+    }
+
+    for (const float h : feature.heights) {
+        _maxAbsSampledHeight = std::max(_maxAbsSampledHeight, std::abs(h));
+    }
+
+    if (feature.type == RenderType::Polygon) {
+        // Polygons are flat shaded with normals derived in the fragment shader, so
+        // their batch's vertex stream holds positions only
+        assert_msg(_polygonsBatch, "Batch must be initialized");
+        std::vector<glm::vec3> positions;
+        positions.reserve(vertices.size());
+        for (const Vertex& v : vertices) {
+            positions.push_back(v.position);
+        }
+
+        const std::array<std::span<const std::byte>, 2> streamData = {
+            std::as_bytes(std::span(positions)),
+            std::as_bytes(std::span(feature.heights))
+        };
+        feature.batchHandle = _polygonsBatch->addDraw(
+            static_cast<GLsizei>(vertices.size()),
+            streamData
+        );
+        return;
+    }
+
+    rendering::MultiDrawBatch* batch =
+        (feature.type == RenderType::Points) ? _pointsBatch : _linesBatch;
+    assert_msg(batch, "Batch must be initialized");
+
+    const std::array<std::span<const std::byte>, 2> streamData = {
+        std::as_bytes(std::span(vertices)),
+        std::as_bytes(std::span(feature.heights))
+    };
+    feature.batchHandle = batch->addDraw(
+        static_cast<GLsizei>(vertices.size()),
+        streamData
     );
+}
 
-    glCreateBuffers(1, &feature.heightVboId);
-    glNamedBufferData(
-        feature.heightVboId,
-        feature.heights.size() * sizeof(float),
-        feature.heights.data(),
-        GL_STATIC_DRAW
-    );
+rendering::MultiDrawBatch* GlobeGeometryFeature::batchForRenderType(
+                                                                   RenderType type) const
+{
+    switch (type) {
+        case RenderType::Points:
+            return _pointsBatch;
+        case RenderType::Lines:
+            return _linesBatch;
+        case RenderType::Polygon:
+            return _polygonsBatch;
+        default:
+            throw MissingCaseException();
+    }
+}
 
-    glCreateVertexArrays(1, &feature.vaoId);
-    glVertexArrayVertexBuffer(feature.vaoId, 0, feature.vertexVboId, 0, sizeof(Vertex));
-    glVertexArrayVertexBuffer(feature.vaoId, 1, feature.heightVboId, 0, sizeof(float));
-
-    const GLint positionAttrib = program->attributeLocation("in_position");
-    glEnableVertexArrayAttrib(feature.vaoId, positionAttrib);
-    glVertexArrayAttribFormat(feature.vaoId, positionAttrib, 3, GL_FLOAT, GL_FALSE, 0);
-    glVertexArrayAttribBinding(feature.vaoId, positionAttrib, 0);
-
-    const GLint normalAttrib = program->attributeLocation("in_normal");
-    glEnableVertexArrayAttrib(feature.vaoId, normalAttrib);
-    glVertexArrayAttribFormat(
-        feature.vaoId,
-        normalAttrib,
-        3,
-        GL_FLOAT,
-        GL_FALSE,
-        3 * sizeof(float)
-    );
-    glVertexArrayAttribBinding(feature.vaoId, normalAttrib, 0);
-
-    const GLint heightAttrib = program->attributeLocation("in_height");
-    glEnableVertexArrayAttrib(feature.vaoId, heightAttrib);
-    glVertexArrayAttribFormat(feature.vaoId, heightAttrib, 1, GL_FLOAT, GL_FALSE, 0);
-    glVertexArrayAttribBinding(feature.vaoId, heightAttrib, 1);
+void GlobeGeometryFeature::clearRenderFeatures() {
+    for (const RenderFeature& r : _renderFeatures) {
+        if (r.batchHandle != rendering::MultiDrawBatch::InvalidHandle) {
+            batchForRenderType(r.type)->removeDraw(r.batchHandle);
+        }
+    }
+    _renderFeatures.clear();
 }
 
 float GlobeGeometryFeature::tessellationStepSize() const {
@@ -836,15 +947,13 @@ std::vector<double> GlobeGeometryFeature::getCurrentReferencePointsHeights() con
 }
 
 void GlobeGeometryFeature::bufferDynamicHeightData(const RenderFeature& feature) {
-    assert_msg(_pointsProgram, "Shader program must be initialized");
-    assert_msg(_linesAndPolygonsProgram, "Shader program must be initialized");
-
-    glNamedBufferData(
-        feature.heightVboId,
-        feature.heights.size() * sizeof(float),
-        feature.heights.data(),
-        GL_DYNAMIC_DRAW
-    );
+    if (feature.batchHandle != rendering::MultiDrawBatch::InvalidHandle) {
+        batchForRenderType(feature.type)->updateStreamRange(
+            feature.batchHandle,
+            1,
+            std::as_bytes(std::span(feature.heights))
+        );
+    }
 }
 
 } // namespace openspace
