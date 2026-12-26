@@ -289,6 +289,7 @@ std::vector<Documentation> BaseModule::documentations() const {
 
         RenderableBoxGrid::Documentation(),
         RenderableCartesianAxes::Documentation(),
+        RenderableChernoffFaces::Documentation(),
         RenderableDisc::Documentation(),
         RenderableDistanceLabel::Documentation(),
         RenderableGrid::Documentation(),
