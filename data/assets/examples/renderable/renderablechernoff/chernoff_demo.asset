@@ -1,6 +1,6 @@
 local earthTransforms = asset.require("scene/solarsystem/planets/earth/globe")
 
-local exampleChernoffNode = {
+local Node = {
     Identifier = "RenderableChernoffFaces_Example",
     Parent = earthTransforms.Earth.Identifier,
     Renderable = {
@@ -9,7 +9,6 @@ local exampleChernoffNode = {
         BaseSize = 3.1,
         ScaleExponent = 0,
         Opacity = 0.95,
-        -- Initial mappings
         FaceWidth = "Salinity_PSU",
         FaceHeight = "Depth_m",
         EyeSize = "Chlorophyll_mgm3",
@@ -22,16 +21,15 @@ local exampleChernoffNode = {
         ColorParam = "Temperature_C"
     },
     GUI = {
-        Name = "Chernoff Faces",
-        Path = "/Examples",
-        Focusable = false
+        Name = "RenderableChernoffFaces - Basic",
+        Path = "/Examples"
     }
 }
 
 
 asset.onInitialize(function()
-    openspace.addSceneGraphNode(exampleChernoffNode)
-    openspace.setPropertyValueSingle("Scene.Example_Chernoff_Faces.Scale.Scale", 1.02) -- Ensure faces appear above Earth's surface
+  openspace.addSceneGraphNode(exampleChernoffNode)
+  openspace.setPropertyValueSingle("Scene.Example_Chernoff_Faces.Scale.Scale", 1.02) -- Ensure faces appear above Earth's surface
 end)
 
 asset.onDeinitialize(function()
