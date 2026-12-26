@@ -5,7 +5,7 @@ local S2004S54 = {
   Parent = transforms.S2004S54Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -26,7 +26,7 @@ local S2004S55 = {
   Parent = transforms.S2004S55Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -47,7 +47,7 @@ local S2004S56 = {
   Parent = transforms.S2004S56Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.5, 2.5, 2.5 }
+    Radii = { 2500, 2500, 2500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -68,7 +68,7 @@ local S2004S57 = {
   Parent = transforms.S2004S57Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -89,7 +89,7 @@ local S2004S58 = {
   Parent = transforms.S2004S58Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.5, 2.5, 2.5 }
+    Radii = { 2500, 2500, 2500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -110,7 +110,7 @@ local S2004S59 = {
   Parent = transforms.S2004S59Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -131,7 +131,7 @@ local S2004S60 = {
   Parent = transforms.S2004S60Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -152,7 +152,7 @@ local S2004S61 = {
   Parent = transforms.S2004S61Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -173,7 +173,7 @@ local S2005S6 = {
   Parent = transforms.S2005S6Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -194,7 +194,7 @@ local S2005S7 = {
   Parent = transforms.S2005S7Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -215,7 +215,7 @@ local S2006S21 = {
   Parent = transforms.S2006S21Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -236,7 +236,7 @@ local S2006S22 = {
   Parent = transforms.S2006S22Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -257,7 +257,7 @@ local S2006S23 = {
   Parent = transforms.S2006S23Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -278,7 +278,7 @@ local S2006S24 = {
   Parent = transforms.S2006S24Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -299,7 +299,7 @@ local S2006S25 = {
   Parent = transforms.S2006S25Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -320,7 +320,7 @@ local S2006S26 = {
   Parent = transforms.S2006S26Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -341,7 +341,7 @@ local S2006S27 = {
   Parent = transforms.S2006S27Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -362,7 +362,7 @@ local S2006S28 = {
   Parent = transforms.S2006S28Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -383,7 +383,7 @@ local S2006S29 = {
   Parent = transforms.S2006S29Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -404,7 +404,7 @@ local S2007S10 = {
   Parent = transforms.S2007S10Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -425,7 +425,7 @@ local S2007S11 = {
   Parent = transforms.S2007S11Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -446,7 +446,7 @@ local S2019S22 = {
   Parent = transforms.S2019S22Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -467,7 +467,7 @@ local S2019S23 = {
   Parent = transforms.S2019S23Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -488,7 +488,7 @@ local S2019S24 = {
   Parent = transforms.S2019S24Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -509,7 +509,7 @@ local S2019S25 = {
   Parent = transforms.S2019S25Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -530,7 +530,7 @@ local S2019S26 = {
   Parent = transforms.S2019S26Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -551,7 +551,7 @@ local S2019S27 = {
   Parent = transforms.S2019S27Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -572,7 +572,7 @@ local S2019S28 = {
   Parent = transforms.S2019S28Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -593,7 +593,7 @@ local S2019S29 = {
   Parent = transforms.S2019S29Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -614,7 +614,7 @@ local S2019S30 = {
   Parent = transforms.S2019S30Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -635,7 +635,7 @@ local S2019S31 = {
   Parent = transforms.S2019S31Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -656,7 +656,7 @@ local S2019S32 = {
   Parent = transforms.S2019S32Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.5, 2.5, 2.5 }
+    Radii = { 2500, 2500, 2500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -677,7 +677,7 @@ local S2019S33 = {
   Parent = transforms.S2019S33Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -698,7 +698,7 @@ local S2019S34 = {
   Parent = transforms.S2019S34Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -719,7 +719,7 @@ local S2019S35 = {
   Parent = transforms.S2019S35Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -740,7 +740,7 @@ local S2019S36 = {
   Parent = transforms.S2019S36Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -761,7 +761,7 @@ local S2019S37 = {
   Parent = transforms.S2019S37Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -782,7 +782,7 @@ local S2019S38 = {
   Parent = transforms.S2019S38Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -803,7 +803,7 @@ local S2019S39 = {
   Parent = transforms.S2019S39Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -824,7 +824,7 @@ local S2019S40 = {
   Parent = transforms.S2019S40Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -845,7 +845,7 @@ local S2019S41 = {
   Parent = transforms.S2019S41Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -866,7 +866,7 @@ local S2019S42 = {
   Parent = transforms.S2019S42Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -887,7 +887,7 @@ local S2019S43 = {
   Parent = transforms.S2019S43Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -908,7 +908,7 @@ local S2019S44 = {
   Parent = transforms.S2019S44Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -929,7 +929,7 @@ local S2020S11 = {
   Parent = transforms.S2020S11Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -950,7 +950,7 @@ local S2020S12 = {
   Parent = transforms.S2020S12Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -971,7 +971,7 @@ local S2020S13 = {
   Parent = transforms.S2020S13Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -992,7 +992,7 @@ local S2020S14 = {
   Parent = transforms.S2020S14Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1013,7 +1013,7 @@ local S2020S15 = {
   Parent = transforms.S2020S15Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1034,7 +1034,7 @@ local S2020S16 = {
   Parent = transforms.S2020S16Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1055,7 +1055,7 @@ local S2020S17 = {
   Parent = transforms.S2020S17Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1076,7 +1076,7 @@ local S2020S18 = {
   Parent = transforms.S2020S18Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1097,7 +1097,7 @@ local S2020S19 = {
   Parent = transforms.S2020S19Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1118,7 +1118,7 @@ local S2020S20 = {
   Parent = transforms.S2020S20Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1139,7 +1139,7 @@ local S2020S21 = {
   Parent = transforms.S2020S21Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1160,7 +1160,7 @@ local S2020S22 = {
   Parent = transforms.S2020S22Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1181,7 +1181,7 @@ local S2020S23 = {
   Parent = transforms.S2020S23Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1202,7 +1202,7 @@ local S2020S24 = {
   Parent = transforms.S2020S24Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1223,7 +1223,7 @@ local S2020S25 = {
   Parent = transforms.S2020S25Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1244,7 +1244,7 @@ local S2020S26 = {
   Parent = transforms.S2020S26Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1265,7 +1265,7 @@ local S2020S27 = {
   Parent = transforms.S2020S27Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1286,7 +1286,7 @@ local S2020S28 = {
   Parent = transforms.S2020S28Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1307,7 +1307,7 @@ local S2020S29 = {
   Parent = transforms.S2020S29Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1328,7 +1328,7 @@ local S2020S30 = {
   Parent = transforms.S2020S30Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1349,7 +1349,7 @@ local S2020S31 = {
   Parent = transforms.S2020S31Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1370,7 +1370,7 @@ local S2020S32 = {
   Parent = transforms.S2020S32Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1391,7 +1391,7 @@ local S2020S33 = {
   Parent = transforms.S2020S33Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1412,7 +1412,7 @@ local S2020S34 = {
   Parent = transforms.S2020S34Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1433,7 +1433,7 @@ local S2020S35 = {
   Parent = transforms.S2020S35Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1454,7 +1454,7 @@ local S2020S36 = {
   Parent = transforms.S2020S36Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1475,7 +1475,7 @@ local S2020S37 = {
   Parent = transforms.S2020S37Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1496,7 +1496,7 @@ local S2020S38 = {
   Parent = transforms.S2020S38Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1517,7 +1517,7 @@ local S2020S39 = {
   Parent = transforms.S2020S39Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1538,7 +1538,7 @@ local S2020S40 = {
   Parent = transforms.S2020S40Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1559,7 +1559,7 @@ local S2020S41 = {
   Parent = transforms.S2020S41Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1580,7 +1580,7 @@ local S2020S42 = {
   Parent = transforms.S2020S42Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1601,7 +1601,7 @@ local S2020S43 = {
   Parent = transforms.S2020S43Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1622,7 +1622,7 @@ local S2020S44 = {
   Parent = transforms.S2020S44Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1643,7 +1643,7 @@ local S2023S1 = {
   Parent = transforms.S2023S1Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1664,7 +1664,7 @@ local S2023S2 = {
   Parent = transforms.S2023S2Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1685,7 +1685,7 @@ local S2023S3 = {
   Parent = transforms.S2023S3Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1706,7 +1706,7 @@ local S2023S4 = {
   Parent = transforms.S2023S4Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1727,7 +1727,7 @@ local S2023S5 = {
   Parent = transforms.S2023S5Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1748,7 +1748,7 @@ local S2023S6 = {
   Parent = transforms.S2023S6Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1769,7 +1769,7 @@ local S2023S7 = {
   Parent = transforms.S2023S7Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1790,7 +1790,7 @@ local S2023S8 = {
   Parent = transforms.S2023S8Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1811,7 +1811,7 @@ local S2023S9 = {
   Parent = transforms.S2023S9Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1832,7 +1832,7 @@ local S2023S10 = {
   Parent = transforms.S2023S10Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1853,7 +1853,7 @@ local S2023S11 = {
   Parent = transforms.S2023S11Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1874,7 +1874,7 @@ local S2023S12 = {
   Parent = transforms.S2023S12Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1895,7 +1895,7 @@ local S2023S13 = {
   Parent = transforms.S2023S13Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1916,7 +1916,7 @@ local S2023S14 = {
   Parent = transforms.S2023S14Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1937,7 +1937,7 @@ local S2023S15 = {
   Parent = transforms.S2023S15Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1958,7 +1958,7 @@ local S2023S16 = {
   Parent = transforms.S2023S16Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -1979,7 +1979,7 @@ local S2023S17 = {
   Parent = transforms.S2023S17Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2000,7 +2000,7 @@ local S2023S18 = {
   Parent = transforms.S2023S18Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2021,7 +2021,7 @@ local S2023S19 = {
   Parent = transforms.S2023S19Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2042,7 +2042,7 @@ local S2023S20 = {
   Parent = transforms.S2023S20Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2063,7 +2063,7 @@ local S2023S21 = {
   Parent = transforms.S2023S21Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2084,7 +2084,7 @@ local S2023S22 = {
   Parent = transforms.S2023S22Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2.0, 2.0, 2.0 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2105,7 +2105,7 @@ local S2023S23 = {
   Parent = transforms.S2023S23Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2126,7 +2126,7 @@ local S2023S24 = {
   Parent = transforms.S2023S24Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2147,7 +2147,7 @@ local S2023S25 = {
   Parent = transforms.S2023S25Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2168,7 +2168,7 @@ local S2023S26 = {
   Parent = transforms.S2023S26Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2189,7 +2189,7 @@ local S2023S27 = {
   Parent = transforms.S2023S27Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2210,7 +2210,7 @@ local S2023S28 = {
   Parent = transforms.S2023S28Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2231,7 +2231,7 @@ local S2023S29 = {
   Parent = transforms.S2023S29Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2252,7 +2252,7 @@ local S2023S30 = {
   Parent = transforms.S2023S30Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2273,7 +2273,7 @@ local S2023S31 = {
   Parent = transforms.S2023S31Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2294,7 +2294,7 @@ local S2023S32 = {
   Parent = transforms.S2023S32Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.0, 1.0, 1.0 }
+    Radii = { 1000, 1000, 1000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2315,7 +2315,7 @@ local S2023S33 = {
   Parent = transforms.S2023S33Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2336,7 +2336,7 @@ local S2023S34 = {
   Parent = transforms.S2023S34Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2357,7 +2357,7 @@ local S2023S35 = {
   Parent = transforms.S2023S35Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2378,7 +2378,7 @@ local S2023S36 = {
   Parent = transforms.S2023S36Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2399,7 +2399,7 @@ local S2023S37 = {
   Parent = transforms.S2023S37Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2420,7 +2420,7 @@ local S2023S38 = {
   Parent = transforms.S2023S38Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2441,7 +2441,7 @@ local S2023S39 = {
   Parent = transforms.S2023S39Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2462,7 +2462,7 @@ local S2023S40 = {
   Parent = transforms.S2023S40Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2483,7 +2483,7 @@ local S2023S41 = {
   Parent = transforms.S2023S41Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2504,7 +2504,7 @@ local S2023S42 = {
   Parent = transforms.S2023S42Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2525,7 +2525,7 @@ local S2023S43 = {
   Parent = transforms.S2023S43Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2546,7 +2546,7 @@ local S2023S44 = {
   Parent = transforms.S2023S44Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2567,7 +2567,7 @@ local S2023S45 = {
   Parent = transforms.S2023S45Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2588,7 +2588,7 @@ local S2023S46 = {
   Parent = transforms.S2023S46Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2609,7 +2609,7 @@ local S2023S47 = {
   Parent = transforms.S2023S47Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2630,7 +2630,7 @@ local S2023S48 = {
   Parent = transforms.S2023S48Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2651,7 +2651,7 @@ local S2023S49 = {
   Parent = transforms.S2023S49Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -2672,7 +2672,7 @@ local S2023S50 = {
   Parent = transforms.S2023S50Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1.5, 1.5, 1.5 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",

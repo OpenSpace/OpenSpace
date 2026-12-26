@@ -7,7 +7,7 @@ local Carpo = {
   Parent = transforms.CarpoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 3000, 3000, 3000 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local S2018J4 = {
   Parent = transforms.S2018J4Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2000, 2000, 2000 }
+    Radii = { 1000, 1000, 1000 }
   },
   Tag = {
     "moon_solarSystem",

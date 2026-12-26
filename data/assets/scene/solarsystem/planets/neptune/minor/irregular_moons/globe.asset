@@ -7,7 +7,7 @@ local Halimede = {
   Parent = transforms.HalimedePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 62000, 62000, 62000 }
+    Radii = { 31000, 31000, 31000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Psamathe = {
   Parent = transforms.PsamathePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 40000, 40000, 40000 }
+    Radii = { 20000, 20000, 20000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Sao = {
   Parent = transforms.SaoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 44000, 44000, 44000 }
+    Radii = { 22000, 22000, 22000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Laomedeia = {
   Parent = transforms.LaomedeiaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 42000, 42000, 42000 }
+    Radii = { 21000, 21000, 21000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Neso = {
   Parent = transforms.NesoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 60000, 60000, 60000 }
+    Radii = { 30000, 30000, 30000 }
   },
   Tag = {
     "moon_solarSystem",

@@ -7,7 +7,7 @@ local Francisco = {
   Parent = transforms.FranciscoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 22000, 22000, 22000 }
+    Radii = { 11000, 11000, 11000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Caliban = {
   Parent = transforms.CalibanPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 72000, 72000, 72000 }
+    Radii = { 36000, 36000, 36000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Stephano = {
   Parent = transforms.StephanoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 32000, 32000, 32000 }
+    Radii = { 16000, 16000, 16000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Trinculo = {
   Parent = transforms.TrinculoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 18000, 18000, 18000 }
+    Radii = { 9000, 9000, 9000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Sycorax = {
   Parent = transforms.SycoraxPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 165000, 165000, 165000 }
+    Radii = { 82500, 82500, 82500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -112,7 +112,7 @@ local Prospero = {
   Parent = transforms.ProsperoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 50000, 50000, 50000 }
+    Radii = { 25000, 25000, 25000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local Setebos = {
   Parent = transforms.SetebosPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 48000, 48000, 48000 }
+    Radii = { 24000, 24000, 24000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -154,7 +154,7 @@ local Ferdinand = {
   Parent = transforms.FerdinandPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 20000, 20000, 20000 }
+    Radii = { 10000, 10000, 10000 }
   },
   Tag = {
     "moon_solarSystem",

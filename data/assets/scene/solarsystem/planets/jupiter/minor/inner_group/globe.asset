@@ -7,7 +7,7 @@ local Metis = {
   Parent = transforms.MetisPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 60000, 40000, 34000 }
+    Radii = { 30000, 20000, 17000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Adrastea = {
   Parent = transforms.AdrasteaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 20000, 16000, 14000 }
+    Radii = { 10000, 8000, 7000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Amalthea = {
   Parent = transforms.AmaltheaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 250000, 146000, 128000 }
+    Radii = { 125000, 73000, 64000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Thebe = {
   Parent = transforms.ThebePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 116000, 98000, 84000 }
+    Radii = { 58000, 49000, 42000 }
   },
   Tag = {
     "moon_solarSystem",

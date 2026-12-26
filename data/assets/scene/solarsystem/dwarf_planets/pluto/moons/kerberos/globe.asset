@@ -7,7 +7,7 @@ local Kerberos = {
   Parent = transforms.KerberosPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 10000, 10000, 10000 }
+    Radii = { 6000, 6000, 6000 }
   },
   Tag = {
     "moon_solarSystem",

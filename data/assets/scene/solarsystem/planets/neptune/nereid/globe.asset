@@ -7,7 +7,7 @@ local Nereid = {
   Parent = transforms.NereidPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 357000, 340000, 340000 }
+    Radii = { 178500, 170000, 170000 }
   },
   Tag = { "moon_solarSystem", "moon_giants", "moon_neptune", "moon_major_neptune" },
   GUI = {
