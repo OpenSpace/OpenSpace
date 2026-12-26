@@ -7,7 +7,7 @@ local Miranda = {
   Parent = transforms.MirandaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 471600, 468000, 466000 }
+    Radii = { 235800, 234000, 233000 }
   },
   Tag = {
     "moon_solarSystem",

@@ -7,7 +7,7 @@ local Margaret = {
   Parent = transforms.MargaretPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 20000, 20000, 20000 }
+    Radii = { 10000, 10000, 10000 }
   },
   Tag = {
     "moon_solarSystem",

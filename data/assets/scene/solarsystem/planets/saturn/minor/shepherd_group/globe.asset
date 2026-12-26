@@ -7,7 +7,7 @@ local Prometheus = {
   Parent = transforms.PrometheusPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 135600, 79400, 59400 }
+    Radii = { 67800, 39700, 29700 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Pandora = {
   Parent = transforms.PandoraPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 104000, 81000, 64000 }
+    Radii = { 52000, 40500, 32000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Atlas = {
   Parent = transforms.AtlasPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 40800, 35400, 18800 }
+    Radii = { 20400, 17700, 9400 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Janus = {
   Parent = transforms.JanusPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 203000, 185000, 152600 }
+    Radii = { 101500, 92500, 76300 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Epimetheus = {
   Parent = transforms.EpimetheusPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 129800, 114000, 106200 }
+    Radii = { 64900, 57000, 53100 }
   },
   Tag = {
     "moon_solarSystem",
@@ -112,7 +112,7 @@ local Daphnis = {
   Parent = transforms.DaphnisPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 8600, 8200, 6400 }
+    Radii = { 4300, 4100, 3200 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local Pan = {
   Parent = transforms.PanPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 34400, 31400, 20800 }
+    Radii = { 17200, 15700, 10400 }
   },
   Tag = {
     "moon_solarSystem",

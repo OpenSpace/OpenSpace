@@ -7,7 +7,7 @@ local Cordelia = {
   Parent = transforms.CordeliaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 40000, 40000, 40000 }
+    Radii = { 20000, 20000, 20000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Ophelia = {
   Parent = transforms.OpheliaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 43000, 43000, 43000 }
+    Radii = { 21500, 21500, 21500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Bianca = {
   Parent = transforms.BiancaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 64000, 46000, 46000 }
+    Radii = { 32000, 23000, 23000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Cressida = {
   Parent = transforms.CressidaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 80000, 80000, 80000 }
+    Radii = { 40000, 40000, 40000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Desdemona = {
   Parent = transforms.DesdemonaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 64000, 64000, 64000 }
+    Radii = { 32000, 32000, 32000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -112,7 +112,7 @@ local Juliet = {
   Parent = transforms.JulietPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 94000, 94000, 94000 }
+    Radii = { 47000, 47000, 47000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local Portia = {
   Parent = transforms.PortiaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 135000, 135000, 135000 }
+    Radii = { 67500, 67500, 67500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -154,7 +154,7 @@ local Rosalind = {
   Parent = transforms.RosalindPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 72000, 72000, 72000 }
+    Radii = { 36000, 36000, 36000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -175,7 +175,7 @@ local Cupid = {
   Parent = transforms.CupidPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 18000, 18000, 18000 }
+    Radii = { 9000, 9000, 9000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -196,7 +196,7 @@ local Belinda = {
   Parent = transforms.BelindaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 90000, 90000, 90000 }
+    Radii = { 45000, 45000, 45000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -217,7 +217,7 @@ local Perdita = {
   Parent = transforms.PerditaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 30000, 30000, 30000 }
+    Radii = { 15000, 15000, 15000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -238,7 +238,7 @@ local Puck = {
   Parent = transforms.PuckPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 162000, 162000, 162000 }
+    Radii = { 81000, 81000, 81000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -259,7 +259,7 @@ local Mab = {
   Parent = transforms.MabPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 25000, 25000, 25000 }
+    Radii = { 12500, 12500, 12500 }
   },
   Tag = {
     "moon_solarSystem",

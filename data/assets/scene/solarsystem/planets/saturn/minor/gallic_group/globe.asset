@@ -7,7 +7,7 @@ local Albiorix = {
   Parent = transforms.AlbiorixPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 32000, 32000, 32000 }
+    Radii = { 16000, 16000, 16000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Bebhionn = {
   Parent = transforms.BebhionnPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 6000, 6000, 6000 }
+    Radii = { 3000, 3000, 3000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Erriapus = {
   Parent = transforms.ErriapusPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 10000, 10000, 10000 }
+    Radii = { 5000, 5000, 5000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Tarvos = {
   Parent = transforms.TarvosPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 15000, 15000, 15000 }
+    Radii = { 7500, 7500, 7500 }
   },
   Tag = {
     "moon_solarSystem",
