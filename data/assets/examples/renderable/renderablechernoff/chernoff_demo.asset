@@ -1,7 +1,7 @@
 local earthTransforms = asset.require("scene/solarsystem/planets/earth/globe")
 
 local exampleChernoffNode = {
-    Identifier = "Example_Chernoff_Faces",
+    Identifier = "RenderableChernoffFaces_Example",
     Parent = earthTransforms.Earth.Identifier,
     Renderable = {
         Type = "RenderableChernoffFaces",
@@ -27,6 +27,7 @@ local exampleChernoffNode = {
         Focusable = false
     }
 }
+
 
 asset.onInitialize(function()
     openspace.addSceneGraphNode(exampleChernoffNode)

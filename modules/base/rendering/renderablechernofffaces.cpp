@@ -310,8 +310,7 @@ void RenderableChernoffFaces::update(const UpdateData&) {
     }
 }
 
-void RenderableChernoffFaces::loadCsvData(const std::string& filepath) {
-    const std::filesystem::path resolved = absPath(filepath);
+void RenderableChernoffFaces::loadCsvData(const std::filesystem::path& filepath) {
     std::ifstream file(resolved);
     if (!file.is_open()) {
         LERROR(std::format("Failed to open CSV file: {}", resolved.string()));
