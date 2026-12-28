@@ -26,10 +26,10 @@
 
 #include <modules/gaussiansplatting/rendering/renderablegaussiansplat.h>
 #include <openspace/documentation/documentation.h>
+#include <openspace/misc/assert.h>
 #include <openspace/misc/templatefactory.h>
 #include <openspace/rendering/renderable.h>
 #include <openspace/util/factorymanager.h>
-#include <cassert>
 
 namespace openspace {
 
@@ -40,9 +40,16 @@ GaussianSplattingModule::GaussianSplattingModule()
 void GaussianSplattingModule::internalInitialize(const Dictionary&) {
     TemplateFactory<Renderable>* fRenderable =
         FactoryManager::ref().factory<Renderable>();
-    assert(fRenderable && "Renderable factory was not created");
+    assert_msg(fRenderable, "Renderable factory was not created");
 
     fRenderable->registerClass<RenderableGaussianSplat>("RenderableGaussianSplat");
 }
 
+std::vector<Documentation> GaussianSplattingModule::documentations() const {
+    return {
+        RenderableGaussianSplat::Documentation()
+    };
+}
+
 } // namespace openspace
+

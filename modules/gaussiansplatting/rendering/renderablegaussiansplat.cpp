@@ -41,38 +41,39 @@
 #include <numeric>
 #include <sstream>
 
-using namespace gl;
 
 namespace {
+    using namespace openspace;
+
     constexpr std::string_view _loggerCat = "RenderableGaussianSplat";
     constexpr float SH_C0 = 0.28209479177387814f;
 
-constexpr openspace::StringPropertyInfo FilePathInfo = {
+    constexpr StringPropertyInfo FilePathInfo = {
         .identifier = "FilePath",
         .name = "File Path",
         .description = "The file path to the binary .ply Gaussian Splat dataset.",
         .visibility = openspace::Visibility::User
     };
 
-    constexpr openspace::FloatPropertyInfo OpacityInfo = {
+    constexpr FloatPropertyInfo OpacityInfo = {
         .identifier = "Opacity",
         .name = "Opacity",
         .description = "Global opacity multiplier for all splats.",
         .visibility = openspace::Visibility::NoviceUser,
         .defaults = {
-            .value = 1.0f,
-            .minMax = { .min = 0.0f, .max = 1.0f }
+            .value = 1.f,
+            .minMax = { .min = 0.f, .max = 1.f }
         }
     };
 
-    constexpr openspace::FloatPropertyInfo ScaleMultiplierInfo = {
+    constexpr FloatPropertyInfo ScaleMultiplierInfo = {
         .identifier = "ScaleMultiplier",
         .name = "Scale Multiplier",
         .description = "Multiplier applied to the 3D scale of each Gaussian splat.",
         .visibility = openspace::Visibility::User,
         .defaults = {
-            .value = 1.0f,
-            .minMax = { .min = 0.01f, .max = 10.0f }
+            .value = 1.f,
+            .minMax = { .min = 0.f, .max = 10.f }
         }
     };
 
@@ -87,15 +88,6 @@ constexpr openspace::StringPropertyInfo FilePathInfo = {
         }
     };
 
-    constexpr openspace::BoolPropertyInfo FrustumCullingInfo = {
-        .identifier = "EnableFrustumCulling",
-        .name = "Enable Frustum Culling",
-        .description = "Culls splats outside the view frustum during depth sorting.",
-        .visibility = openspace::Visibility::AdvancedUser,
-        .defaults = {
-            .value = true
-        }
-    };
     struct [[codegen::Dictionary(RenderableGaussianSplat)]] Parameters {
         // [[codegen::verbatim(FilePathInfo.description)]]
         std::filesystem::path filePath;
@@ -113,13 +105,15 @@ constexpr openspace::StringPropertyInfo FilePathInfo = {
         std::optional<bool> enableFrustumCulling;
     };
 } // namespace
-
 #include "renderablegaussiansplat_codegen.cpp"
 
 namespace openspace {
 
 Documentation RenderableGaussianSplat::Documentation() {
-    return codegen::doc<Parameters>("gaussiansplatting_renderablegaussiansplat");
+    return codegen::doc<Parameters>(
+        "gaussiansplatting_renderablegaussiansplat",
+        Renderable::Documentation()
+    );
 }
 
 RenderableGaussianSplat::RenderableGaussianSplat(const Dictionary& dictionary)

@@ -36,6 +36,8 @@ public:
     GaussianSplattingModule();
     ~GaussianSplattingModule() override = default;
 
+    static openspace::Documentation Documentation();
+
 protected:
     void internalInitialize(const Dictionary& dictionary) override;
 };

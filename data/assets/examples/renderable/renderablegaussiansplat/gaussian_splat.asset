@@ -10,42 +10,27 @@ local splatPly = asset.resource({
 })
 
 
-local GardenTable = {
-    Identifier = "GardenTableGaussianSplat",
-    Parent = GardenTableAnchor.Identifier,
-    Transform = {
-        Rotation = {
-            Type = "StaticRotation",
-            Rotation = { -3.14, 0.0, 0.0 }
-        },
-        Scale = {
-            Type = "StaticScale",
-            Scale = 1.0
-        }
-    },
+local Node = {
+    Identifier = "RenderableGaussianSplat_Example",
     Renderable = {
         Type = "RenderableGaussianSplat",
         FilePath = splatPly .. "/mipnerf360_garden_crop_table.ply",
-        Opacity = 1.0,
-        ScaleMultiplier = 1.0,
-        ShDegree = 0,
-        EnableFrustumCulling = true
     },
     GUI = {
-        Name = "Garden Table Gaussian Splat (3DGS)",
-        Path = "/Examples/Gaussian Splatting",
-        Description = "Mip-NeRF 360 garden table rendered via 3D Gaussian Splatting outside AMNH."
+        Name = "RenderableGaussianSplat - Basic",
+        Path = "/Examples"
     }
 }
 
+
 asset.onInitialize(function()
-    openspace.addSceneGraphNode(GardenTableAnchor)
-    openspace.addSceneGraphNode(GardenTable)
+  openspace.addSceneGraphNode(GardenTableAnchor)
+  openspace.addSceneGraphNode(GardenTable)
 end)
 
 asset.onDeinitialize(function()
-    openspace.removeSceneGraphNode(GardenTable)
-    openspace.removeSceneGraphNode(GardenTableAnchor)
+  openspace.removeSceneGraphNode(GardenTable)
+  openspace.removeSceneGraphNode(GardenTableAnchor)
 end)
 
-asset.export(GardenTable)
+
