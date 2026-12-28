@@ -40,7 +40,6 @@
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
-#include <core/md_array.h>
 #include <algorithm>
 #include <format>
 #include <optional>
@@ -469,9 +468,9 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
         .viewScale = static_cast<double>(data.camera.scaling() / ViewScale),
         .center = _molecule.center(),
         .radius = _molecule.radius() + extent,
-        .light = molecule::lightInViewSpace(
+        .light = molecule::lightInMoleculeSpace(
             camera,
-            data.modelTransform.translation,
+            data.modelTransform,
             _lightSourceNode.value()
         )
     };
@@ -483,21 +482,24 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
     const md_temp_scope_t memory = md_temp_begin();
     defer { md_temp_end(memory); };
 
-    md_gl_batch_t* batches = nullptr;
+    using Part = molecule::MoleculeRenderer::Part;
+    Part* parts = md_temp_alloc_array(memory, Part, _repData.size());
+    size_t numParts = 0;
     for (const std::unique_ptr<Representation>& rep : _repData) {
-        if (rep->enabled) {
-            rep->data.addBatches(
-                &batches,
-                _molecule,
-                {},
-                md_temp_allocator(memory)
-            );
+        if (!rep->enabled) {
+            continue;
+        }
+        const std::optional<md_gl_rep_t> representation =
+            rep->data.glRep(_molecule, {});
+        if (representation) {
+            parts[numParts] = { &_molecule.glMolecule(), *representation };
+            numParts++;
         }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
     mod->renderer().render(
-        std::span(batches, md_array_size(batches)),
+        std::span(parts, numParts),
         view,
         opacity(),
         mod->renderSettings()

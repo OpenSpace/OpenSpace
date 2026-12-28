@@ -6,18 +6,11 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO scanberg/mdlib
-    REF 9f8c792174fab10f24a5b8cd6222f3b3841e121a
-    SHA512 a7daa526d7354a14a4864e3ec1e7fb672f9f45d1c70a7e8dd753d0bd8d53c7f3169b2fb27650ebcc57bcababb51092cdaae0200b6d790b0d99feaf8e0aa6ec79
+    REF 4e1f408032927eb126f28d30230f197744422566
+    SHA512 e11dc1e76a4c62fccb03d11833cae6c4cc5657dc883330ffe12d0ca1aa6b72a1987658f74d10744339f2a79c772402f8a4bf74e034ca7b8b917a646ac3616e82
     HEAD_REF master
     PATCHES
         add-install-rules.patch
-        # The lights of mdlib are fixed to the view. This makes it possible to use the same
-        # light for both eyes in stereo and for all faces of a dome
-        light-direction.patch
-        # How far ambient occlusion and shadows reach depends on the size of the image. This
-        # makes it independent of it, so that only a part of a view can be rendered, or more
-        # than what is visible, which prevents seams between the faces of a dome
-        occlusion-view-height.patch
 )
 
 # MD_LINK_STDLIB_STATIC defaults to ON, which forces mdlib's MSVC_RUNTIME_LIBRARY to the

@@ -133,12 +133,12 @@ void Representation::deinitialize() {
     _colorIsDirty = true;
 }
 
-void Representation::addBatches(md_gl_batch_t** batches, AnimatedMolecule& molecule,
-                                const md_gl_copies_t& copies, md_allocator_i* alloc) const
+std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecule,
+                                                 const md_gl_copies_t& copies) const
 {
     if (_colorBuffer.count == 0) {
         // The representation was enabled after the last update
-        return;
+        return std::nullopt;
     }
 
     md_gl_rep_t representation = {};
@@ -180,7 +180,7 @@ void Representation::addBatches(md_gl_batch_t** batches, AnimatedMolecule& molec
             throw openspace::MissingCaseException();
     }
 
-    md_gl_mol_batches(batches, &molecule.glMolecule(), &representation, alloc);
+    return representation;
 }
 
 double Representation::extent(const AnimatedMolecule& molecule) const {

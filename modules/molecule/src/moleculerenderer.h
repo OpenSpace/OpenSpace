@@ -31,6 +31,7 @@
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/uniformcache.h>
 #include <md_gl.h>
+#include <md_gl_mol.h>
 #include <md_gl_post.h>
 #include <memory>
 #include <span>
@@ -46,6 +47,12 @@ namespace molecule {
  */
 class MoleculeRenderer {
 public:
+    /// A molecule and how it is shown
+    struct Part {
+        md_gl_mol_t* molecule = nullptr;
+        md_gl_rep_t representation = {};
+    };
+
     /// Where and how the molecules are seen. All positions are in ångström
     struct View {
         /// The transformation from the space of the molecules into the view space. It can
@@ -59,7 +66,7 @@ public:
         /// The sphere that contains everything that is drawn
         glm::dvec3 center = glm::dvec3(0.0);
         double radius = 0.0;
-        /// The light in the view space
+        /// The light in the space of the molecules
         Light light;
     };
 
@@ -77,14 +84,14 @@ public:
     static bool isVisible(const View& view);
 
     /**
-     * Draws the \p batches into the current viewport of the bound framebuffer.
+     * Draws the \p parts into the current viewport of the bound framebuffer.
      *
-     * \param batches What is drawn
+     * \param parts What is drawn
      * \param view Where and how it is seen
      * \param opacity The opacity of the whole image
      * \param settings The settings for the lighting
      */
-    void render(std::span<const md_gl_batch_t> batches, const View& view, float opacity,
+    void render(std::span<const Part> parts, const View& view, float opacity,
         const RenderSettings& settings);
 
 private:

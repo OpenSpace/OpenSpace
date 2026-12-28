@@ -43,11 +43,11 @@
 #include <openspace/util/updatestructures.h>
 #include <glm/gtc/random.hpp>
 #include <core/md_allocator.h>
-#include <core/md_array.h>
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -518,9 +518,9 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
         .viewScale = static_cast<double>(data.camera.scaling() / ViewScale),
         .center = _simulationBox.value() / 2.0,
         .radius = glm::length(_simulationBox.value()) / 2.0 + extent,
-        .light = molecule::lightInViewSpace(
+        .light = molecule::lightInMoleculeSpace(
             camera,
-            data.modelTransform.translation,
+            data.modelTransform,
             _lightSourceNode.value()
         )
     };
@@ -532,7 +532,9 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     const md_temp_scope_t memory = md_temp_begin();
     defer { md_temp_end(memory); };
 
-    md_gl_batch_t* batches = nullptr;
+    using Part = molecule::MoleculeRenderer::Part;
+    Part* parts = md_temp_alloc_array(memory, Part, _molecules.size());
+    size_t numParts = 0;
     for (Molecules& mol : _molecules) {
         if (mol.states.empty()) {
             // mdlib draws a single molecule if there are no copies
@@ -558,17 +560,17 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
             .prev_transforms = nullptr,
             .count = static_cast<uint32_t>(mol.states.size())
         };
-        mol.representation.addBatches(
-            &batches,
-            mol.molecule,
-            copies,
-            md_temp_allocator(memory)
-        );
+        const std::optional<md_gl_rep_t> representation =
+            mol.representation.glRep(mol.molecule, copies);
+        if (representation) {
+            parts[numParts] = { &mol.molecule.glMolecule(), *representation };
+            numParts++;
+        }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
     mod->renderer().render(
-        std::span(batches, md_array_size(batches)),
+        std::span(parts, numParts),
         view,
         opacity(),
         mod->renderSettings()

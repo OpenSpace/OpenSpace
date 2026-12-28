@@ -28,7 +28,10 @@
 #include <openspace/glm.h>
 #include <string_view>
 
-namespace openspace { class Camera; }
+namespace openspace {
+    class Camera;
+    struct TransformData;
+} // namespace openspace
 
 namespace molecule {
 
@@ -40,17 +43,17 @@ struct Light {
 };
 
 /**
- * Returns the light for an object in the view space of the current viewport. The light
- * itself does not depend on the viewport, so that both eyes of a stereoscopic image and
- * all parts of a dome show the same surface with the same illumination.
+ * Returns the light for a molecule in the space of that molecule. It does not depend on
+ * the current viewport, so that both eyes of a stereoscopic image and all parts of a dome
+ * show the same surface with the same illumination.
  *
- * \param camera The camera, including the transformation of the current viewport
- * \param position The position of the object in world space
+ * \param camera The camera
+ * \param transform The transformation of the molecule into world space
  * \param lightPosition The position of the light source in world space, or `nullptr` if
  *        the light should be attached to the camera
  */
-Light lightInViewSpace(const openspace::Camera& camera, const glm::dvec3& position,
-    const glm::dvec3* lightPosition);
+Light lightInMoleculeSpace(const openspace::Camera& camera,
+    const openspace::TransformData& transform, const glm::dvec3* lightPosition);
 
 /**
  * \overload
@@ -58,8 +61,8 @@ Light lightInViewSpace(const openspace::Camera& camera, const glm::dvec3& positi
  * \param lightSource The identifier of the scene graph node that is the light source. If
  *        it is empty or does not exist, the light is attached to the camera
  */
-Light lightInViewSpace(const openspace::Camera& camera, const glm::dvec3& position,
-    std::string_view lightSource);
+Light lightInMoleculeSpace(const openspace::Camera& camera,
+    const openspace::TransformData& transform, std::string_view lightSource);
 
 } // namespace molecule
 

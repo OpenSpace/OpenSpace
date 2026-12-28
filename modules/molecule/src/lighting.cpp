@@ -27,6 +27,7 @@
 #include <openspace/camera/camera.h>
 #include <openspace/query/query.h>
 #include <openspace/scene/scenegraphnode.h>
+#include <openspace/util/updatestructures.h>
 
 namespace {
     using namespace openspace;
@@ -38,8 +39,8 @@ namespace {
 
 namespace molecule {
 
-Light lightInViewSpace(const Camera& camera, const glm::dvec3& position,
-                       const glm::dvec3* lightPosition)
+Light lightInMoleculeSpace(const Camera& camera, const TransformData& transform,
+                           const glm::dvec3* lightPosition)
 {
     // This is the orientation of the camera itself. The offsets of the eyes and the
     // orientations of the viewports are only part of the `combinedViewMatrix`
@@ -47,28 +48,28 @@ Light lightInViewSpace(const Camera& camera, const glm::dvec3& position,
         glm::transpose(glm::dmat3(camera.viewRotationMatrix()));
 
     glm::dvec3 direction = cameraToWorld * CameraLightDirection;
-    if (lightPosition && *lightPosition != position) {
-        direction = *lightPosition - position;
+    if (lightPosition && *lightPosition != transform.translation) {
+        direction = *lightPosition - transform.translation;
     }
 
-    const glm::dmat3 worldToView = glm::dmat3(camera.combinedViewMatrix());
+    const glm::dmat3 worldToMolecule = glm::transpose(transform.rotation);
     return {
-        .direction = glm::normalize(worldToView * glm::normalize(direction)),
-        .up = glm::normalize(worldToView * cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
+        .direction = glm::normalize(worldToMolecule * glm::normalize(direction)),
+        .up = glm::normalize(worldToMolecule * cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
     };
 }
 
-Light lightInViewSpace(const Camera& camera, const glm::dvec3& position,
-                       std::string_view lightSource)
+Light lightInMoleculeSpace(const Camera& camera, const TransformData& transform,
+                           std::string_view lightSource)
 {
     // The node is not stored as it can be removed from the scene at any time
     const SceneGraphNode* node =
         lightSource.empty() ? nullptr : sceneGraphNode(lightSource);
     if (!node) {
-        return lightInViewSpace(camera, position, nullptr);
+        return lightInMoleculeSpace(camera, transform, nullptr);
     }
     const glm::dvec3 lightPosition = node->worldPosition();
-    return lightInViewSpace(camera, position, &lightPosition);
+    return lightInMoleculeSpace(camera, transform, &lightPosition);
 }
 
 } // namespace molecule

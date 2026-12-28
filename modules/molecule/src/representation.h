@@ -30,6 +30,7 @@
 #include <openspace/misc/boolean.h>
 #include <core/md_bitset.h>
 #include <md_gl_mol.h>
+#include <optional>
 #include <string>
 
 namespace molecule {
@@ -68,17 +69,16 @@ public:
     void deinitialize();
 
     /**
-     * Adds what has to be drawn for this representation to the \p batches.
+     * Returns how mdlib has to draw this representation, or `std::nullopt` if #update has
+     * not been called yet.
      *
-     * \param batches The array of mdlib to which the batches are added
      * \param molecule The molecule that is shown. This has to be the same that was used
      *        in the last call to #update
-     * \param copies The transformations with which the molecule is drawn
-     * \param alloc The allocator that is used for the batches. Its memory has to stay
-     *        valid until they were drawn
+     * \param copies The transformations with which the molecule is drawn. They have to
+     *        stay valid until it was drawn
      */
-    void addBatches(md_gl_batch_t** batches, AnimatedMolecule& molecule,
-        const md_gl_copies_t& copies, md_allocator_i* alloc) const;
+    std::optional<md_gl_rep_t> glRep(const AnimatedMolecule& molecule,
+        const md_gl_copies_t& copies) const;
 
     /**
      * Returns how far the representation reaches beyond the centers of the atoms in

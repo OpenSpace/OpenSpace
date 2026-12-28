@@ -26,12 +26,14 @@
 
 #include <openspace/engine/globals.h>
 #include <openspace/filesystem/filesystem.h>
+#include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/renderengine.h>
+#include <core/md_allocator.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -162,7 +164,7 @@ bool MoleculeRenderer::isVisible(const View& view) {
     );
 }
 
-void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View& view,
+void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
                               float opacity, const RenderSettings& settings)
 {
     ZoneScoped;
@@ -239,6 +241,24 @@ void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View
         .prev_proj = nullptr
     };
 
+    const md_temp_scope_t memory = md_temp_begin();
+    defer { md_temp_end(memory); };
+
+    size_t maxBatches = 0;
+    for (const Part& part : parts) {
+        maxBatches += md_gl_mol_batch_count(part.molecule, &part.representation);
+    }
+    md_gl_batch_t* batches = md_temp_alloc_array(memory, md_gl_batch_t, maxBatches);
+    size_t numBatches = 0;
+    for (const Part& part : parts) {
+        numBatches += md_gl_mol_batches(
+            batches + numBatches,
+            maxBatches - numBatches,
+            part.molecule,
+            &part.representation
+        );
+    }
+
     // mdlib only uses the lower left corner of the buffers if they are larger
     md_gl_gbuffer_t gBuffer = _gBuffer;
     gBuffer.width = size.x;
@@ -269,8 +289,8 @@ void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View
         const md_gl_frame_t frame = {
             .camera = camera,
             .saturation = 1.f,
-            .batches = batches.data(),
-            .batch_count = batches.size()
+            .batches = batches,
+            .batch_count = numBatches
         };
         md_gl_draw(&frame);
 
@@ -282,6 +302,15 @@ void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View
             );
         }
 
+        // The brightness of the lights is that of mdlib, only their directions are not.
+        // The space of the molecules is the world space of mdlib
+        md_directional_light_t light = {};
+        md_lighting_t lighting =
+            md_gl_lighting(&light, MD_GL_SHADING_PHYSICAL, camera.view);
+        light.direction = toFloat3(view.light.direction);
+        light.radius = settings.shadowSoftness;
+        lighting.environment.up = toFloat3(view.light.up);
+
         // Everything that depends on previous images is disabled, as consecutive calls
         // can be for different nodes, or for different parts of a dome. The anti-aliasing
         // is done by the RenderEngine after the image was blended into the scene
@@ -289,10 +318,9 @@ void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View
         post.shading = {
             .mode = MD_GL_SHADING_PHYSICAL,
             .colors = MD_GL_COLORS_LINEAR,
+            .lighting = lighting,
             .light = 1.f,
-            .environment = 1.f,
-            .light_dir = toFloat3(view.light.direction),
-            .up = toFloat3(view.light.up)
+            .environment = 1.f
         };
         post.tonemap = {
             .enabled = true,
@@ -301,10 +329,7 @@ void MoleculeRenderer::render(std::span<const md_gl_batch_t> batches, const View
             .gamma = 2.2f
         };
         post.occlusion.view_height = viewport[3];
-        post.occlusion.shadow = {
-            .enabled = settings.useShadows,
-            .softness = settings.shadowSoftness
-        };
+        post.occlusion.shadow.enabled = settings.useShadows;
         post.occlusion.ao = {
             .enabled = settings.useAmbientOcclusion,
             .mode = MD_GL_AO_PERFORMANCE,

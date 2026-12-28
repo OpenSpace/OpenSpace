@@ -37,6 +37,7 @@
 #include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/util/threadpool.h>
+#include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
 #include <core/md_bitset.h>
 #include <md_filter.h>
@@ -443,36 +444,41 @@ TEST_CASE("Molecule: Colors", "[molecule]") {
 }
 
 TEST_CASE("Molecule: Light is the same in all viewports", "[molecule]") {
-    const glm::dvec3 position = glm::dvec3(1.0e11, 5.0, -2.0e10);
+    const TransformData transform = {
+        .translation = glm::dvec3(1.0e11, 5.0, -2.0e10),
+        .rotation = glm::dmat3(
+            glm::rotate(glm::dmat4(1.0), 0.7, glm::normalize(glm::dvec3(1.0, 2.0, 3.0)))
+        ),
+        .scale = glm::dvec3(5.0)
+    };
     const glm::dvec3 sun = glm::dvec3(0.0);
 
     Camera camera;
-    camera.setPosition(position + glm::dvec3(10.0, 20.0, 100.0));
+    camera.setPosition(transform.translation + glm::dvec3(10.0, 20.0, 100.0));
     camera.setRotation(glm::normalize(glm::dquat(0.8, 0.3, -0.4, 0.2)));
     camera.setScaling(0.1f);
+    const glm::dmat3 worldToCamera = glm::dmat3(camera.viewRotationMatrix());
 
     for (const glm::dvec3* source : { static_cast<const glm::dvec3*>(nullptr), &sun }) {
-        // The reference is a viewport that has the same orientation as the camera
-        camera.sgctInternal.setViewMatrix(glm::mat4(1.f));
-        const Light reference = lightInViewSpace(camera, position, source);
-        const glm::dmat3 rotation = glm::dmat3(camera.viewRotationMatrix());
-        const glm::dvec3 worldDirection = glm::inverse(rotation) * reference.direction;
-        const glm::dvec3 worldUp = glm::inverse(rotation) * reference.up;
-        if (source) {
-            checkEqual(worldDirection, glm::normalize(sun - position));
-        }
-        else {
-            checkEqual(reference.direction, glm::normalize(glm::dvec3(1.0)));
-        }
-        checkEqual(reference.up, glm::dvec3(0.0, 1.0, 0.0));
-
         for (const glm::mat4& view : viewportTransformations()) {
             camera.sgctInternal.setViewMatrix(view);
-            const Light light = lightInViewSpace(camera, position, source);
-            const glm::dmat3 viewToWorld = glm::inverse(glm::dmat3(view) * rotation);
+            const Light light = lightInMoleculeSpace(camera, transform, source);
             CHECK(glm::length(light.direction) == Catch::Approx(1.0));
-            checkEqual(viewToWorld * light.direction, worldDirection);
-            checkEqual(viewToWorld * light.up, worldUp);
+
+            const glm::dvec3 worldDirection = transform.rotation * light.direction;
+            if (source) {
+                checkEqual(worldDirection, glm::normalize(sun - transform.translation));
+            }
+            else {
+                checkEqual(
+                    worldToCamera * worldDirection,
+                    glm::normalize(glm::dvec3(1.0))
+                );
+            }
+            checkEqual(
+                worldToCamera * transform.rotation * light.up,
+                glm::dvec3(0.0, 1.0, 0.0)
+            );
         }
     }
 }
