@@ -1,0 +1,418 @@
+/*****************************************************************************************
+ *                                                                                       *
+ * OpenSpace                                                                             *
+ *                                                                                       *
+ * Copyright (c) 2014-2026                                                               *
+ *                                                                                       *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this  *
+ * software and associated documentation files (the "Software"), to deal in the Software *
+ * without restriction, including without limitation the rights to use, copy, modify,    *
+ * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to    *
+ * permit persons to whom the Software is furnished to do so, subject to the following   *
+ * conditions:                                                                           *
+ *                                                                                       *
+ * The above copyright notice and this permission notice shall be included in all copies *
+ * or substantial portions of the Software.                                              *
+ *                                                                                       *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,   *
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A         *
+ * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT    *
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF  *
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE  *
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
+ ****************************************************************************************/
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#ifdef OPENSPACE_MODULE_MOLECULE_ENABLED
+
+#include <modules/molecule/src/animation.h>
+#include <modules/molecule/src/coloring.h>
+#include <modules/molecule/src/lighting.h>
+#include <modules/molecule/src/molecularsystem.h>
+#include <openspace/camera/camera.h>
+#include <openspace/filesystem/filesystem.h>
+#include <openspace/misc/defer.h>
+#include <openspace/misc/exception.h>
+#include <openspace/util/threadpool.h>
+#include <core/md_allocator.h>
+#include <core/md_bitset.h>
+#include <md_filter.h>
+#include <algorithm>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <string>
+#include <string_view>
+
+using namespace openspace;
+using namespace molecule;
+
+namespace {
+    // Two glycines in chain A and a water molecule in chain B
+    constexpr std::string_view Structure =
+R"(ATOM      1  N   GLY A   1       0.000   0.000   0.000  1.00  0.00           N
+ATOM      2  CA  GLY A   1       1.458   0.000   0.000  1.00  0.00           C
+ATOM      3  C   GLY A   1       2.009   1.420   0.000  1.00  0.00           C
+ATOM      4  O   GLY A   1       1.251   2.390   0.000  1.00  0.00           O
+ATOM      5  N   GLY A   2       3.332   1.536   0.000  1.00  0.00           N
+ATOM      6  CA  GLY A   2       3.988   2.839   0.000  1.00  0.00           C
+ATOM      7  C   GLY A   2       5.504   2.693   0.000  1.00  0.00           C
+ATOM      8  O   GLY A   2       6.030   1.580   0.000  1.00  0.00           O
+TER
+HETATM    9  O   HOH B   3      20.000  20.000  20.000  1.00  0.00           O
+HETATM   10  H1  HOH B   3      20.957  20.000  20.000  1.00  0.00           H
+HETATM   11  H2  HOH B   3      19.760  20.927  20.000  1.00  0.00           H
+END
+)";
+    constexpr int NumAtoms = 11;
+    constexpr int NumFrames = 40;
+
+    // Each test uses its own folder, as mdlib stores an index next to the trajectories
+    std::filesystem::path testFolder(std::string_view name) {
+        std::filesystem::path folder = absPath("${TEMPORARY}/molecule") / name;
+        std::filesystem::remove_all(folder);
+        std::filesystem::create_directories(folder);
+        return folder;
+    }
+
+    std::filesystem::path writeStructure(const std::filesystem::path& folder) {
+        std::filesystem::path path = folder / "structure.pdb";
+        std::ofstream(path) << Structure;
+        return path;
+    }
+
+    // The x coordinate of all atoms is the index of the frame
+    std::filesystem::path writeTrajectory(const std::filesystem::path& folder,
+                                          int numAtoms)
+    {
+        std::filesystem::path path = folder / "trajectory.xyz";
+        std::ofstream file = std::ofstream(path);
+        for (int i = 0; i < NumFrames; i++) {
+            file << std::format("{}\nFrame {}\n", numAtoms, i);
+            for (int j = 0; j < numAtoms; j++) {
+                file << std::format("C {:.3f} {:.3f} 0.000\n", 1.f * i, 1.5f * j);
+            }
+        }
+        return path;
+    }
+
+    // The transformations of the viewports, as they are used for stereo and for domes
+    std::vector<glm::mat4> viewportTransformations() {
+        constexpr glm::vec3 X = glm::vec3(1.f, 0.f, 0.f);
+        constexpr glm::vec3 Y = glm::vec3(0.f, 1.f, 0.f);
+        const glm::mat4 left = glm::translate(glm::mat4(1.f), 0.0325f * X);
+        const glm::mat4 right = glm::translate(glm::mat4(1.f), -0.0325f * X);
+        std::vector<glm::mat4> result;
+        for (const glm::mat4& eye : { left, right }) {
+            result.push_back(eye);
+            result.push_back(glm::rotate(glm::mat4(1.f), glm::radians(45.f), Y) * eye);
+            result.push_back(glm::rotate(glm::mat4(1.f), glm::radians(-45.f), Y) * eye);
+            result.push_back(glm::rotate(glm::mat4(1.f), glm::radians(90.f), X) * eye);
+            result.push_back(glm::rotate(glm::mat4(1.f), glm::radians(-90.f), X) * eye);
+            result.push_back(glm::rotate(glm::mat4(1.f), glm::radians(180.f), Y) * eye);
+        }
+        return result;
+    }
+
+    void checkEqual(const glm::dvec3& a, const glm::dvec3& b) {
+        CHECK(glm::distance(a, b) < 1e-5);
+    }
+
+    size_t numSelectedAtoms(const MolecularSystem& system, std::string_view filter) {
+        const md_filter_context_t context = {
+            .sys = &system.system(),
+            .state = &system.initialState(),
+            .ir = nullptr,
+            .atoms = nullptr
+        };
+        md_bitset_t selection = {};
+        const md_filter_result_t result = md_filter(
+            &selection,
+            md_str_t { filter.data(), filter.size() },
+            &context,
+            md_get_heap_allocator()
+        );
+        const size_t count = md_bitset_count(selection);
+        md_bitset_free(&selection, md_get_heap_allocator());
+        CHECK(result.success);
+        return count;
+    }
+} // namespace
+
+TEST_CASE("Molecule: Time to frame without animation", "[molecule]") {
+    for (const AnimationRepeatMode mode : {
+            AnimationRepeatMode::PingPong,
+            AnimationRepeatMode::Wrap,
+            AnimationRepeatMode::Clamp
+        })
+    {
+        CHECK(timeToFrame(12.5, 0, mode) == 0.0);
+        CHECK(timeToFrame(12.5, 1, mode) == 0.0);
+        CHECK(timeToFrame(-12.5, 1, mode) == 0.0);
+        CHECK(upcomingFrames(1.0, 0.0, 10, mode).empty());
+        CHECK(upcomingFrames(1.0, 1.0, 0, mode).empty());
+    }
+}
+
+TEST_CASE("Molecule: Time to frame ping pong", "[molecule]") {
+    constexpr AnimationRepeatMode Mode = AnimationRepeatMode::PingPong;
+    CHECK(timeToFrame(0.0, 5, Mode) == Catch::Approx(0.0));
+    CHECK(timeToFrame(1.25, 5, Mode) == Catch::Approx(1.25));
+    CHECK(timeToFrame(4.0, 5, Mode) == Catch::Approx(4.0));
+    CHECK(timeToFrame(5.0, 5, Mode) == Catch::Approx(3.0));
+    CHECK(timeToFrame(8.0, 5, Mode) == Catch::Approx(0.0));
+    CHECK(timeToFrame(9.5, 5, Mode) == Catch::Approx(1.5));
+    CHECK(timeToFrame(-1.5, 5, Mode) == Catch::Approx(1.5));
+}
+
+TEST_CASE("Molecule: Time to frame wrap", "[molecule]") {
+    constexpr AnimationRepeatMode Mode = AnimationRepeatMode::Wrap;
+    CHECK(timeToFrame(1.25, 5, Mode) == Catch::Approx(1.25));
+    CHECK(timeToFrame(4.5, 5, Mode) == Catch::Approx(4.0));
+    CHECK(timeToFrame(5.0, 5, Mode) == Catch::Approx(0.0));
+    CHECK(timeToFrame(-1.5, 5, Mode) == Catch::Approx(3.5));
+}
+
+TEST_CASE("Molecule: Time to frame clamp", "[molecule]") {
+    constexpr AnimationRepeatMode Mode = AnimationRepeatMode::Clamp;
+    CHECK(timeToFrame(-1.5, 5, Mode) == Catch::Approx(0.0));
+    CHECK(timeToFrame(1.25, 5, Mode) == Catch::Approx(1.25));
+    CHECK(timeToFrame(100.0, 5, Mode) == Catch::Approx(4.0));
+}
+
+TEST_CASE("Molecule: Upcoming frames", "[molecule]") {
+    constexpr AnimationRepeatMode Clamp = AnimationRepeatMode::Clamp;
+    CHECK(upcomingFrames(2.5, 0.1, 100, Clamp) == std::vector<int64_t>{ 3, 4, 5, 6, 7 });
+    CHECK(
+        upcomingFrames(10.0, 5.0, 100, Clamp) ==
+        std::vector<int64_t>{ 15, 16, 20, 21, 25, 26, 30, 31 }
+    );
+    CHECK(upcomingFrames(98.5, 1.0, 100, Clamp) == std::vector<int64_t>{ 99 });
+    CHECK(upcomingFrames(3.0, -1.0, 100, Clamp) == std::vector<int64_t>{ 2, 3, 1, 0 });
+}
+
+TEST_CASE("Molecule: Load structure", "[molecule]") {
+    const std::filesystem::path file = writeStructure(testFolder("structure"));
+    const std::shared_ptr<MolecularSystem> system =
+        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+
+    CHECK(system->system().atom.count == NumAtoms);
+    CHECK(system->initialState().num_atoms == NumAtoms);
+    CHECK(system->initialState().xyz[1].x == Catch::Approx(1.458f));
+    CHECK(system->numFrames() == 0);
+
+    // The same file is only loaded once as long as it is in use
+    CHECK(MolecularSystem::load(file, std::nullopt, ApplyPbc::No) == system);
+}
+
+TEST_CASE("Molecule: Crystal cell", "[molecule]") {
+    const std::filesystem::path folder = testFolder("crystal");
+    const std::filesystem::path file = folder / "crystal.pdb";
+    std::ofstream(file) <<
+        "CRYST1   62.650   82.430   53.530  90.00  90.00  90.00 P 1           1\n" <<
+        Structure;
+
+    const std::shared_ptr<MolecularSystem> crystal =
+        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+    CHECK(crystal->initialState().unitcell.x == Catch::Approx(62.65));
+    CHECK(crystal->hasCrystalCell());
+
+    // With a trajectory, the cell is the one of the simulation
+    const std::shared_ptr<MolecularSystem> simulation = MolecularSystem::load(
+        file,
+        writeTrajectory(folder, NumAtoms),
+        ApplyPbc::No
+    );
+    CHECK(!simulation->hasCrystalCell());
+
+    const std::shared_ptr<MolecularSystem> noCell =
+        MolecularSystem::load(writeStructure(folder), std::nullopt, ApplyPbc::No);
+    CHECK(!noCell->hasCrystalCell());
+}
+
+TEST_CASE("Molecule: Periodic boundary", "[molecule]") {
+    const std::filesystem::path file = writeStructure(testFolder("boundary"));
+    const std::shared_ptr<MolecularSystem> system =
+        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+
+    // The oxygen atom of the water molecule, whose center is at 20.24 along the x axis
+    constexpr int Oxygen = 8;
+    md_system_state_t state = {};
+    state.alloc = md_get_heap_allocator();
+    REQUIRE(md_system_state_init(&state, NumAtoms));
+    defer { md_system_state_free(&state); };
+    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+
+    // Without a cell nothing changes
+    system->applyPeriodicBoundary(state);
+    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
+
+    // The molecule is split by the boundary, but its center is inside
+    state.unitcell = md_unitcell_from_extent(20.5, 30.0, 30.0);
+    system->applyPeriodicBoundary(state);
+    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
+    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
+    CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(19.76f));
+
+    // The center is outside, so that the molecule is moved as a whole
+    state.unitcell = md_unitcell_from_extent(20.1, 30.0, 30.0);
+    system->applyPeriodicBoundary(state);
+    CHECK(state.xyz[Oxygen].x == Catch::Approx(-0.1f));
+    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(0.857f));
+    CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(-0.34f));
+    CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
+}
+
+TEST_CASE("Molecule: Load from non-ASCII path", "[molecule]") {
+    const std::filesystem::path folder = testFolder("unicode") / u8"Norrk\u00F6ping";
+    std::filesystem::create_directories(folder);
+    const std::filesystem::path file = writeStructure(folder);
+    const std::shared_ptr<MolecularSystem> system =
+        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+    CHECK(system->system().atom.count == NumAtoms);
+}
+
+TEST_CASE("Molecule: Load trajectory", "[molecule]") {
+    const std::filesystem::path folder = testFolder("trajectory");
+    const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
+        writeStructure(folder),
+        writeTrajectory(folder, NumAtoms),
+        ApplyPbc::No
+    );
+    REQUIRE(system->numFrames() == NumFrames);
+
+    ThreadPool pool = ThreadPool(2);
+    system->prefetchFrames(std::vector<int64_t>{ 1, 2, 3, 4, 5, 6 }, pool);
+
+    // Twice, so that the second iteration gets the frames from the cache
+    for (int64_t i = 0; i < 2 * NumFrames; i++) {
+        const int64_t index = i % NumFrames;
+        const std::shared_ptr<const MolecularSystem::Frame> frame = system->frame(index);
+        REQUIRE(frame);
+        REQUIRE(frame->positions.size() >= NumAtoms);
+        CHECK(frame->positions[0].x == Catch::Approx(static_cast<float>(index)));
+        CHECK(frame->positions[10].y == Catch::Approx(15.f));
+    }
+}
+
+TEST_CASE("Molecule: Load errors", "[molecule]") {
+    const std::filesystem::path folder = testFolder("errors");
+    const std::filesystem::path structure = writeStructure(folder);
+
+    CHECK_THROWS_AS(
+        MolecularSystem::load(folder / "missing.pdb", std::nullopt, ApplyPbc::No),
+        RuntimeError
+    );
+    CHECK_THROWS_AS(
+        MolecularSystem::load(folder / "missing.abc", std::nullopt, ApplyPbc::No),
+        RuntimeError
+    );
+    CHECK_THROWS_AS(
+        MolecularSystem::load(structure, folder / "missing.xtc", ApplyPbc::No),
+        RuntimeError
+    );
+    CHECK_THROWS_AS(
+        MolecularSystem::load(
+            structure,
+            writeTrajectory(folder, NumAtoms - 1),
+            ApplyPbc::No
+        ),
+        RuntimeError
+    );
+}
+
+TEST_CASE("Molecule: Filters", "[molecule]") {
+    const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
+        writeStructure(testFolder("filters")),
+        std::nullopt,
+        ApplyPbc::No
+    );
+    CHECK(numSelectedAtoms(*system, "") == NumAtoms);
+    CHECK(numSelectedAtoms(*system, "all") == NumAtoms);
+    CHECK(numSelectedAtoms(*system, "resname('GLY')") == 8);
+    CHECK(numSelectedAtoms(*system, "water") == 3);
+    CHECK(numSelectedAtoms(*system, "not water") == 8);
+    CHECK(numSelectedAtoms(*system, "element('O')") == 3);
+}
+
+TEST_CASE("Molecule: Colors", "[molecule]") {
+    const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
+        writeStructure(testFolder("colors")),
+        std::nullopt,
+        ApplyPbc::No
+    );
+    auto colors = [&system](rep::Color color) {
+        return atomColors(
+            system->system(),
+            system->initialState(),
+            color,
+            glm::vec4(1.f, 0.f, 0.5f, 1.f)
+        );
+    };
+
+    const std::vector<uint32_t> uniform = colors(rep::Color::Uniform);
+    REQUIRE(uniform.size() == NumAtoms);
+    CHECK(uniform[0] == 0xFF8000FF);
+    CHECK(uniform[10] == 0xFF8000FF);
+
+    const std::vector<uint32_t> element = colors(rep::Color::Cpk);
+    CHECK(element[1] == element[2]);
+    CHECK(element[3] == element[8]);
+    CHECK(element[0] != element[1]);
+
+    const std::vector<uint32_t> atomIndex = colors(rep::Color::AtomIndex);
+    CHECK(atomIndex[0] != atomIndex[1]);
+
+    const std::vector<uint32_t> residueName = colors(rep::Color::ResId);
+    CHECK(residueName[0] == residueName[4]);
+    CHECK(residueName[0] != residueName[8]);
+
+    const std::vector<uint32_t> residueIndex = colors(rep::Color::ResIndex);
+    CHECK(residueIndex[0] == residueIndex[3]);
+    CHECK(residueIndex[0] != residueIndex[4]);
+
+    for (const rep::Color color : { rep::Color::ChainId, rep::Color::ChainIndex }) {
+        const std::vector<uint32_t> chain = colors(color);
+        CHECK(chain[0] == chain[7]);
+        CHECK(chain[0] != chain[8]);
+    }
+}
+
+TEST_CASE("Molecule: Light is the same in all viewports", "[molecule]") {
+    const glm::dvec3 position = glm::dvec3(1.0e11, 5.0, -2.0e10);
+    const glm::dvec3 sun = glm::dvec3(0.0);
+
+    Camera camera;
+    camera.setPosition(position + glm::dvec3(10.0, 20.0, 100.0));
+    camera.setRotation(glm::normalize(glm::dquat(0.8, 0.3, -0.4, 0.2)));
+    camera.setScaling(0.1f);
+
+    for (const glm::dvec3* source : { static_cast<const glm::dvec3*>(nullptr), &sun }) {
+        // The reference is a viewport that has the same orientation as the camera
+        camera.sgctInternal.setViewMatrix(glm::mat4(1.f));
+        const Light reference = lightInViewSpace(camera, position, source);
+        const glm::dmat3 rotation = glm::dmat3(camera.viewRotationMatrix());
+        const glm::dvec3 worldDirection = glm::inverse(rotation) * reference.direction;
+        const glm::dvec3 worldUp = glm::inverse(rotation) * reference.up;
+        if (source) {
+            checkEqual(worldDirection, glm::normalize(sun - position));
+        }
+        else {
+            checkEqual(reference.direction, glm::normalize(glm::dvec3(1.0)));
+        }
+        checkEqual(reference.up, glm::dvec3(0.0, 1.0, 0.0));
+
+        for (const glm::mat4& view : viewportTransformations()) {
+            camera.sgctInternal.setViewMatrix(view);
+            const Light light = lightInViewSpace(camera, position, source);
+            const glm::dmat3 viewToWorld = glm::inverse(glm::dmat3(view) * rotation);
+            CHECK(glm::length(light.direction) == Catch::Approx(1.0));
+            checkEqual(viewToWorld * light.direction, worldDirection);
+            checkEqual(viewToWorld * light.up, worldUp);
+        }
+    }
+}
+
+#endif // OPENSPACE_MODULE_MOLECULE_ENABLED

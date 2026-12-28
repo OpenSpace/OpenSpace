@@ -1,0 +1,48 @@
+diff --git a/src/gfx/md_gl_post.c b/src/gfx/md_gl_post.c
+index 43c3224..4abb6aa 100644
+--- a/src/gfx/md_gl_post.c
++++ b/src/gfx/md_gl_post.c
+@@ -651,11 +651,11 @@ static GLuint occlusion_program_use(const md_gl_post_t* post, const view_t* v, i
+ }
+ 
+ // Writes to one channel of the target
+-static GLuint estimator_use(const md_gl_post_t* post, const view_t* v, int program, int channel, GLuint normal, float r_min, float reach, int frame) {
++static GLuint estimator_use(const md_gl_post_t* post, const view_t* v, int program, int channel, GLuint normal, float r_min, float reach, int height, int frame) {
+     glColorMask(channel == 0, channel == 1, false, false);
+     const GLuint p = occlusion_program_use(post, v, program, TEXTURES(post->depth, normal));
+     set_float(p, "u_r_min", r_min);
+-    set_float(p, "u_r_max", MD_MAX(reach * (float)v->height, 2.0f * r_min));
++    set_float(p, "u_r_max", MD_MAX(reach * (float)(height > 0 ? height : v->height), 2.0f * r_min));
+     set_int  (p, "u_frame", frame);
+     return p;
+ }
+@@ -689,14 +689,14 @@ static GLuint occlusion(md_gl_post_t* post, const view_t* v, const md_gl_gbuffer
+     }
+     if (ao) {
+         md_gl_section_push("AO");
+-        const GLuint p = estimator_use(post, v, ao_program, 0, g->normal, AO_R_MIN, AO_REACH, frame);
++        const GLuint p = estimator_use(post, v, ao_program, 0, g->normal, AO_R_MIN, AO_REACH, settings->occlusion.view_height, frame);
+         set_float(p, "u_intensity", MD_MAX(settings->occlusion.ao.intensity, 0.0f));
+         draw();
+         md_gl_section_pop();
+     }
+     if (shadow) {
+         md_gl_section_push("Shadow");
+-        const GLuint p = estimator_use(post, v, PROGRAM_SHADOW, 1, g->normal, SHADOW_R_MIN, SHADOW_REACH, frame);
++        const GLuint p = estimator_use(post, v, PROGRAM_SHADOW, 1, g->normal, SHADOW_R_MIN, SHADOW_REACH, settings->occlusion.view_height, frame);
+         md_float3_t light_dir = key_light_dir(&settings->shading);
+         light_dir.z = -light_dir.z;     // The view space of the passes has z into the screen
+         set_vec3 (p, "u_light_dir",    &light_dir, 1);
+diff --git a/src/gfx/md_gl_post.h b/src/gfx/md_gl_post.h
+index 36b6669..da9f6c1 100644
+--- a/src/gfx/md_gl_post.h
++++ b/src/gfx/md_gl_post.h
+@@ -149,6 +149,8 @@ typedef struct md_gl_post_settings_t {
+     // viewport.
+     struct {
+         bool temporal;              // They accumulate over frames, else they have a fixed sample pattern
++        int  view_height;           // That of the view they reach a fraction of, in pixels, where the image is not all of it but a part, or
++                                    // goes past its edges. 0: that of the image
+         struct {
+             bool  enabled;
+             float softness;         // The angular radius of the light in degrees: how shadows soften with distance

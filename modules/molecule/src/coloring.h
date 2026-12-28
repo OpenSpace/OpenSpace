@@ -25,22 +25,27 @@
 #ifndef __OPENSPACE_MODULE_MOLECULE___COLORING___H__
 #define __OPENSPACE_MODULE_MOLECULE___COLORING___H__
 
-#include <stdint.h>
+#include <modules/molecule/src/def.h>
+#include <openspace/glm.h>
+#include <cstdint>
+#include <vector>
 
-struct md_bitfield_t;
-struct md_molecule_t;
+struct md_system_state_t;
+struct md_system_t;
 
 namespace molecule {
 
-void uniform(uint32_t* colors, int64_t count, uint32_t rgba,
-    const md_bitfield_t* mask = nullptr);
-void cpk(uint32_t* colors, int64_t count, const md_molecule_t& mol);
-void idx(uint32_t* colors, int64_t count, const md_molecule_t&);
-void residueId(uint32_t* colors, int64_t count, const md_molecule_t& mol);
-void residueIndex(uint32_t* colors, int64_t count, const md_molecule_t& mol);
-void chainId(uint32_t* colors, int64_t count, const md_molecule_t& mol);
-void chainIndex(uint32_t* colors, int64_t count, const md_molecule_t& mol);
-void secondaryStructure(uint32_t* colors, int64_t count, const md_molecule_t& mol);
+/**
+ * Returns a color for each atom of the \p system, with 8 bits per channel and the red
+ * channel in the lowest bits.
+ *
+ * \param system The system that contains the atoms
+ * \param state The current state of the system, which provides the secondary structure
+ * \param color How the colors are chosen
+ * \param uniformColor The color that is used for rep::Color::Uniform
+ */
+std::vector<uint32_t> atomColors(const md_system_t& system,
+    const md_system_state_t& state, rep::Color color, const glm::vec4& uniformColor);
 
 } // namespace molecule
 

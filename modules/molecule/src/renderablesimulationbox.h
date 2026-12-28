@@ -27,25 +27,29 @@
 
 #include <openspace/rendering/renderable.h>
 
+#include <modules/molecule/src/animatedmolecule.h>
+#include <modules/molecule/src/representation.h>
 #include <openspace/opengl/uniformcache.h>
 #include <openspace/properties/misc/listproperty.h>
 #include <openspace/properties/misc/optionproperty.h>
 #include <openspace/properties/misc/selectionproperty.h>
 #include <openspace/properties/vector/dvec3property.h>
 #include <openspace/properties/vector/vec4property.h>
-#include <md_gl.h>
-#include <md_molecule.h>
-#include <md_trajectory.h>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace openspace {
 
 class RenderableSimulationBox : public Renderable {
 public:
     explicit RenderableSimulationBox(const Dictionary& dictionary);
-    ~RenderableSimulationBox() override;
+    ~RenderableSimulationBox() override = default;
 
     void initializeGL() override;
     void deinitializeGL() override;
+
     void update(const UpdateData& data) override;
     void render(const RenderData& data, RendererTasks& tasks) override;
 
@@ -53,35 +57,28 @@ public:
 
 private:
     struct Molecules {
+        struct State {
+            glm::dvec3 position = glm::dvec3(0.0);
+            double angle = 0.0;
+            /// The direction of the movement, whose length is the linear velocity
+            glm::dvec3 direction = glm::dvec3(0.0);
+            /// The rotation axis, whose length is the angular velocity
+            glm::dvec3 rotationAxis = glm::dvec3(0.0);
+        };
+
         std::filesystem::path moleculeFile;
         std::optional<std::filesystem::path> trajectoryFile;
-        std::optional<int> count;
+        std::vector<State> states;
 
-        struct Data {
-            struct State {
-                glm::dvec3 position;
-                double angle;
-                // moving direction where magnitude is linear velocity
-                glm::dvec3 direction;
-                // rotation axis where magnitude is angular velocity
-                glm::dvec3 rotationAxis;
-            };
-
-            std::vector<State> states;
-            md_molecule_t molecule = {};
-            const md_trajectory_i* trajectory = nullptr;
-            md_gl_representation_t drawRep = {};
-            md_gl_molecule_t drawMol = {};
-        };
-        Data data;
+        molecule::AnimatedMolecule molecule;
+        molecule::Representation representation;
     };
 
-    void updateSimulation(Molecules::Data& mol, double dt);
+    void updateSimulation(Molecules& mol, double dt);
+    void renderCircle(const RenderData& data, const Camera& camera, double scale,
+        double distance);
 
-    void initMolecule(Molecules::Data& mol, std::filesystem::path molFile,
-        std::filesystem::path trajFile);
-    void freeMolecule(Molecules::Data& mol);
-
+    /// Whether the molecules were visible in any viewport since the last update
     bool _renderableInView = true;
 
     struct {
@@ -90,7 +87,6 @@ private:
             strokeColor, opacity) uniforms;
         GLuint vao = 0;
     } _billboard;
-
 
     std::vector<Molecules> _molecules;
 
@@ -105,6 +101,7 @@ private:
     FloatProperty _collisionRadius;
     StringProperty _filter;
 
+    StringProperty _lightSourceNode;
     Vec4Property  _circleColor;
     FloatProperty _circleWidth;
     FloatProperty _circleFalloff;

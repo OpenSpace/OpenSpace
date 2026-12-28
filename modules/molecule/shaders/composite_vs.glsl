@@ -22,33 +22,15 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_MODULE_MOLECULE___LOADER___H__
-#define __OPENSPACE_MODULE_MOLECULE___LOADER___H__
+#version 460 core
 
-#include <core/md_str.h>
-#include <filesystem>
+const vec2 Positions[3] = vec2[](
+  vec2(-1.0, -1.0),
+  vec2(3.0, -1.0),
+  vec2(-1.0, 3.0)
+);
 
-struct md_allocator_i;
-struct md_molecule_t;
-struct md_molecule_api;
-struct md_trajectory_i;
-struct md_trajectory_api;
-struct md_bitfield_t;
 
-namespace molecule {
-
-md_molecule_api* moleculeApi(std::filesystem::path filename);
-
-md_trajectory_api* trajectoryApi(std::filesystem::path filename);
-
-md_trajectory_i* openFile(std::filesystem::path filename, const md_molecule_t* mol,
-    md_allocator_i* alloc, bool deperiodize_on_load);
-bool close(md_trajectory_i* traj);
-
-bool setRecenterTarget(md_trajectory_i* traj, const md_bitfield_t* atom_mask);
-bool clearCache(md_trajectory_i* traj);
-int64_t numCacheFrames(md_trajectory_i* traj);
-
-} // namespace molecule
-
-#endif // __OPENSPACE_MODULE_MOLECULE___LOADER___H__
+void main() {
+  gl_Position = vec4(Positions[gl_VertexID], 0.0, 1.0);
+}

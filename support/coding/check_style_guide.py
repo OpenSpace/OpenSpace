@@ -618,7 +618,6 @@ check_files(
   [
     basePath + 'modules/**/ext/**/*.h',
     basePath + 'modules/**/node_modules/**/*.h',
-    basePath + 'modules/molecule/shaders/**/*.h',
     basePath + 'modules/solarbrowsing/util/format_defs.h',
     basePath + 'modules/webbrowser/resource.h'
   ],

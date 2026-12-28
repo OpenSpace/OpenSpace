@@ -1,0 +1,108 @@
+diff --git a/src/gfx/md_gl_post.c b/src/gfx/md_gl_post.c
+index 1d1dc11..43c3224 100644
+--- a/src/gfx/md_gl_post.c
++++ b/src/gfx/md_gl_post.c
+@@ -550,12 +550,22 @@ md_gl_lighting_t md_gl_lighting(md_gl_shading_mode_t mode) {
+     };
+ }
+ 
++static md_float3_t direction_or(md_float3_t dir, md_float3_t def) {
++    return md_float3_dot(dir, dir) > 0.0f ? md_float3_normalize(dir) : def;
++}
++
++static md_float3_t key_light_dir(const md_gl_shading_t* s) {
++    return direction_or(s->light_dir, md_gl_lighting(s->mode).light_dir);
++}
++
+ // The G-buffer lit: the visibilities are applied to the light they are of, that of the surroundings and that of the key light.
+ // What was traced takes the place of either by its share (md_gl_post_input_t)
+ static void compose(md_gl_post_t* post, const view_t* v, const md_gl_post_input_t* in, const md_gl_shading_t* s, GLuint visibility, GLuint dst) {
+     const md_gl_gbuffer_t* g = in->gbuffer;
+     md_gl_section_push("Compose");
+     const md_gl_lighting_t light = md_gl_lighting(s->mode);
++    const md_float3_t light_dir = key_light_dir(s);
++    const md_float3_t up = direction_or(s->up, (md_float3_t){0.0f, 1.0f, 0.0f});
+     const float env = MD_MAX(s->environment, 0.0f);
+     const md_float3_t sky    = md_float3_mul1(light.sky_radiance, env);
+     const md_float3_t ground = md_float3_mul1(light.ground_radiance, env);
+@@ -568,7 +578,8 @@ static void compose(md_gl_post_t* post, const view_t* v, const md_gl_post_input_
+     set_vec2 (p, "u_inv_viewport",    1.0f / (float)v->width, 1.0f / (float)v->height);
+     set_float(p, "u_linear_colors",   s->colors == MD_GL_COLORS_LINEAR ? 1.0f : 0.0f);
+     set_float(p, "u_light_strength",  MD_MAX(s->light, 0.0f));
+-    set_vec3 (p, "u_light_dir",       &light.light_dir, 1);
++    set_vec3 (p, "u_light_dir",       &light_dir, 1);
++    set_vec3 (p, "u_up",              &up, 1);
+     set_vec3 (p, "u_dir_radiance",    &light.light_irradiance, 1);
+     set_vec3 (p, "u_sky_radiance",    &sky, 1);
+     set_vec3 (p, "u_ground_radiance", &ground, 1);
+@@ -686,7 +697,7 @@ static GLuint occlusion(md_gl_post_t* post, const view_t* v, const md_gl_gbuffer
+     if (shadow) {
+         md_gl_section_push("Shadow");
+         const GLuint p = estimator_use(post, v, PROGRAM_SHADOW, 1, g->normal, SHADOW_R_MIN, SHADOW_REACH, frame);
+-        md_float3_t light_dir = md_gl_lighting(settings->shading.mode).light_dir;
++        md_float3_t light_dir = key_light_dir(&settings->shading);
+         light_dir.z = -light_dir.z;     // The view space of the passes has z into the screen
+         set_vec3 (p, "u_light_dir",    &light_dir, 1);
+         set_float(p, "u_light_radius", MD_MAX((float)MD_DEG_TO_RAD(settings->occlusion.shadow.softness), 1.0e-3f));
+diff --git a/src/gfx/md_gl_post.h b/src/gfx/md_gl_post.h
+index 0c8cec4..36b6669 100644
+--- a/src/gfx/md_gl_post.h
++++ b/src/gfx/md_gl_post.h
+@@ -59,6 +59,11 @@ typedef struct md_gl_shading_t {
+     float environment;      // The light from the surroundings, relative to md_gl_lighting:                       physical
+     float ambient;          // The fraction of the color left on the side facing away from the light:              basic
+     float specular;         // Of the white highlight, 0 for none:                                                 basic
++
++    // Where the lights are, in view space. Zero is that of md_gl_lighting, which moves with the camera. An image that is made of
++    // several views (the faces of a cube map for a dome) gives each the same directions, rotated into its view
++    md_float3_t light_dir;  // Toward the key light, any length
++    md_float3_t up;         // Toward the sky, any length:                                                          physical
+ } md_gl_shading_t;
+ 
+ // The lights of a mode, in view space: they move with the camera.
+diff --git a/src/shaders/post/compose.frag b/src/shaders/post/compose.frag
+index 58d41f2..20de81d 100644
+--- a/src/shaders/post/compose.frag
++++ b/src/shaders/post/compose.frag
+@@ -1,11 +1,12 @@
+ uniform vec4  u_proj_info;
+ uniform float u_linear_colors;      // 1: the colours are linear reflectances (MD_GL_COLORS_LINEAR), 0: sRGB
+ uniform float u_light_strength;     // of the directional light, relative to u_dir_radiance (and to the basic light)
+-uniform vec3  u_sky_radiance;       // the environment above the horizon of the view (y > 0)
++uniform vec3  u_sky_radiance;       // the environment above the horizon
+ uniform float u_roughness;
+ uniform vec3  u_dir_radiance;       // the key light: irradiance at normal incidence
+ uniform float u_F0;
+ uniform vec3  u_light_dir;          // toward the key light
++uniform vec3  u_up;                 // toward the sky
+ uniform float u_basic;              // 1: shade_basic (MD_GL_SHADING_BASIC), 0: shade
+ uniform vec3  u_ground_radiance;    // the environment below the horizon
+ uniform float u_basic_ambient;
+@@ -63,9 +64,9 @@ vec3 srgb_to_linear(vec3 c) {
+ // -----------------------------------------------------------------------------
+ // Physically based shading: a simplified Cook-Torrance model (GGX, Smith-Schlick, Schlick Fresnel) of a
+ // dielectric whose albedo is the colour, decoded from sRGB to linear. Lit by a key light and an environment
+-// of two uniform hemispheres split at the horizon of the view, the sky above and the ground below:
++// of two uniform hemispheres split at the horizon, the sky above and the ground below:
+ //  - the key light: diffuse k (1 - F) albedo / pi * E N.L (k: diffuse_share), specular D G F / (4 N.V N.L) * E N.L
+-//  - the environment, diffuse: the exact irradiance of the two hemispheres, pi * mix(ground, sky, (1 + N.y) / 2)
++//  - the environment, diffuse: the exact irradiance of the two hemispheres, pi * mix(ground, sky, (1 + N.up) / 2)
+ //  - the environment, specular: the radiance about the reflected direction, the horizon blurred by the
+ //    roughness, times the directional albedo of the specular lobe (the split sum, from Karis' analytic fit).
+ //    That albedo is what the surface reflects of its surroundings, so it also takes its share off the diffuse.
+@@ -121,13 +122,13 @@ vec2 EnvBRDFApprox(float NdotV, float roughness) {
+ 
+ // The irradiance of the environment over pi
+ vec3 environment_irradiance(vec3 N) {
+-    return mix(u_ground_radiance, u_sky_radiance, 0.5 + 0.5 * N.y);
++    return mix(u_ground_radiance, u_sky_radiance, 0.5 + 0.5 * dot(N, u_up));
+ }
+ 
+ // The radiance of the environment about the direction R, as seen through a lobe of the roughness
+ vec3 environment_radiance(vec3 R, float roughness) {
+     float w = 0.1 + roughness;
+-    return mix(u_ground_radiance, u_sky_radiance, smoothstep(-w, w, R.y));
++    return mix(u_ground_radiance, u_sky_radiance, smoothstep(-w, w, dot(R, u_up)));
+ }
+ 
+ // Each light has its own visibility. The ambient occlusion is the visibility of the environment, so it applies to the

@@ -25,78 +25,41 @@
 #include <modules/molecule/src/renderablemolecule.h>
 
 #include <modules/molecule/moleculemodule.h>
-#include <modules/molecule/src/cache.h>
-#include <modules/molecule/src/util.h>
+#include <modules/molecule/src/animation.h>
+#include <modules/molecule/src/lighting.h>
+#include <modules/molecule/src/moleculerenderer.h>
+#include <modules/molecule/src/molecularsystem.h>
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/globals.h>
 #include <openspace/engine/moduleengine.h>
 #include <openspace/glm.h>
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
-#include <openspace/opengl/gl.h>
-#include <openspace/opengl/openglstatecache.h>
-#include <openspace/rendering/renderengine.h>
+#include <openspace/query/query.h>
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
-#include <md_filter.h>
-#include <md_util.h>
-#include <type_traits>
+#include <core/md_allocator.h>
+#include <core/md_array.h>
+#include <algorithm>
+#include <format>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace {
     using namespace openspace;
 
     constexpr std::string_view _loggerCat = "RenderableMolecule";
 
-    enum class AnimationRepeatMode {
-        PingPong,
-        Wrap,
-        Clamp
-    };
+    using molecule::AnimationRepeatMode;
 
-    void computeMask(md_bitfield_t& mask, std::string_view filter,
-                     const md_molecule_t& mol, bool& isDynamic)
-    {
-        if (!filter.empty() && filter != "all") {
-            str_t str = { filter.data(), static_cast<int64_t>(filter.length()) };
-            std::array<char, 1024> buf = { '\0' };
+    // The molecules are not shown if they are further away than this
+    constexpr double MaxDistance = 10000.0;
 
-            const bool success = md_filter(
-                &mask,
-                str,
-                &mol,
-                nullptr,
-                &isDynamic,
-                buf.data(),
-                static_cast<int>(buf.size())
-            );
-            if (success) {
-                return;
-            }
-            LERROR(std::format("Invalid filter expression '{}': {}", filter, buf.data()));
-        }
-        md_bitfield_clear(&mask);
-        md_bitfield_set_range(&mask, 0, mol.atom.count);
-    }
-
-    double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode) {
-        double frame = 0;
-        const double lastFrame = numFrames - 1.0;
-        switch (mode) {
-            case AnimationRepeatMode::PingPong:
-                frame = std::fmod(time, 2.0 * lastFrame);
-                if (frame > lastFrame) {
-                    frame = 2.0 * lastFrame - frame;
-                }
-                break;
-            case AnimationRepeatMode::Wrap:
-                frame = std::fmod(time, numFrames);
-                break;
-            case AnimationRepeatMode::Clamp:
-                frame = std::clamp(time, 0.0, lastFrame - 1.0);
-                break;
-        }
-        return frame;
-    }
+    // The scale of the view space in which the molecules are rendered. This only has an
+    // influence on the separation of the eyes in stereoscopic rendering
+    constexpr float ViewScale = 0.1f;
 
     constexpr StringPropertyInfo MoleculeFileInfo = {
         .identifier = "MoleculeFile",
@@ -115,15 +78,13 @@ namespace {
         .isReadOnly = IsReadOnly::Yes
     };
 
-    constexpr BoolPropertyInfo CoarseGrainedInfo = {
-        .identifier = "CoarseGrained",
-        .name = "Coarse grained",
-        .description = "Enable if the dataset should be interpreted as coarse grained.",
-        .visibility = Visibility::AdvancedUser,
-        .isReadOnly = IsReadOnly::Yes,
-        .defaults = {
-            .value = false
-        }
+    constexpr StringPropertyInfo LightSourceNodeInfo = {
+        .identifier = "LightSourceNode",
+        .name = "Light source",
+        .description = "The identifier of the scene graph node, for example the Sun, "
+            "that illuminates the molecule. If not specified, the light is attached to "
+            "the camera and comes from its upper right.",
+        .visibility = Visibility::AdvancedUser
     };
 
     constexpr BoolPropertyInfo ApplyPbcOnLoadInfo = {
@@ -240,9 +201,10 @@ namespace {
     // and specify individual settings per representation, including the ability to filter
     // using ViaMD's powerful filtering scripting language.
     //
-    // The current implementation supports the loading of "PDB", "Gromacs", "XYZ", "XMOL",
-    // and "ARC" files for the molecular structure and "PDB", "XTC", "TRR", "XYZ", "XMOL",
-    // and "ARC" files for the optional trajectories.
+    // The current implementation supports the loading of "PDB", "mmCIF", "Gromacs",
+    // "XYZ", "XMOL", "ARC", and "LAMMPS" files for the molecular structure and "PDB",
+    // "XTC", "TRR", "DCD", "XYZ", "XMOL", "ARC", and "LAMMPS" files for the optional
+    // trajectories. Coarse grained structures are detected automatically.
     //
     // If no trajectory file is provided only the structural information is shown.
     struct [[codegen::Dictionary(RenderableMolecule)]] Parameters {
@@ -250,8 +212,6 @@ namespace {
 
         std::optional<std::filesystem::path> trajectoryFile
             [[codegen::Info(TrajectoryFileInfo)]];
-
-        std::optional<bool> coarseGrained [[codegen::Info(CoarseGrainedInfo)]];
 
         // This is a representation of a molecular dataset. Each representation is
         // rendered independently and can contain different rendering and filtering
@@ -305,6 +265,8 @@ namespace {
         // individually.
         std::optional<std::vector<Representation>> representations;
 
+        std::optional<std::string> lightSourceNode [[codegen::Info(LightSourceNodeInfo)]];
+
         std::optional<bool> applyPbcOnLoad [[codegen::Info(ApplyPbcOnLoadInfo)]];
 
         std::optional<bool> applyPbcPerFrame [[codegen::Info(ApplyPbcPerFrameInfo)]];
@@ -341,7 +303,7 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     , _repProps({ "Representations" })
     , _moleculeFile(MoleculeFileInfo)
     , _trajectoryFile(TrajectoryFileInfo)
-    , _coarseGrained(CoarseGrainedInfo)
+    , _lightSourceNode(LightSourceNodeInfo)
     , _applyPbcOnLoad(ApplyPbcOnLoadInfo)
     , _applyPbcPerFrame(ApplyPbcPerFrameInfo)
     , _animationBaseScale(AnimationBaseScaleInfo)
@@ -360,8 +322,16 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     }
     addProperty(_trajectoryFile);
 
-    _coarseGrained = p.coarseGrained.value_or(_coarseGrained);
-    addProperty(_coarseGrained);
+    _lightSourceNode.onChange([this]() {
+        const std::string& node = _lightSourceNode;
+        if (!node.empty() && !sceneGraphNode(node)) {
+            LWARNING(std::format(
+                "Could not find node '{}' as illumination for '{}'", node, identifier()
+            ));
+        }
+    });
+    _lightSourceNode = p.lightSourceNode.value_or(_lightSourceNode);
+    addProperty(_lightSourceNode);
 
     _applyPbcOnLoad = p.applyPbcOnLoad.value_or(_applyPbcOnLoad);
     addProperty(_applyPbcOnLoad);
@@ -385,7 +355,6 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
 
         auto r = std::make_unique<Representation>(
             _repProps.propertySubOwners().size(),
-            _molecule,
             rep.enabled.value_or(true),
             codegen::map<molecule::rep::Type>(*rep.type),
             codegen::map<molecule::rep::Color>(rep.color.value()),
@@ -423,26 +392,32 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     addProperty(_animationRepeatMode);
 }
 
-RenderableMolecule::~RenderableMolecule() {}
-
 void RenderableMolecule::initializeGL() {
-    global::moduleEngine->module<MoleculeModule>()->initializeShaders();
-    initMolecule(_moleculeFile, _trajectoryFile);
+    ZoneScoped;
+
+    // mdlib loads its OpenGL functions when the renderer is created, which has to happen
+    // before the molecule creates any buffers
+    global::moduleEngine->module<MoleculeModule>()->renderer();
+
+    const std::string trajectoryFile = _trajectoryFile;
+    _molecule.initialize(
+        molecule::MolecularSystem::load(
+            _moleculeFile.value(),
+            trajectoryFile.empty() ?
+                std::nullopt :
+                std::optional<std::filesystem::path>(trajectoryFile),
+            molecule::ApplyPbc(_applyPbcOnLoad)
+        )
+    );
+
+    setBoundingSphere(_molecule.radius() * 2.0);
 }
 
 void RenderableMolecule::deinitializeGL() {
-    global::moduleEngine->module<MoleculeModule>()->deinitializeShaders();
-
     for (const std::unique_ptr<Representation>& rep : _repData) {
-        md_gl_representation_free(&rep->glRep);
+        rep->data.deinitialize();
     }
-
-    md_gl_molecule_free(&_glMolecule);
-    md_molecule_free(&_molecule, default_allocator);
-
-    _molecule = {};
-    _trajectory = nullptr;
-    _glMolecule = {};
+    _molecule.deinitialize();
 }
 
 void RenderableMolecule::update(const UpdateData& data) {
@@ -450,301 +425,112 @@ void RenderableMolecule::update(const UpdateData& data) {
     if (!_renderableInView) {
         return;
     }
-
     _renderableInView = false;
 
-    // Update animation
-    if (_trajectory) {
-        updateTrajectoryFrame(data);
+    const bool hasMoved = updateTrajectoryFrame(data);
+    for (const std::unique_ptr<Representation>& rep : _repData) {
+        if (rep->enabled) {
+            rep->data.update(_molecule, molecule::HasMoved(hasMoved));
+        }
     }
 }
 
 void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
     ZoneScoped;
 
-    // Compute distance from camera to molecule
-    const glm::dvec3 frwd = data.modelTransform.translation - data.camera.position();
-    const glm::dvec3 dir = data.camera.viewDirectionWorldSpace();
-    // "Signed" distance from camera to object
-    const double distance = glm::length(frwd) * sign(glm::dot(dir, frwd));
-
-    // `distance` < 0 means behind the camera, 10000 is arbitrary
-    if (distance < 0.0 || distance > 10000.0) {
+    const double distance = glm::distance(
+        data.modelTransform.translation,
+        data.camera.position()
+    );
+    if (distance > MaxDistance) {
         return;
     }
 
+    Camera camera = data.camera;
+    camera.setScaling(ViewScale);
+
+    double extent = 0.0;
+    for (const std::unique_ptr<Representation>& rep : _repData) {
+        if (rep->enabled) {
+            extent = std::max(extent, rep->data.extent(_molecule));
+        }
+    }
+
+    // The scale of a molecule has to be the same along all axes
+    const double scale = glm::compMax(data.modelTransform.scale);
+    const molecule::MoleculeRenderer::View view = {
+        .modelView = camera.combinedViewMatrix() *
+            glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
+            glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
+            glm::dmat4(data.modelTransform.rotation) *
+            glm::translate(glm::dmat4(1.0), -_molecule.cellCenter()),
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
+        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale),
+        .center = _molecule.center(),
+        .radius = _molecule.radius() + extent,
+        .light = molecule::lightInViewSpace(
+            camera,
+            data.modelTransform.translation,
+            _lightSourceNode.value()
+        )
+    };
+    if (!molecule::MoleculeRenderer::isVisible(view)) {
+        return;
+    }
     _renderableInView = true;
 
-    // Because the molecule is small, a scaling of the view matrix causes the molecule to
-    // be moved out of view in clip space. Resetting the scaling for the molecule is fine
-    // for now. This will have an impact on stereoscopic depth though
-    Camera camCopy = data.camera;
-    camCopy.setScaling(0.1f);
+    const md_temp_scope_t memory = md_temp_begin();
+    defer { md_temp_end(memory); };
 
-    const glm::mat4 viewMatrix =
-        camCopy.combinedViewMatrix() *
-        glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
-        glm::scale(glm::dmat4(1.0), data.modelTransform.scale) *
-        glm::dmat4(data.modelTransform.rotation);
-    const glm::mat4 projMatrix = glm::dmat4(camCopy.sgctInternal.projectionMatrix());
-
-    // Center the molecule with respect to its cell
-    const vec3_t trans = _molecule.cell.basis * vec3_set1(0.5f);
-    const mat4_t modelMat = mat4_translate(-trans.x, -trans.y, -trans.z);
-
-    std::vector<md_gl_draw_op_t> drawOps;
-    drawOps.reserve(_repData.size());
-
-    if (_molecule.atom.count > 0) {
-        for (const std::unique_ptr<Representation>& rep : _repData) {
-            if (rep->enabled) {
-                drawOps.emplace_back(&rep->glRep, &modelMat[0][0]);
-            }
-        }
-    }
-
-    const md_gl_draw_args_t args = {
-        .shaders = &global::moduleEngine->module<MoleculeModule>()->shaders(),
-        .draw_operations = { static_cast<uint32_t>(drawOps.size()), drawOps.data() },
-        .view_transform = {
-            glm::value_ptr(viewMatrix),
-            glm::value_ptr(projMatrix),
-            nullptr,
-            nullptr
-        },
-        .options = 0
-    };
-
-    GLint lastFbo;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &lastFbo);
-
-    GLint lastDrawBufferCount = 0;
-    std::array<GLenum, 8> lastDrawBuffers;
-    for (int i = 0; i < static_cast<int>(lastDrawBuffers.size()); i++) {
-        GLint drawBuf;
-        glGetIntegerv(GL_DRAW_BUFFER0 + i, &drawBuf);
-        if (!drawBuf) {
-            break;
-        }
-        lastDrawBuffers[lastDrawBufferCount] = static_cast<GLenum>(drawBuf);
-        lastDrawBufferCount++;
-    }
-
-    GLuint fbo = global::moduleEngine->module<MoleculeModule>()->fbo();
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    const GLenum bufs[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
-    glDrawBuffers(2, bufs);
-
-    // The post-processing expects the image at the origin of the molecule framebuffer,
-    // but the current viewport might be offset, for example for the right eye of a
-    // side-by-side stereo window
-    std::array<GLint, 4> viewport;
-    glGetIntegerv(GL_VIEWPORT, viewport.data());
-    glViewport(0, 0, viewport[2], viewport[3]);
-
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    // The molecule framebuffer uses the standard depth, not the reversed one of the
-    // scene. The scope limits the standard convention to this block
-    {
-        const opengl::DepthConventionScope standardDepth = opengl::DepthConventionScope(
-            opengl::DepthConvention::Standard
-        );
-        molecule::draw(args);
-    }
-
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, lastFbo);
-    glDrawBuffers(lastDrawBufferCount, lastDrawBuffers.data());
-    global::renderEngine->openglStateCache().resetViewportState();
-}
-
-void RenderableMolecule::initMolecule(std::string_view molFile, std::string_view trajFile)
-{
-    ZoneScoped;
-
-    LDEBUG(std::format("Loading molecule file '{}'", molFile));
-
-    const md_molecule_t* molecule = molecule::loadMolecule(molFile, _coarseGrained);
-    if (!molecule) {
-        throw RuntimeError("Failed to initialize molecule: Failed to load file");
-    }
-
-    // We deep copy the contents, so we can freely modify the fields (coordinates etc)
-    md_molecule_copy(&_molecule, molecule, default_allocator);
-    md_gl_molecule_init(&_glMolecule, &_molecule);
-
-    // Update representations
+    md_gl_batch_t* batches = nullptr;
     for (const std::unique_ptr<Representation>& rep : _repData) {
-        md_gl_representation_free(&rep->glRep);
-
-        rep->glRep = { 0 };
-        md_gl_representation_init(&rep->glRep, &_glMolecule);
-
         if (rep->enabled) {
-            using namespace molecule;
-
-            computeMask(rep->mask, rep->filter, _molecule, rep->isDynamic);
-
-            rep::Type type = static_cast<rep::Type>(rep->type.value());
-            rep::Color color = static_cast<rep::Color>(rep->color.value());
-            updateRepType(rep->glRep, type, rep->scale);
-            updateRepColor(
-                rep->glRep,
+            rep->data.addBatches(
+                &batches,
                 _molecule,
-                color,
-                rep->mask,
-                rep->uniformColor
+                {},
+                md_temp_allocator(memory)
             );
         }
     }
 
-    vec3_t aabbMin;
-    vec3_t aabbMax;
-    md_util_compute_aabb_xyzr(
-        &aabbMin,
-        &aabbMax,
-        _molecule.atom.x,
-        _molecule.atom.y,
-        _molecule.atom.z,
-        _molecule.atom.radius,
-        _molecule.atom.count
+    MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
+    mod->renderer().render(
+        std::span(batches, md_array_size(batches)),
+        view,
+        opacity(),
+        mod->renderSettings()
     );
-    _radius = vec3_distance(aabbMin, aabbMax) * 0.5f;
-    setBoundingSphere(_radius * 2.f);
-
-    if (!trajFile.empty()) {
-        LDEBUG(std::format("Loading trajectory file '{}'", trajFile));
-        _trajectory = molecule::loadTrajectory(trajFile, molecule, _applyPbcOnLoad);
-    }
 }
 
-void RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
-    double dt = data.time.j2000Seconds() - data.previousFrameTime.j2000Seconds();
-    double currT = data.time.j2000Seconds();
+bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
+    const int64_t numFrames = _molecule.system().numFrames();
+    if (numFrames == 0) {
+        return false;
+    }
 
-    const double scl = _animationBaseScale * _animationSpeed;
-    double currTime = (currT - _localEpoch) * scl;
-    double nextTime = (currT + dt - _localEpoch) * scl;
+    const double speed = _animationBaseScale * _animationSpeed;
+    const double time = (data.time.j2000Seconds() - _localEpoch) * speed;
+    const double timeStep =
+        (data.time.j2000Seconds() - data.previousFrameTime.j2000Seconds()) * speed;
+    const AnimationRepeatMode mode =
+        static_cast<AnimationRepeatMode>(_animationRepeatMode.value());
 
-    const int64_t numFrames = md_trajectory_num_frames(_trajectory);
-    const AnimationRepeatMode mode = static_cast<AnimationRepeatMode>(
-        _animationRepeatMode.value()
-    );
-    double frame = timeToFrame(currTime, numFrames, mode);
-
-    if (frame != _frame) {
+    const double frame = molecule::timeToFrame(time, numFrames, mode);
+    const bool hasMoved = frame != _frame;
+    if (hasMoved) {
         _frame = frame;
-        molecule::interpolateFrame(
-            _molecule,
-            _trajectory,
-            molecule::InterpolationType::Cubic,
-            frame,
-            _applyPbcPerFrame
-        );
-
-        const uint64_t size = _molecule.atom.count * sizeof(vec3_t);
-        md_allocator_i* alloc =
-            default_temp_allocator_max_allocation_size() < size ?
-            default_allocator :
-            default_temp_allocator;
-        vec3_t* xyz = reinterpret_cast<vec3_t*>(md_alloc(alloc, size));
-
-        for (int64_t i = 0; i < _molecule.atom.count; i++) {
-            xyz[i] = {
-                { _molecule.atom.x[i], _molecule.atom.y[i], _molecule.atom.z[i] }
-            };
-        }
-        md_gl_molecule_set_atom_position_xyz(
-            &_glMolecule,
-            0,
-            static_cast<uint32_t>(_molecule.atom.count),
-            xyz
-        );
-
-        md_free(alloc, xyz, size);
-
-        std::vector<Representation*> repHasSsIndices;
-        std::vector<Representation*> repUpdateColIndices;
-
-        for (const std::unique_ptr<Representation>& rep : _repData) {
-            if (!rep->enabled) {
-                continue;
-            }
-
-            molecule::rep::Color color =
-                static_cast<molecule::rep::Color>(rep->color.value());
-            if (color == molecule::rep::Color::SecondaryStructure) {
-                repHasSsIndices.push_back(rep.get());
-            }
-            if (rep->isDynamic) {
-                computeMask(rep->mask, rep->filter, _molecule, rep->isDynamic);
-                repUpdateColIndices.push_back(rep.get());
-            }
-        }
-
-        if (!repHasSsIndices.empty()) {
-            md_gl_molecule_set_backbone_secondary_structure(
-                &_glMolecule,
-                0,
-                static_cast<uint32_t>(_molecule.backbone.count),
-                _molecule.backbone.secondary_structure,
-                0
-            );
-            repUpdateColIndices.insert(
-                repUpdateColIndices.end(),
-                repHasSsIndices.begin(),
-                repHasSsIndices.end()
-            );
-        }
-
-        for (Representation* rep : repUpdateColIndices) {
-            molecule::updateRepColor(
-                rep->glRep,
-                _molecule,
-                static_cast<molecule::rep::Color>(rep->color.value()),
-                rep->mask,
-                rep->uniformColor
-            );
-        }
+        _molecule.setFrame(frame, molecule::ApplyPbc(_applyPbcPerFrame));
     }
 
-    using FrameSet = std::array<int64_t, 4>;
-
-    auto frameSet = [](double time, int64_t nFrames, AnimationRepeatMode m) {
-        const int64_t frameIdx = static_cast<int64_t>(timeToFrame(time, nFrames, m));
-
-        auto wrap = [](int64_t idx, int64_t nf) -> int64_t {
-            idx = idx < 0 ? nf - 1 : idx;
-            idx = idx >= nf ? 0 : idx;
-            return idx;
-        };
-
-        return FrameSet {
-            wrap(frameIdx - 1, nFrames),
-            wrap(frameIdx + 0, nFrames),
-            wrap(frameIdx + 1, nFrames),
-            wrap(frameIdx + 2, nFrames)
-        };
-    };
-
-    // Prefetch next set of frames
-    FrameSet curr = frameSet(currTime, numFrames, mode);
-    FrameSet nxt1 = frameSet(nextTime, numFrames, mode);
-
-    std::set<int64_t> frames;
-    frames.insert(nxt1.begin(), nxt1.end());
-    for (int64_t i : curr) {
-        frames.erase(i);
-    }
-
-    std::vector<int64_t> f =
-        std::vector<int64_t>(frames.begin(), frames.end());
-    molecule::prefetchFrames(_trajectory, f);
+    _molecule.system().prefetchFrames(
+        molecule::upcomingFrames(time, timeStep, numFrames, mode),
+        global::moduleEngine->module<MoleculeModule>()->threadPool()
+    );
+    return hasMoved;
 }
 
-RenderableMolecule::Representation::Representation(size_t number,
-                                                   const md_molecule_t& molecule_,
-                                                   bool enabled_,
+RenderableMolecule::Representation::Representation(size_t number, bool enabled_,
                                                    molecule::rep::Type type_,
                                                    molecule::rep::Color color_,
                                                    std::string filter_, float scale_,
@@ -754,8 +540,6 @@ RenderableMolecule::Representation::Representation(size_t number,
         .name = std::format("Representation {}", number),
         .description = std::format("Visual representation of molecule {}", number),
     })
-    , mask(md_bitfield_create(default_allocator))
-    , molecule(molecule_)
     , enabled(EnabledInfo)
     , type(TypeInfo)
     , color(ColorInfo)
@@ -763,11 +547,14 @@ RenderableMolecule::Representation::Representation(size_t number,
     , scale(ScaleInfo)
     , uniformColor(UniformColorInfo)
 {
-    enabled = enabled_;
-    filter = std::move(filter_);
-    scale = scale_;
-    uniformColor = uniformColor_;
+    auto updateType = [this]() {
+        data.setType(static_cast<molecule::rep::Type>(type.value()), scale);
+    };
+    auto updateColor = [this]() {
+        data.setColor(static_cast<molecule::rep::Color>(color.value()), uniformColor);
+    };
 
+    enabled = enabled_;
     addProperty(enabled);
 
     type.addOptions({
@@ -777,13 +564,7 @@ RenderableMolecule::Representation::Representation(size_t number,
         { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" }
     });
     type = static_cast<int>(type_);
-    type.onChange([&]() {
-        molecule::updateRepType(
-            glRep,
-            static_cast<molecule::rep::Type>(type.value()),
-            scale
-        );
-    });
+    type.onChange(updateType);
     addProperty(type);
 
     color.addOptions({
@@ -800,53 +581,25 @@ RenderableMolecule::Representation::Representation(size_t number,
         { std::to_underlying(molecule::rep::Color::Uniform), "Uniform" }
     });
     color = static_cast<int>(color_);
-    color.onChange([&]() {
-        molecule::updateRepColor(
-            glRep,
-            molecule,
-            static_cast<molecule::rep::Color>(color.value()),
-            mask,
-            uniformColor
-        );
-    });
+    color.onChange(updateColor);
     addProperty(color);
 
-    filter.onChange([&]() {
-        computeMask(mask, filter, molecule, isDynamic);
-        molecule::updateRepColor(
-            glRep,
-            molecule,
-            static_cast<molecule::rep::Color>(color.value()),
-            mask,
-            uniformColor
-        );
-    });
+    filter = std::move(filter_);
+    filter.onChange([this]() { data.setFilter(filter); });
     addProperty(filter);
 
-    scale.onChange([&]() {
-        molecule::updateRepType(
-            glRep,
-            static_cast<molecule::rep::Type>(type.value()),
-            scale
-        );
-    });
+    scale = scale_;
+    scale.onChange(updateType);
     addProperty(scale);
 
+    uniformColor = uniformColor_;
     uniformColor.setViewOption(Property::ViewOptions::Color);
-    uniformColor.onChange([&]() {
-        molecule::updateRepColor(
-            glRep,
-            molecule,
-            static_cast<molecule::rep::Color>(color.value()),
-            mask,
-            uniformColor
-        );
-    });
+    uniformColor.onChange(updateColor);
     addProperty(uniformColor);
-}
 
-RenderableMolecule::Representation::~Representation() {
-    md_bitfield_free(&mask);
+    updateType();
+    updateColor();
+    data.setFilter(filter);
 }
 
 } // namespace openspace

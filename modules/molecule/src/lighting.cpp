@@ -22,13 +22,53 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#include <modules/molecule/src/lighting.h>
 
-out vec4 out_color;
+#include <openspace/camera/camera.h>
+#include <openspace/query/query.h>
+#include <openspace/scene/scenegraphnode.h>
 
-uniform sampler2D tex;
+namespace {
+    using namespace openspace;
 
+    // The direction towards the light that is attached to the camera, which is to the
+    // upper right of it. This models the shapes better than a light from the front
+    constexpr glm::dvec3 CameraLightDirection = glm::dvec3(1.0, 1.0, 1.0);
+} // namespace
 
-void main() {
-  out_color = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
+namespace molecule {
+
+Light lightInViewSpace(const Camera& camera, const glm::dvec3& position,
+                       const glm::dvec3* lightPosition)
+{
+    // This is the orientation of the camera itself. The offsets of the eyes and the
+    // orientations of the viewports are only part of the `combinedViewMatrix`
+    const glm::dmat3 cameraToWorld =
+        glm::transpose(glm::dmat3(camera.viewRotationMatrix()));
+
+    glm::dvec3 direction = cameraToWorld * CameraLightDirection;
+    if (lightPosition && *lightPosition != position) {
+        direction = *lightPosition - position;
+    }
+
+    const glm::dmat3 worldToView = glm::dmat3(camera.combinedViewMatrix());
+    return {
+        .direction = glm::normalize(worldToView * glm::normalize(direction)),
+        .up = glm::normalize(worldToView * cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
+    };
 }
+
+Light lightInViewSpace(const Camera& camera, const glm::dvec3& position,
+                       std::string_view lightSource)
+{
+    // The node is not stored as it can be removed from the scene at any time
+    const SceneGraphNode* node =
+        lightSource.empty() ? nullptr : sceneGraphNode(lightSource);
+    if (!node) {
+        return lightInViewSpace(camera, position, nullptr);
+    }
+    const glm::dvec3 lightPosition = node->worldPosition();
+    return lightInViewSpace(camera, position, &lightPosition);
+}
+
+} // namespace molecule

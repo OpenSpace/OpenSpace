@@ -22,13 +22,45 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#ifndef __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__
+#define __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__
 
-out vec4 out_color;
+#include <openspace/glm.h>
+#include <string_view>
 
-uniform sampler2D tex;
+namespace openspace { class Camera; }
 
+namespace molecule {
 
-void main() {
-  out_color = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
-}
+struct Light {
+    /// The direction towards the light source
+    glm::dvec3 direction = glm::dvec3(0.0, 0.0, 1.0);
+    /// The direction from which the light of the surroundings is the brightest
+    glm::dvec3 up = glm::dvec3(0.0, 1.0, 0.0);
+};
+
+/**
+ * Returns the light for an object in the view space of the current viewport. The light
+ * itself does not depend on the viewport, so that both eyes of a stereoscopic image and
+ * all parts of a dome show the same surface with the same illumination.
+ *
+ * \param camera The camera, including the transformation of the current viewport
+ * \param position The position of the object in world space
+ * \param lightPosition The position of the light source in world space, or `nullptr` if
+ *        the light should be attached to the camera
+ */
+Light lightInViewSpace(const openspace::Camera& camera, const glm::dvec3& position,
+    const glm::dvec3* lightPosition);
+
+/**
+ * \overload
+ *
+ * \param lightSource The identifier of the scene graph node that is the light source. If
+ *        it is empty or does not exist, the light is attached to the camera
+ */
+Light lightInViewSpace(const openspace::Camera& camera, const glm::dvec3& position,
+    std::string_view lightSource);
+
+} // namespace molecule
+
+#endif // __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__

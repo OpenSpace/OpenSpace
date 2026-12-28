@@ -1,0 +1,192 @@
+/*****************************************************************************************
+ *                                                                                       *
+ * OpenSpace                                                                             *
+ *                                                                                       *
+ * Copyright (c) 2014-2026                                                               *
+ *                                                                                       *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this  *
+ * software and associated documentation files (the "Software"), to deal in the Software *
+ * without restriction, including without limitation the rights to use, copy, modify,    *
+ * merge, publish, distribute, sublicense, and/or sell copies of the Software, and to    *
+ * permit persons to whom the Software is furnished to do so, subject to the following   *
+ * conditions:                                                                           *
+ *                                                                                       *
+ * The above copyright notice and this permission notice shall be included in all copies *
+ * or substantial portions of the Software.                                              *
+ *                                                                                       *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,   *
+ * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A         *
+ * PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT    *
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF  *
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE  *
+ * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
+ ****************************************************************************************/
+
+#include <modules/molecule/src/representation.h>
+
+#include <modules/molecule/src/animatedmolecule.h>
+#include <modules/molecule/src/coloring.h>
+#include <modules/molecule/src/molecularsystem.h>
+#include <openspace/logging/logmanager.h>
+#include <openspace/misc/profiling.h>
+#include <openspace/misc/assert.h>
+#include <core/md_allocator.h>
+#include <core/md_bitset.h>
+#include <md_filter.h>
+#include <algorithm>
+#include <format>
+#include <string_view>
+#include <utility>
+
+namespace {
+    constexpr std::string_view _loggerCat = "MoleculeRepresentation";
+
+    // The size of the shapes at a scale of 1, relative to what is common in mdlib. This
+    // results in sticks with a radius of 0.25 ångström and helices that are 1.2 wide
+    constexpr float StickScale = 1.25f;
+    constexpr float SplineScale = 0.5f;
+
+    // The largest distance in ångström between the backbone and the surface of a cartoon
+    // or a ribbon at the scale that is common in mdlib
+    constexpr float SplineExtent = 1.5f;
+} // namespace
+
+namespace molecule {
+
+void Representation::setType(rep::Type type, float scale) {
+    _type = type;
+    _scale = scale;
+}
+
+void Representation::setColor(rep::Color color, const glm::vec4& uniformColor) {
+    _color = color;
+    _uniformColor = uniformColor;
+    _colorIsDirty = true;
+}
+
+void Representation::setFilter(std::string filter) {
+    _filter = std::move(filter);
+    _filterIsDirty = true;
+}
+
+void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved) {
+    ZoneScoped;
+
+    const md_system_t& system = molecule.system().system();
+    if (_filterIsDirty || (hasMoved && _isFilterDynamic)) {
+        const md_filter_context_t context = {
+            .sys = &system,
+            .state = &molecule.state(),
+            .ir = nullptr,
+            .atoms = nullptr
+        };
+        md_bitset_t selection = {};
+        const md_filter_result_t result = md_filter(
+            &selection,
+            md_str_t { _filter.data(), _filter.size() },
+            &context,
+            md_get_heap_allocator()
+        );
+        // Dynamic filters are evaluated repeatedly, so only the first time is logged
+        if (_filterIsDirty) {
+            if (!result.success) {
+                LWARNING(std::format("Invalid filter '{}': {}", _filter, result.error));
+            }
+            else if (md_bitset_count(selection) == 0) {
+                LWARNING(std::format("The filter '{}' selects no atoms", _filter));
+            }
+        }
+
+        _isVisible.resize(system.atom.count);
+        for (size_t i = 0; i < _isVisible.size(); i++) {
+            _isVisible[i] = md_bitset_test(selection, static_cast<uint32_t>(i));
+        }
+        md_bitset_free(&selection, md_get_heap_allocator());
+
+        _isFilterDynamic = result.is_dynamic;
+        _filterIsDirty = false;
+        _colorIsDirty = true;
+    }
+
+    const bool isColorDynamic = _color == rep::Color::SecondaryStructure;
+    if (_colorIsDirty || (hasMoved && isColorDynamic)) {
+        std::vector<uint32_t> colors = atomColors(
+            system,
+            molecule.state(),
+            _color,
+            _uniformColor
+        );
+        for (size_t i = 0; i < colors.size(); i++) {
+            // Atoms with an alpha value of 0 are not drawn. The others are always opaque
+            colors[i] = _isVisible[i] ? colors[i] | 0xFF000000 : 0;
+        }
+        md_gl_buffer_set(&_colorBuffer, MD_GL_RGBA8, colors.size(), colors.data());
+        _colorIsDirty = false;
+    }
+}
+
+void Representation::deinitialize() {
+    md_gl_buffer_free(&_colorBuffer);
+    _colorBuffer = {};
+    _filterIsDirty = true;
+    _colorIsDirty = true;
+}
+
+void Representation::addBatches(md_gl_batch_t** batches, AnimatedMolecule& molecule,
+                                const md_gl_copies_t& copies, md_allocator_i* alloc) const
+{
+    if (_isVisible.empty()) {
+        // The representation was enabled after the last update
+        return;
+    }
+
+    md_gl_rep_t representation = {};
+    representation.color = _colorBuffer;
+    representation.coloring = { .mode = MD_GL_COLOR_NEAREST };
+    representation.bond_orders = false;
+    representation.copies = copies;
+
+    // Bonds that are longer than half of the periodic cell cross its boundary
+    const md_unitcell_t& cell = molecule.state().unitcell;
+    if (cell.flags != 0) {
+        constexpr double MinBondLength = 3.0;
+        const double size = std::min({ cell.x, cell.y, cell.z });
+        representation.max_bond_length =
+            static_cast<float>(std::max(size * 0.5, MinBondLength));
+    }
+
+    switch (_type) {
+        case rep::Type::SpaceFill:
+            representation.type = MD_GL_REP_SPACE_FILL;
+            representation.ball = _scale;
+            break;
+        case rep::Type::Licorice:
+            representation.type = MD_GL_REP_LICORICE;
+            representation.stick = _scale * StickScale;
+            break;
+        case rep::Type::Ribbons:
+            representation.type = MD_GL_REP_RIBBONS;
+            representation.width = _scale * SplineScale;
+            representation.thickness = _scale * SplineScale;
+            break;
+        case rep::Type::Cartoon:
+            representation.type = MD_GL_REP_CARTOON;
+            representation.coil = _scale * SplineScale;
+            representation.sheet = _scale * SplineScale;
+            representation.helix = _scale * SplineScale;
+            break;
+        default:
+            throw openspace::MissingCaseException();
+    }
+
+    md_gl_mol_batches(batches, &molecule.glMolecule(), &representation, alloc);
+}
+
+double Representation::extent(const AnimatedMolecule& molecule) const {
+    // The radius of the sticks is less than the radius of the atoms
+    const double atomExtent = std::max(_scale, 1.f) * molecule.maxAtomRadius();
+    const double splineExtent = _scale * SplineScale * SplineExtent;
+    return std::max(atomExtent, splineExtent);
+}
+
+} // namespace molecule

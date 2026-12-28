@@ -27,13 +27,13 @@
 
 #include <openspace/util/openspacemodule.h>
 
-#include <openspace/glm.h>
-#include <openspace/opengl/texture.h>
+#include <modules/molecule/src/def.h>
 #include <openspace/properties/scalar/boolproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/util/threadpool.h>
+#include <memory>
 
-struct md_gl_shaders_t;
+namespace molecule { class MoleculeRenderer; }
 
 namespace openspace {
 
@@ -42,15 +42,17 @@ public:
     constexpr static const char* Name = "Molecule";
 
     MoleculeModule();
+    ~MoleculeModule() override;
 
-    void internalDeinitializeGL() final;
+    void internalDeinitializeGL() override;
 
-    void initializeShaders();
-    void deinitializeShaders();
+    /**
+     * Returns the renderer that is shared by all molecules. It is created the first time
+     * this function is called, which requires an active OpenGL context.
+     */
+    molecule::MoleculeRenderer& renderer();
 
-    GLuint fbo() const;
-
-    const md_gl_shaders_t& shaders() const;
+    molecule::RenderSettings renderSettings() const;
 
     ThreadPool& threadPool();
 
@@ -59,34 +61,29 @@ public:
 
 private:
     void internalInitialize(const Dictionary&) override;
-    void preDraw();
-    void clearFramebuffer() const;
-    void render(const glm::mat4& sceneMatrix, const glm::mat4& viewMatrix,
-        const glm::mat4& projectionMatrix) const;
+    void internalDeinitialize() override;
 
-    inline static int _initializeCounter = 0;
-
-    GLuint _fbo = 0;
-    std::unique_ptr<opengl::Texture> _colorTex;
-    std::unique_ptr<opengl::Texture> _normalTex;
-    std::unique_ptr<opengl::Texture> _depthTex;
-    int _width = 0;
-    int _height = 0;
-
-    struct SSAO : public PropertyOwner {
-        explicit SSAO(PropertyOwnerInfo info);
+    struct AmbientOcclusion : public PropertyOwner {
+        AmbientOcclusion();
 
         BoolProperty enabled;
         FloatProperty intensity;
-        FloatProperty radius;
-        FloatProperty horizonBias;
-        FloatProperty normalBias;
     };
+    AmbientOcclusion _ambientOcclusion;
 
-    SSAO _ssao;
-    SSAO _ssao2;
+    struct Shadows : public PropertyOwner {
+        Shadows();
+
+        BoolProperty enabled;
+        FloatProperty softness;
+    };
+    Shadows _shadows;
 
     FloatProperty _exposure;
+
+    // Only forward declared as the core, which includes this header, does not have access
+    // to the mdlib headers
+    std::unique_ptr<molecule::MoleculeRenderer> _renderer;
 
     ThreadPool _threadPool;
 };

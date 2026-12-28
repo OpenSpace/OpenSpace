@@ -22,36 +22,44 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#ifndef __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__
+#define __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__
 
-#pragma optionNV(unroll all)
+#include <cstdint>
+#include <vector>
 
-const int Extent = 2;
+namespace molecule {
 
-in Data {
-  vec2 texCoords;
-} in_data;
+/// What happens when the animation reaches the last frame of a trajectory
+enum class AnimationRepeatMode {
+    PingPong,
+    Wrap,
+    Clamp
+};
 
-out vec4 out_color;
+/**
+ * Converts the time of an animation into a frame of the trajectory. The fractional part
+ * of the result is how far the animation has advanced towards the next frame.
+ *
+ * \param time The time of the animation in frames, which can be negative
+ * \param numFrames The number of frames in the trajectory
+ * \param mode What happens outside of the trajectory
+ * \return The frame, which is at least 0 and at most the index of the last frame
+ */
+double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode);
 
-uniform sampler2D texVel;
-uniform vec2 texVelTexelSize;
+/**
+ * Returns the frames that will be needed soon if the animation continues at its current
+ * speed. No frame is contained more than once.
+ *
+ * \param time The current time of the animation in frames
+ * \param timeStep How much the time changes between two rendered images
+ * \param numFrames The number of frames in the trajectory
+ * \param mode What happens outside of the trajectory
+ */
+std::vector<int64_t> upcomingFrames(double time, double timeStep, int64_t numFrames,
+    AnimationRepeatMode mode);
 
+} // namespace molecule
 
-void main() {
-  vec2 mv = vec2(0.0);
-  float mv2 = 0.0;
-
-  for (int i = -Extent; i <= Extent; i++) {
-    for (int j = -Extent; j <= Extent; j++) {
-      vec2 v = texture(texVel, in_data.texCoords + vec2(i, j) * texVelTexelSize).xy;
-      float v2 = dot(v,v);
-      if (v2 > mv2) {
-        mv = v;
-        mv2 = v2;
-      }
-    }
-  }
-
-  out_color = vec4(mv, 0.0, 0.0);
-}
+#endif // __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__

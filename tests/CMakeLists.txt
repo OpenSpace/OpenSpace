@@ -62,6 +62,7 @@ target_sources(
     test_lua_propertyvalue.cpp
     test_lua_setpropertyvalue.cpp
     test_memorypool.cpp
+    test_molecule.cpp
     test_profile.cpp
     test_rawtile.cpp
     test_rawvolumeio.cpp
@@ -320,6 +321,12 @@ foreach (library_name ${all_enabled_modules})
     target_link_libraries(OpenSpaceTest PRIVATE ${library_name})
   endif ()
 endforeach ()
+
+if (OPENSPACE_MODULE_MOLECULE)
+  # The tests use the data structures of mdlib directly
+  find_package(mold CONFIG REQUIRED)
+  target_link_libraries(OpenSpaceTest PRIVATE mold::mdlib)
+endif ()
 
 if (OPENSPACE_MODULE_WEBBROWSER AND CEF_ROOT)
   # Add the CEF binary distribution's cmake/ directory to the module path and

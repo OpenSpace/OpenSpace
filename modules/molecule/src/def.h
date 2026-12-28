@@ -25,6 +25,8 @@
 #ifndef __OPENSPACE_MODULE_MOLECULE___DEF___H__
 #define __OPENSPACE_MODULE_MOLECULE___DEF___H__
 
+#include <openspace/misc/boolean.h>
+
 namespace molecule::rep {
 
 enum class Type {
@@ -46,5 +48,21 @@ enum class Color {
 };
 
 } // namespace molecule::rep
+
+namespace molecule {
+
+BooleanType(ApplyPbc);
+
+/// How all molecules are lit
+struct RenderSettings {
+    float exposure = 1.f;
+    bool useAmbientOcclusion = true;
+    float ambientOcclusionIntensity = 1.f;
+    bool useShadows = true;
+    /// The angular radius of the light source in degrees
+    float shadowSoftness = 1.f;
+};
+
+} // namespace molecule
 
 #endif // __OPENSPACE_MODULE_MOLECULE___DEF___H__

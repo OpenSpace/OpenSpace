@@ -22,47 +22,64 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_MODULE_MOLECULE___UTIL___H__
-#define __OPENSPACE_MODULE_MOLECULE___UTIL___H__
+#include <modules/molecule/src/animation.h>
 
-#include <modules/molecule/src/def.h>
-#include <openspace/glm.h>
-
-struct md_bitfield_t;
-struct md_gl_draw_args_t;
-struct md_gl_representation_t;
-struct md_molecule_t;
-struct md_trajectory_i;
+#include <openspace/misc/assert.h>
+#include <algorithm>
+#include <cmath>
 
 namespace molecule {
 
-enum class InterpolationType {
-    Nearest,
-    Linear,
-    Cubic
-};
+double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode) {
+    if (numFrames <= 1) {
+        return 0.0;
+    }
 
-void updateRepType(md_gl_representation_t& rep, molecule::rep::Type type, float scale);
-void updateRepColor(md_gl_representation_t& rep, const md_molecule_t& mol,
-    molecule::rep::Color color, const md_bitfield_t& mask,
-    const glm::vec4& uniformColor = glm::vec4(0));
+    const double lastFrame = static_cast<double>(numFrames - 1);
+    switch (mode) {
+        case AnimationRepeatMode::PingPong:
+        {
+            const double frame = std::fmod(std::abs(time), 2.0 * lastFrame);
+            return frame > lastFrame ? 2.0 * lastFrame - frame : frame;
+        }
+        case AnimationRepeatMode::Wrap:
+        {
+            const double length = static_cast<double>(numFrames);
+            const double frame = std::fmod(time, length);
+            // There is nothing between the last frame and the first one, so the last one
+            // is shown until the animation starts over
+            return std::min(frame < 0.0 ? frame + length : frame, lastFrame);
+        }
+        case AnimationRepeatMode::Clamp:
+            return std::clamp(time, 0.0, lastFrame);
+        default:
+            throw openspace::MissingCaseException();
+    }
+}
 
-// ensure_pbc enforces that atoms are wrapped properly within the given simulation box
-// after interpolation. This operation can be quite heavy as it attempts to keep residues
-// and chains within the same period
-void interpolateFrame(md_molecule_t& mol, const md_trajectory_i* traj,
-    InterpolationType interp, double frame, bool ensurePbc = false);
+std::vector<int64_t> upcomingFrames(double time, double timeStep, int64_t numFrames,
+                                    AnimationRepeatMode mode)
+{
+    // The number of steps that are looked ahead. A step is at least a whole frame, as
+    // slower animations would otherwise only find the frames that are already in use
+    constexpr int NumSteps = 4;
 
-/**
- * Draws the molecules described by \p args with `md_gl_draw`. `md_gl_draw` binds its own
- * uniform buffer to binding 0 and does not unbind it, so this function restores the
- * buffer that was bound there before. Other shaders, such as those that include
- * shaders/depth.glsl, can use that binding.
- *
- * \param args The arguments that are passed to `md_gl_draw`
- */
-void draw(const md_gl_draw_args_t& args);
+    std::vector<int64_t> result;
+    if (timeStep == 0.0 || numFrames == 0) {
+        return result;
+    }
+
+    const double step = std::copysign(std::max(std::abs(timeStep), 1.0), timeStep);
+    for (int i = 1; i <= NumSteps; i++) {
+        const double frame = timeToFrame(time + i * step, numFrames, mode);
+        const int64_t index = static_cast<int64_t>(frame);
+        for (const int64_t idx : { index, std::min(index + 1, numFrames - 1) }) {
+            if (std::find(result.begin(), result.end(), idx) == result.end()) {
+                result.push_back(idx);
+            }
+        }
+    }
+    return result;
+}
 
 } // namespace molecule
-
-#endif // __OPENSPACE_MODULE_MOLECULE___UTIL___H__
