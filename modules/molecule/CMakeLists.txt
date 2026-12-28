@@ -30,6 +30,7 @@ set(HEADER_FILES
   src/animation.h
   src/coloring.h
   src/def.h
+  src/framecache.h
   src/lighting.h
   src/molecularsystem.h
   src/moleculerenderer.h
@@ -44,6 +45,7 @@ set(SOURCE_FILES
   src/animatedmolecule.cpp
   src/animation.cpp
   src/coloring.cpp
+  src/framecache.cpp
   src/lighting.cpp
   src/molecularsystem.cpp
   src/moleculerenderer.cpp

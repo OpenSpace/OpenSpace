@@ -29,6 +29,7 @@
 
 #include <modules/molecule/src/animation.h>
 #include <modules/molecule/src/coloring.h>
+#include <modules/molecule/src/framecache.h>
 #include <modules/molecule/src/lighting.h>
 #include <modules/molecule/src/molecularsystem.h>
 #include <openspace/camera/camera.h>
@@ -40,11 +41,15 @@
 #include <core/md_bitset.h>
 #include <md_filter.h>
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 
 using namespace openspace;
 using namespace molecule;
@@ -151,8 +156,6 @@ TEST_CASE("Molecule: Time to frame without animation", "[molecule]") {
         CHECK(timeToFrame(12.5, 0, mode) == 0.0);
         CHECK(timeToFrame(12.5, 1, mode) == 0.0);
         CHECK(timeToFrame(-12.5, 1, mode) == 0.0);
-        CHECK(upcomingFrames(1.0, 0.0, 10, mode).empty());
-        CHECK(upcomingFrames(1.0, 1.0, 0, mode).empty());
     }
 }
 
@@ -182,15 +185,12 @@ TEST_CASE("Molecule: Time to frame clamp", "[molecule]") {
     CHECK(timeToFrame(100.0, 5, Mode) == Catch::Approx(4.0));
 }
 
-TEST_CASE("Molecule: Upcoming frames", "[molecule]") {
-    constexpr AnimationRepeatMode Clamp = AnimationRepeatMode::Clamp;
-    CHECK(upcomingFrames(2.5, 0.1, 100, Clamp) == std::vector<int64_t>{ 3, 4, 5, 6, 7 });
-    CHECK(
-        upcomingFrames(10.0, 5.0, 100, Clamp) ==
-        std::vector<int64_t>{ 15, 16, 20, 21, 25, 26, 30, 31 }
-    );
-    CHECK(upcomingFrames(98.5, 1.0, 100, Clamp) == std::vector<int64_t>{ 99 });
-    CHECK(upcomingFrames(3.0, -1.0, 100, Clamp) == std::vector<int64_t>{ 2, 3, 1, 0 });
+TEST_CASE("Molecule: Upcoming time", "[molecule]") {
+    // At least one frame ahead in the direction of the animation
+    CHECK(upcomingTime(2.5, 0.1) == Catch::Approx(3.5));
+    CHECK(upcomingTime(2.5, -0.1) == Catch::Approx(1.5));
+    CHECK(upcomingTime(10.0, 5.0) == Catch::Approx(15.0));
+    CHECK(upcomingTime(10.0, -5.0) == Catch::Approx(5.0));
 }
 
 TEST_CASE("Molecule: Load structure", "[molecule]") {
@@ -263,6 +263,22 @@ TEST_CASE("Molecule: Periodic boundary", "[molecule]") {
     CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(0.857f));
     CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(-0.34f));
     CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
+
+    // The atoms of a molecule that is split are moved back together
+    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+    state.xyz[Oxygen + 1].x -= 22.f;
+    state.unitcell = md_unitcell_from_extent(22.0, 30.0, 30.0);
+    system->applyPeriodicBoundary(state);
+    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
+    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
+
+    // The third axis is tilted, so that moving along it also changes the x coordinate
+    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+    state.unitcell = md_unitcell_from_basis_parameters(30.0, 30.0, 15.0, 0.0, 5.0, 0.0);
+    system->applyPeriodicBoundary(state);
+    CHECK(state.xyz[Oxygen].x == Catch::Approx(15.f));
+    CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
+    CHECK(state.xyz[Oxygen].z == Catch::Approx(5.f));
 }
 
 TEST_CASE("Molecule: Load from non-ASCII path", "[molecule]") {
@@ -284,16 +300,59 @@ TEST_CASE("Molecule: Load trajectory", "[molecule]") {
     REQUIRE(system->numFrames() == NumFrames);
 
     ThreadPool pool = ThreadPool(2);
-    system->prefetchFrames(std::vector<int64_t>{ 1, 2, 3, 4, 5, 6 }, pool);
+    FrameCache cache = FrameCache(system, pool);
+    cache.request(std::array<int64_t, 6>{ 1, 2, 3, 4, 5, 6 });
 
-    // Twice, so that the second iteration gets the frames from the cache
+    // Twice, so that some of the frames have been replaced by others in the meantime
     for (int64_t i = 0; i < 2 * NumFrames; i++) {
         const int64_t index = i % NumFrames;
-        const std::shared_ptr<const MolecularSystem::Frame> frame = system->frame(index);
+        const MolecularSystem::Frame* frame = cache.frame(index);
         REQUIRE(frame);
         REQUIRE(frame->positions.size() >= NumAtoms);
         CHECK(frame->positions[0].x == Catch::Approx(static_cast<float>(index)));
         CHECK(frame->positions[10].y == Catch::Approx(15.f));
+    }
+}
+
+TEST_CASE("Molecule: Frame cache", "[molecule]") {
+    const std::filesystem::path folder = testFolder("framecache");
+    std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
+        writeStructure(folder),
+        writeTrajectory(folder, NumAtoms),
+        ApplyPbc::No
+    );
+    constexpr int64_t NumSlots = static_cast<int64_t>(FrameCache::NumSlots);
+    REQUIRE(system->numFrames() > NumSlots);
+
+    ThreadPool pool = ThreadPool(2);
+    std::optional<FrameCache> cache = FrameCache(system, pool);
+
+    // A frame stays where it is until the same number of others as slots are requested
+    const MolecularSystem::Frame* first = cache->frame(0);
+    REQUIRE(first);
+    for (int64_t i = 1; i < NumSlots; i++) {
+        CHECK(cache->frame(i) != first);
+    }
+    CHECK(first->positions[0].x == Catch::Approx(0.f));
+    CHECK(cache->frame(0) == first);
+
+    // Frame 1 is now the one that has not been used for the longest time
+    const MolecularSystem::Frame* second = cache->frame(1);
+    CHECK(cache->frame(0) == first);
+    for (int64_t i = 2; i < NumSlots; i++) {
+        cache->frame(i);
+    }
+    CHECK(cache->frame(NumSlots) == second);
+    CHECK(second->positions[0].x == Catch::Approx(static_cast<float>(NumSlots)));
+    CHECK(cache->frame(0) == first);
+
+    // Everything can be released while frames are still being read
+    cache->request(std::array<int64_t, 4>{ 1, 2, 3, 4 });
+    const std::weak_ptr<MolecularSystem> weak = system;
+    system = nullptr;
+    cache.reset();
+    while (!weak.expired()) {
+        std::this_thread::yield();
     }
 }
 
@@ -344,12 +403,15 @@ TEST_CASE("Molecule: Colors", "[molecule]") {
         ApplyPbc::No
     );
     auto colors = [&system](rep::Color color) {
-        return atomColors(
+        std::vector<uint32_t> result = std::vector<uint32_t>(NumAtoms);
+        colorAtoms(
+            result,
             system->system(),
             system->initialState(),
             color,
             glm::vec4(1.f, 0.f, 0.5f, 1.f)
         );
+        return result;
     };
 
     const std::vector<uint32_t> uniform = colors(rep::Color::Uniform);

@@ -26,7 +26,6 @@
 #define __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__
 
 #include <cstdint>
-#include <vector>
 
 namespace molecule {
 
@@ -49,16 +48,15 @@ enum class AnimationRepeatMode {
 double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode);
 
 /**
- * Returns the frames that will be needed soon if the animation continues at its current
- * speed. No frame is contained more than once.
+ * Returns the time of the animation for which the frames should be read next, if it
+ * continues at its current speed.
  *
  * \param time The current time of the animation in frames
  * \param timeStep How much the time changes between two rendered images
- * \param numFrames The number of frames in the trajectory
- * \param mode What happens outside of the trajectory
+ * \return The time of the next image, but at least one frame away from the current one.
+ *         Slower animations would otherwise only find the frames that are already in use
  */
-std::vector<int64_t> upcomingFrames(double time, double timeStep, int64_t numFrames,
-    AnimationRepeatMode mode);
+double upcomingTime(double time, double timeStep);
 
 } // namespace molecule
 

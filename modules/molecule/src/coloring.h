@@ -28,7 +28,7 @@
 #include <modules/molecule/src/def.h>
 #include <openspace/glm.h>
 #include <cstdint>
-#include <vector>
+#include <span>
 
 struct md_system_state_t;
 struct md_system_t;
@@ -36,15 +36,18 @@ struct md_system_t;
 namespace molecule {
 
 /**
- * Returns a color for each atom of the \p system, with 8 bits per channel and the red
+ * Determines a color for each atom of the \p system, with 8 bits per channel and the red
  * channel in the lowest bits.
  *
+ * \param colors The colors of the atoms that are written
  * \param system The system that contains the atoms
  * \param state The current state of the system, which provides the secondary structure
  * \param color How the colors are chosen
  * \param uniformColor The color that is used for rep::Color::Uniform
+ *
+ * \pre \p colors must have one element for each atom of the \p system
  */
-std::vector<uint32_t> atomColors(const md_system_t& system,
+void colorAtoms(std::span<uint32_t> colors, const md_system_t& system,
     const md_system_state_t& state, rep::Color color, const glm::vec4& uniformColor);
 
 } // namespace molecule

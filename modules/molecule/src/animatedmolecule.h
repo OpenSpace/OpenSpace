@@ -26,14 +26,16 @@
 #define __OPENSPACE_MODULE_MOLECULE___ANIMATEDMOLECULE___H__
 
 #include <modules/molecule/src/def.h>
+#include <modules/molecule/src/framecache.h>
 #include <openspace/glm.h>
 #include <md_gl_mol.h>
 #include <md_system_state.h>
 #include <memory>
+#include <optional>
+
+namespace openspace { class ThreadPool; }
 
 namespace molecule {
-
-class MolecularSystem;
 
 /**
  * The atoms of a MolecularSystem at one point in time and the OpenGL buffers from which
@@ -43,8 +45,13 @@ class AnimatedMolecule {
 public:
     /**
      * Shows the initial state of the \p system. Requires an active OpenGL context.
+     *
+     * \param system The system that is shown
+     * \param pool The thread pool that reads the trajectory. It has to exist until
+     *        #deinitialize is called
      */
-    void initialize(std::shared_ptr<MolecularSystem> system);
+    void initialize(std::shared_ptr<const MolecularSystem> system,
+        openspace::ThreadPool& pool);
 
     /**
      * Releases all resources. Requires an active OpenGL context.
@@ -56,15 +63,16 @@ public:
      * frames around \p frame. Requires an active OpenGL context.
      *
      * \param frame The frame, whose fractional part is the position between two frames
+     * \param nextFrame The frame that is probably shown next, which is prepared in the
+     *        background
      * \param applyPbc Whether the periodic boundary is applied again to the interpolated
      *        positions, see MolecularSystem::applyPeriodicBoundary()
      *
      * \pre The molecule must be initialized and its system must have a trajectory
      */
-    void setFrame(double frame, ApplyPbc applyPbc);
+    void setFrame(double frame, double nextFrame, ApplyPbc applyPbc);
 
     const MolecularSystem& system() const;
-    MolecularSystem& system();
 
     /**
      * Returns the state that is currently shown. This is the initial state, which is
@@ -96,7 +104,9 @@ public:
     glm::dvec3 cellCenter() const;
 
 private:
-    std::shared_ptr<MolecularSystem> _system;
+    std::shared_ptr<const MolecularSystem> _system;
+    /// Only exists if the system has a trajectory
+    std::optional<FrameCache> _frames;
     /// The interpolated frame of the trajectory. Empty until the first one is shown
     md_system_state_t _state = {};
     md_gl_mol_t _glMolecule = {};

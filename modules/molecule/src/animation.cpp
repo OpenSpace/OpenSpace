@@ -57,29 +57,8 @@ double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode) {
     }
 }
 
-std::vector<int64_t> upcomingFrames(double time, double timeStep, int64_t numFrames,
-                                    AnimationRepeatMode mode)
-{
-    // The number of steps that are looked ahead. A step is at least a whole frame, as
-    // slower animations would otherwise only find the frames that are already in use
-    constexpr int NumSteps = 4;
-
-    std::vector<int64_t> result;
-    if (timeStep == 0.0 || numFrames == 0) {
-        return result;
-    }
-
-    const double step = std::copysign(std::max(std::abs(timeStep), 1.0), timeStep);
-    for (int i = 1; i <= NumSteps; i++) {
-        const double frame = timeToFrame(time + i * step, numFrames, mode);
-        const int64_t index = static_cast<int64_t>(frame);
-        for (const int64_t idx : { index, std::min(index + 1, numFrames - 1) }) {
-            if (std::find(result.begin(), result.end(), idx) == result.end()) {
-                result.push_back(idx);
-            }
-        }
-    }
-    return result;
+double upcomingTime(double time, double timeStep) {
+    return time + std::copysign(std::max(std::abs(timeStep), 1.0), timeStep);
 }
 
 } // namespace molecule

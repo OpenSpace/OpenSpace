@@ -28,6 +28,7 @@
 #include <modules/molecule/src/def.h>
 #include <openspace/glm.h>
 #include <openspace/misc/boolean.h>
+#include <core/md_bitset.h>
 #include <md_gl_mol.h>
 #include <string>
 
@@ -92,8 +93,8 @@ private:
     glm::vec4 _uniformColor = glm::vec4(1.f);
     std::string _filter;
 
-    /// The selected atoms, one value per atom
-    std::vector<bool> _isVisible;
+    /// The atoms that are selected by the filter
+    md_bitset_t _visibleAtoms = {};
     /// Whether the filter selects different atoms when they move
     bool _isFilterDynamic = false;
     bool _filterIsDirty = true;

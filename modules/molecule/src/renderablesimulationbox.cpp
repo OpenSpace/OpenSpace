@@ -433,7 +433,8 @@ void RenderableSimulationBox::initializeGL() {
                 mol.moleculeFile,
                 mol.trajectoryFile,
                 molecule::ApplyPbc::No
-            )
+            ),
+            global::moduleEngine->module<MoleculeModule>()->threadPool()
         );
     }
 }
@@ -464,12 +465,15 @@ void RenderableSimulationBox::update(const UpdateData& data) {
     for (Molecules& mol : _molecules) {
         const int64_t numFrames = mol.molecule.system().numFrames();
         if (numFrames > 0) {
-            const double frame = molecule::timeToFrame(
-                time * _animationSpeed,
-                numFrames,
-                molecule::AnimationRepeatMode::PingPong
+            constexpr molecule::AnimationRepeatMode Mode =
+                molecule::AnimationRepeatMode::PingPong;
+            const double t = time * _animationSpeed;
+            const double nextT = molecule::upcomingTime(t, dt * _animationSpeed);
+            mol.molecule.setFrame(
+                molecule::timeToFrame(t, numFrames, Mode),
+                molecule::timeToFrame(nextT, numFrames, Mode),
+                molecule::ApplyPbc::No
             );
-            mol.molecule.setFrame(frame, molecule::ApplyPbc::No);
         }
         mol.representation.update(mol.molecule, molecule::HasMoved(numFrames > 0));
 
@@ -528,9 +532,6 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     const md_temp_scope_t memory = md_temp_begin();
     defer { md_temp_end(memory); };
 
-    // The transformations have to be kept until everything was drawn
-    std::vector<std::vector<glm::mat4>> transforms;
-    transforms.reserve(_molecules.size());
     md_gl_batch_t* batches = nullptr;
     for (Molecules& mol : _molecules) {
         if (mol.states.empty()) {
@@ -538,19 +539,24 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
             continue;
         }
 
-        std::vector<glm::mat4>& t = transforms.emplace_back();
-        t.reserve(mol.states.size());
-        for (const Molecules::State& state : mol.states) {
+        // The transformations have to be kept until everything was drawn
+        glm::mat4* transforms = md_temp_alloc_array(
+            memory,
+            glm::mat4,
+            mol.states.size()
+        );
+        for (size_t i = 0; i < mol.states.size(); i++) {
+            const Molecules::State& state = mol.states[i];
             glm::dmat4 transform = glm::translate(glm::dmat4(1.0), state.position);
             if (state.rotationAxis != glm::dvec3(0.0)) {
                 transform = glm::rotate(transform, state.angle, state.rotationAxis);
             }
-            t.emplace_back(transform);
+            transforms[i] = glm::mat4(transform);
         }
         const md_gl_copies_t copies = {
-            .transforms = glm::value_ptr(t.front()),
+            .transforms = glm::value_ptr(*transforms),
             .prev_transforms = nullptr,
-            .count = static_cast<uint32_t>(t.size())
+            .count = static_cast<uint32_t>(mol.states.size())
         };
         mol.representation.addBatches(
             &batches,

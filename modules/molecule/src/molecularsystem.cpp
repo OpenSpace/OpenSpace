@@ -30,7 +30,6 @@
 #include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/misc/profiling.h>
-#include <openspace/util/threadpool.h>
 #include <core/md_allocator.h>
 #include <core/md_geom.h>
 #include <md_attributes.h>
@@ -39,8 +38,12 @@
 #include <md_io.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
+#include <limits>
 #include <map>
+#include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -49,11 +52,6 @@ namespace {
     using namespace openspace;
 
     constexpr std::string_view _loggerCat = "MolecularSystem";
-
-    // The frames of a trajectory are kept in memory as long as they do not use more than
-    // this, but at least `MinCachedFrames` of them always are
-    constexpr size_t MaxCacheSize = 64 * 1024 * 1024;
-    constexpr size_t MinCachedFrames = 32;
 
     // The kernels in mdlib work on this many atoms at a time
     constexpr size_t AtomAlignment = 16;
@@ -74,6 +72,36 @@ namespace {
     // Formats are identified by their extension and, if that is ambiguous, their contents
     const md_io_format_info_t& fileFormat(const std::string& path) {
         return *md_io_format_info(md_io_format_from_file(toMdString(path)));
+    }
+
+    struct Bounds {
+        glm::vec3 min = glm::vec3(std::numeric_limits<float>::max());
+        glm::vec3 max = glm::vec3(std::numeric_limits<float>::lowest());
+        glm::dvec3 center = glm::dvec3(0.0);
+    };
+
+    Bounds calculateBounds(const glm::vec3* positions,
+                           std::span<const md_atom_idx_t> atoms)
+    {
+        Bounds result;
+        for (const md_atom_idx_t atom : atoms) {
+            const glm::vec3& position = positions[atom];
+            result.min = glm::min(result.min, position);
+            result.max = glm::max(result.max, position);
+            result.center += glm::dvec3(position);
+        }
+        result.center /= static_cast<double>(atoms.size());
+        return result;
+    }
+
+    bool isLargerThanHalf(const Bounds& bounds, const glm::dmat3& cell) {
+        const glm::dvec3 size = glm::dvec3(bounds.max - bounds.min);
+        for (int i = 0; i < 3; i++) {
+            if (cell[i][i] > 0.0 && size[i] >= 0.5 * cell[i][i]) {
+                return true;
+            }
+        }
+        return false;
     }
 } // namespace
 
@@ -212,20 +240,12 @@ MolecularSystem::MolecularSystem(const std::filesystem::path& structureFile,
         }
 
         _numFrames = positions->format.shape[0];
-        _maxCachedFrames = std::max(
-            MinCachedFrames,
-            MaxCacheSize / (numAtoms * sizeof(md_float3_t))
-        );
     }
 
     isSuccess = true;
 }
 
 MolecularSystem::~MolecularSystem() {
-    // The readers use the files that are owned by the system
-    for (md_system_extract_t* reader : _idleReaders) {
-        md_system_extract_end(reader);
-    }
     md_system_state_free(&_initialState);
     md_system_free(&_system);
 }
@@ -249,168 +269,100 @@ bool MolecularSystem::hasCrystalCell() const {
 void MolecularSystem::applyPeriodicBoundary(md_system_state_t& state) const {
     ZoneScoped;
 
-    if (state.unitcell.flags == 0) {
-        return;
-    }
+    // The columns are the axes of the cell. The ones that are not periodic have no size
+    glm::dmat3 cell = glm::dmat3(0.0);
+    md_unitcell_A_extract_double(reinterpret_cast<double(*)[3]>(&cell), &state.unitcell);
 
-    md_geom_pbc(&state.xyz->x, 0, nullptr, state.num_atoms, &state.unitcell);
-    md_system_unwrap(&state, &_system);
-
-    // Making a molecule whole can move most of it out of the cell
     const size_t numMolecules = md_system_molecule_count(&_system);
     for (size_t i = 0; i < numMolecules; i++) {
         const md_molecule_t molecule = md_system_molecule(&_system, i);
-        if (molecule.count < 2) {
-            continue;
+        const std::span<const md_atom_idx_t> atoms = std::span(
+            molecule.atom,
+            molecule.count
+        );
+        glm::vec3* positions = reinterpret_cast<glm::vec3*>(state.xyz + molecule.base);
+
+        Bounds bounds = calculateBounds(positions, atoms);
+        if (isLargerThanHalf(bounds, cell)) {
+            // Only these can be split by the boundary of the cell. Almost all molecules
+            // are smaller, so checking this first is a lot faster than unwrapping them
+            md_geom_unwrap(
+                glm::value_ptr(*positions),
+                sizeof(glm::vec3),
+                molecule.atom,
+                molecule.parent,
+                molecule.count,
+                &state.unitcell
+            );
+            bounds = calculateBounds(positions, atoms);
         }
 
-        md_float3_t* positions = state.xyz + molecule.base;
-        glm::dvec3 sum = glm::dvec3(0.0);
-        for (size_t j = 0; j < molecule.count; j++) {
-            const md_float3_t& p = positions[molecule.atom[j]];
-            sum += glm::dvec3(p.x, p.y, p.z);
-        }
-        const glm::vec3 center = glm::vec3(sum / static_cast<double>(molecule.count));
-        glm::vec3 wrapped = center;
-        md_geom_pbc(glm::value_ptr(wrapped), 0, nullptr, 1, &state.unitcell);
-
-        // The distance is either zero or at least the size of the cell
-        const glm::vec3 offset = wrapped - center;
-        if (glm::length(offset) < 0.01f) {
-            continue;
-        }
-        for (size_t j = 0; j < molecule.count; j++) {
-            md_float3_t& p = positions[molecule.atom[j]];
-            p.x += offset.x;
-            p.y += offset.y;
-            p.z += offset.z;
-        }
-    }
-}
-
-std::shared_ptr<const MolecularSystem::Frame> MolecularSystem::frame(int64_t index) {
-    assert_msg(index >= 0 && index < _numFrames, "Invalid frame index");
-
-    // If a prefetch is currently reading this frame we wait for that. If it is only
-    // waiting in the queue of the thread pool, we read the frame here instead
-    const std::shared_ptr<CacheEntry> entry = cacheEntry(index);
-    const std::scoped_lock lock(entry->mutex);
-    if (!entry->isLoaded) {
-        entry->frame = readFrame(index);
-        entry->isLoaded = true;
-    }
-    return entry->frame;
-}
-
-void MolecularSystem::prefetchFrames(std::span<const int64_t> indices, ThreadPool& pool) {
-    for (const int64_t index : indices) {
-        {
-            const std::scoped_lock lock(_cacheMutex);
-            if (_cache.contains(index)) {
-                continue;
+        // An axis can also have components along the previous ones, so the last is first
+        glm::dvec3 offset = glm::dvec3(0.0);
+        for (int j = 2; j >= 0; j--) {
+            if (cell[j][j] > 0.0) {
+                const double center = bounds.center[j] + offset[j];
+                offset -= std::floor(center / cell[j][j]) * cell[j];
             }
         }
-        // Adding the entry already here prevents the frame from being enqueued repeatedly
-        cacheEntry(index);
-        pool.enqueue([weak = weak_from_this(), index]() {
-            const std::shared_ptr<MolecularSystem> system = weak.lock();
-            if (!system) {
-                return;
+        if (offset != glm::dvec3(0.0)) {
+            for (const md_atom_idx_t atom : atoms) {
+                positions[atom] += glm::vec3(offset);
             }
-            {
-                // The frame is outdated if newer ones have replaced it in the meantime.
-                // Reading it anyway would remove a frame that is still in use
-                const std::scoped_lock lock(system->_cacheMutex);
-                if (!system->_cache.contains(index)) {
-                    return;
-                }
-            }
-            system->frame(index);
-        });
+        }
     }
 }
 
-std::shared_ptr<MolecularSystem::CacheEntry> MolecularSystem::cacheEntry(int64_t index) {
-    const std::scoped_lock lock(_cacheMutex);
-
-    const auto it = _cache.find(index);
-    if (it != _cache.end()) {
-        _cacheUsage.splice(_cacheUsage.begin(), _cacheUsage, it->second->usage);
-        return it->second;
-    }
-
-    if (_cache.size() >= _maxCachedFrames) {
-        _cache.erase(_cacheUsage.back());
-        _cacheUsage.pop_back();
-    }
-    _cacheUsage.push_front(index);
-    auto entry = std::make_shared<CacheEntry>();
-    entry->usage = _cacheUsage.begin();
-    _cache[index] = entry;
-    return entry;
+md_system_extract_t* MolecularSystem::createReader() const {
+    const std::array<md_str_t, 2> paths = {
+        MD_STR_LIT("atom/position"),
+        MD_STR_LIT("unitcell")
+    };
+    return md_system_extract_begin(
+        &_system,
+        toMdString(RunName),
+        paths.data(),
+        paths.size(),
+        md_get_heap_allocator()
+    );
 }
 
-std::shared_ptr<const MolecularSystem::Frame> MolecularSystem::readFrame(int64_t index) {
+bool MolecularSystem::readFrame(md_system_extract_t* reader, int64_t index,
+                                Frame& frame) const
+{
     ZoneScoped;
 
-    md_system_extract_t* reader = nullptr;
-    {
-        const std::scoped_lock lock(_readerMutex);
-        if (!_idleReaders.empty()) {
-            reader = _idleReaders.back();
-            _idleReaders.pop_back();
-        }
-    }
-    if (!reader) {
-        const std::array<md_str_t, 2> paths = {
-            MD_STR_LIT("atom/position"),
-            MD_STR_LIT("unitcell")
-        };
-        reader = md_system_extract_begin(
-            &_system,
-            toMdString(RunName),
-            paths.data(),
-            paths.size(),
-            md_get_heap_allocator()
-        );
-    }
+    assert_msg(index >= 0 && index < _numFrames, "Invalid frame index");
 
-    auto frame = std::make_shared<Frame>();
     const size_t numAtoms = _system.atom.count;
     const size_t numBlocks = (numAtoms + AtomAlignment - 1) / AtomAlignment;
-    frame->positions.resize(numBlocks * AtomAlignment);
+    frame.positions.resize(numBlocks * AtomAlignment);
 
     md_system_state_t state = {};
     state.num_atoms = numAtoms;
-    state.xyz = frame->positions.data();
-    const bool isSuccess = reader && md_system_extract_frame(reader, index, &state);
-
-    if (reader) {
-        const std::scoped_lock lock(_readerMutex);
-        _idleReaders.push_back(reader);
-    }
-    if (!isSuccess) {
+    state.xyz = frame.positions.data();
+    if (!reader || !md_system_extract_frame(reader, index, &state)) {
         LERROR(std::format("Failed to read frame {} of the trajectory", index));
-        return nullptr;
+        return false;
     }
 
     if (_applyPbc) {
         applyPeriodicBoundary(state);
     }
-    frame->cell = state.unitcell;
+    frame.cell = state.unitcell;
 
     const size_t numSegments = _system.protein_backbone.segment.count;
     if (numSegments > 0) {
-        frame->secondaryStructure.resize(numSegments, MD_SECONDARY_STRUCTURE_COIL);
+        frame.secondaryStructure.assign(numSegments, MD_SECONDARY_STRUCTURE_COIL);
         md_dssp_compute(
-            frame->secondaryStructure.data(),
+            frame.secondaryStructure.data(),
             numSegments,
             state.xyz,
             &state.unitcell,
             &_system.protein_backbone
         );
     }
-    return frame;
+    return true;
 }
 
 } // namespace molecule

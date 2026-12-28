@@ -37,6 +37,8 @@
 #include <cmath>
 
 namespace {
+    using namespace openspace;
+
     constexpr uint32_t White = 0xFFFFFFFF;
 
     constexpr uint32_t CoilColor = 0xFFDDDDDD;
@@ -101,15 +103,14 @@ namespace {
         return toColor(glm::vec4(color, 1.f));
     }
 
-    void setColor(std::vector<uint32_t>& colors, const md_urange_t& range, uint32_t color)
-    {
+    void setColor(std::span<uint32_t> colors, const md_urange_t& range, uint32_t color) {
         const size_t end = std::min<size_t>(range.end, colors.size());
         for (size_t i = range.beg; i < end; i++) {
             colors[i] = color;
         }
     }
 
-    void colorElements(std::vector<uint32_t>& colors, const md_system_t& system) {
+    void colorElements(std::span<uint32_t> colors, const md_system_t& system) {
         for (size_t i = 0; i < colors.size(); i++) {
             const md_atomic_number_t element = md_atom_atomic_number(&system.atom, i);
             // The beads of coarse grained systems are not elements, but have a type
@@ -122,7 +123,7 @@ namespace {
         }
     }
 
-    void colorResidueNames(std::vector<uint32_t>& colors, const md_system_t& system) {
+    void colorResidueNames(std::span<uint32_t> colors, const md_system_t& system) {
         for (size_t i = 0; i < md_system_residue_count(&system); i++) {
             const md_str_t name = md_system_residue_name(&system, i);
             const uint32_t color = distinctColor(md_hash32(name.ptr, name.len, 0));
@@ -130,7 +131,7 @@ namespace {
         }
     }
 
-    void colorResidueIndices(std::vector<uint32_t>& colors, const md_system_t& system) {
+    void colorResidueIndices(std::span<uint32_t> colors, const md_system_t& system) {
         for (size_t i = 0; i < md_system_residue_count(&system); i++) {
             const uint32_t color = distinctColor(static_cast<uint32_t>(i));
             setColor(colors, md_system_residue_atom_range(&system, i), color);
@@ -138,7 +139,7 @@ namespace {
     }
 
     template <typename Func>
-    void colorChains(std::vector<uint32_t>& colors, const md_system_t& system,
+    void colorChains(std::span<uint32_t> colors, const md_system_t& system,
                      Func chainColor)
     {
         const size_t numChains = md_system_chain_count(&system);
@@ -167,7 +168,7 @@ namespace {
         }
     }
 
-    void colorChainIds(std::vector<uint32_t>& colors, const md_system_t& system) {
+    void colorChainIds(std::span<uint32_t> colors, const md_system_t& system) {
         colorChains(
             colors,
             system,
@@ -183,7 +184,7 @@ namespace {
         );
     }
 
-    void colorSecondaryStructure(std::vector<uint32_t>& colors, const md_system_t& system,
+    void colorSecondaryStructure(std::span<uint32_t> colors, const md_system_t& system,
                                  const md_system_state_t& state)
     {
         const md_secondary_structure_t* structure =
@@ -222,11 +223,14 @@ namespace {
 
 namespace molecule {
 
-std::vector<uint32_t> atomColors(const md_system_t& system,
-                                 const md_system_state_t& state, rep::Color color,
-                                 const glm::vec4& uniformColor)
+void colorAtoms(std::span<uint32_t> colors, const md_system_t& system,
+                const md_system_state_t& state, rep::Color color,
+                const glm::vec4& uniformColor)
 {
-    std::vector<uint32_t> colors = std::vector<uint32_t>(system.atom.count, White);
+    assert_msg(colors.size() == system.atom.count, "One color per atom is required");
+
+    // Not all atoms are part of a residue, a chain, or a protein
+    std::fill(colors.begin(), colors.end(), White);
     switch (color) {
         case rep::Color::Cpk:
             colorElements(colors, system);
@@ -259,9 +263,8 @@ std::vector<uint32_t> atomColors(const md_system_t& system,
             std::fill(colors.begin(), colors.end(), toColor(uniformColor));
             break;
         default:
-            throw openspace::MissingCaseException();
+            throw MissingCaseException();
     }
-    return colors;
 }
 
 } // namespace molecule

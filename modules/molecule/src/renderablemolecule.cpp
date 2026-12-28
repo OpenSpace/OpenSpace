@@ -407,7 +407,8 @@ void RenderableMolecule::initializeGL() {
                 std::nullopt :
                 std::optional<std::filesystem::path>(trajectoryFile),
             molecule::ApplyPbc(_applyPbcOnLoad)
-        )
+        ),
+        global::moduleEngine->module<MoleculeModule>()->threadPool()
     );
 
     setBoundingSphere(_molecule.radius() * 2.0);
@@ -520,13 +521,16 @@ bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
     const bool hasMoved = frame != _frame;
     if (hasMoved) {
         _frame = frame;
-        _molecule.setFrame(frame, molecule::ApplyPbc(_applyPbcPerFrame));
+        _molecule.setFrame(
+            frame,
+            molecule::timeToFrame(
+                molecule::upcomingTime(time, timeStep),
+                numFrames,
+                mode
+            ),
+            molecule::ApplyPbc(_applyPbcPerFrame)
+        );
     }
-
-    _molecule.system().prefetchFrames(
-        molecule::upcomingFrames(time, timeStep, numFrames, mode),
-        global::moduleEngine->module<MoleculeModule>()->threadPool()
-    );
     return hasMoved;
 }
 

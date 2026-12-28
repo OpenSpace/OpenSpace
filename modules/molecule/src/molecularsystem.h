@@ -30,26 +30,18 @@
 #include <md_system.h>
 #include <cstdint>
 #include <filesystem>
-#include <list>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <span>
-#include <unordered_map>
 #include <vector>
-
-namespace openspace { class ThreadPool; }
 
 namespace molecule {
 
 /**
  * A molecular structure, and optionally its trajectory, as they were read from file. This
  * is shared by all renderables that show the same files, and does not change after it was
- * loaded. The frames of the trajectory are read when they are needed and the ones that
- * were used most recently are kept in memory. All functions can be called from any
- * thread.
+ * loaded. All functions can be called from any thread.
  */
-class MolecularSystem : public std::enable_shared_from_this<MolecularSystem> {
+class MolecularSystem {
 public:
     struct Frame {
         /// One position per atom, followed by the padding that mdlib requires
@@ -114,52 +106,31 @@ public:
     void applyPeriodicBoundary(md_system_state_t& state) const;
 
     /**
-     * Returns the requested frame, reading it from file if necessary.
+     * Creates an object that reads frames of the trajectory. It keeps the file open and
+     * can only be used by one thread at a time. The caller has to release it with
+     * `md_system_extract_end` before this system is destroyed.
+     */
+    md_system_extract_t* createReader() const;
+
+    /**
+     * Reads a frame of the trajectory, applies the periodic boundary if that was
+     * requested when the system was loaded, and determines the secondary structure.
      *
+     * \param reader The object that was returned by #createReader
      * \param index The index of the frame
-     * \return The frame, or `nullptr` if it could not be read
+     * \param frame The frame that is overwritten
+     * \return `true` if the frame could be read
      *
      * \pre \p index must be at least 0 and less than #numFrames
      */
-    std::shared_ptr<const Frame> frame(int64_t index);
-
-    /**
-     * Reads the frames in the background, so that they are available without a delay when
-     * they are requested later. A frame is skipped if other frames have replaced it in
-     * the cache before it was read.
-     *
-     * \param indices The indices of the frames
-     * \param pool The thread pool that is used to read the frames
-     */
-    void prefetchFrames(std::span<const int64_t> indices, openspace::ThreadPool& pool);
+    bool readFrame(md_system_extract_t* reader, int64_t index, Frame& frame) const;
 
 private:
-    struct CacheEntry {
-        std::mutex mutex;
-        bool isLoaded = false;
-        std::shared_ptr<const Frame> frame;
-        std::list<int64_t>::iterator usage;
-    };
-
-    std::shared_ptr<CacheEntry> cacheEntry(int64_t index);
-    std::shared_ptr<const Frame> readFrame(int64_t index);
-
     md_system_t _system = {};
     md_system_state_t _initialState = {};
     bool _hasCrystalCell = false;
     int64_t _numFrames = 0;
-    size_t _maxCachedFrames = 0;
     const ApplyPbc _applyPbc;
-
-    std::mutex _cacheMutex;
-    std::unordered_map<int64_t, std::shared_ptr<CacheEntry>> _cache;
-    /// The indices of the cached frames, the most recently used one first
-    std::list<int64_t> _cacheUsage;
-
-    /// Each of these can only be used by one thread at a time and keeps the trajectory
-    /// file open, so the ones that are not in use are kept here
-    std::mutex _readerMutex;
-    std::vector<md_system_extract_t*> _idleReaders;
 };
 
 } // namespace molecule

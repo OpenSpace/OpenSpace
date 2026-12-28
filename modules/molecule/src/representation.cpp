@@ -28,13 +28,14 @@
 #include <modules/molecule/src/coloring.h>
 #include <modules/molecule/src/molecularsystem.h>
 #include <openspace/logging/logmanager.h>
-#include <openspace/misc/profiling.h>
 #include <openspace/misc/assert.h>
+#include <openspace/misc/defer.h>
+#include <openspace/misc/profiling.h>
 #include <core/md_allocator.h>
-#include <core/md_bitset.h>
 #include <md_filter.h>
 #include <algorithm>
 #include <format>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -80,9 +81,8 @@ void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved)
             .ir = nullptr,
             .atoms = nullptr
         };
-        md_bitset_t selection = {};
         const md_filter_result_t result = md_filter(
-            &selection,
+            &_visibleAtoms,
             md_str_t { _filter.data(), _filter.size() },
             &context,
             md_get_heap_allocator()
@@ -92,16 +92,10 @@ void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved)
             if (!result.success) {
                 LWARNING(std::format("Invalid filter '{}': {}", _filter, result.error));
             }
-            else if (md_bitset_count(selection) == 0) {
+            else if (md_bitset_count(_visibleAtoms) == 0) {
                 LWARNING(std::format("The filter '{}' selects no atoms", _filter));
             }
         }
-
-        _isVisible.resize(system.atom.count);
-        for (size_t i = 0; i < _isVisible.size(); i++) {
-            _isVisible[i] = md_bitset_test(selection, static_cast<uint32_t>(i));
-        }
-        md_bitset_free(&selection, md_get_heap_allocator());
 
         _isFilterDynamic = result.is_dynamic;
         _filterIsDirty = false;
@@ -110,15 +104,21 @@ void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved)
 
     const bool isColorDynamic = _color == rep::Color::SecondaryStructure;
     if (_colorIsDirty || (hasMoved && isColorDynamic)) {
-        std::vector<uint32_t> colors = atomColors(
-            system,
-            molecule.state(),
-            _color,
-            _uniformColor
+        const md_temp_scope_t memory = md_temp_begin();
+        defer { md_temp_end(memory); };
+
+        const std::span<uint32_t> colors = std::span(
+            md_temp_alloc_array(memory, uint32_t, system.atom.count),
+            system.atom.count
         );
+        colorAtoms(colors, system, molecule.state(), _color, _uniformColor);
         for (size_t i = 0; i < colors.size(); i++) {
             // Atoms with an alpha value of 0 are not drawn. The others are always opaque
-            colors[i] = _isVisible[i] ? colors[i] | 0xFF000000 : 0;
+            const bool isVisible = md_bitset_test(
+                _visibleAtoms,
+                static_cast<uint32_t>(i)
+            );
+            colors[i] = isVisible ? colors[i] | 0xFF000000 : 0;
         }
         md_gl_buffer_set(&_colorBuffer, MD_GL_RGBA8, colors.size(), colors.data());
         _colorIsDirty = false;
@@ -128,6 +128,7 @@ void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved)
 void Representation::deinitialize() {
     md_gl_buffer_free(&_colorBuffer);
     _colorBuffer = {};
+    md_bitset_free(&_visibleAtoms, md_get_heap_allocator());
     _filterIsDirty = true;
     _colorIsDirty = true;
 }
@@ -135,7 +136,7 @@ void Representation::deinitialize() {
 void Representation::addBatches(md_gl_batch_t** batches, AnimatedMolecule& molecule,
                                 const md_gl_copies_t& copies, md_allocator_i* alloc) const
 {
-    if (_isVisible.empty()) {
+    if (_colorBuffer.count == 0) {
         // The representation was enabled after the last update
         return;
     }
