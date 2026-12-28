@@ -114,6 +114,7 @@ void Representation::update(const AnimatedMolecule& molecule, HasMoved hasMoved)
         colorAtoms(colors, system, molecule.state(), _color, _uniformColor);
         for (size_t i = 0; i < colors.size(); i++) {
             // Atoms with an alpha value of 0 are not drawn. The others are always opaque
+            // here, as the opacity applies to the image of the whole representation
             const bool isVisible = md_bitset_test(
                 _visibleAtoms,
                 static_cast<uint32_t>(i)
@@ -181,6 +182,10 @@ std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecul
     }
 
     return representation;
+}
+
+float Representation::opacity() const {
+    return _color == rep::Color::Uniform ? _uniformColor.a : 1.f;
 }
 
 double Representation::extent(const AnimatedMolecule& molecule) const {

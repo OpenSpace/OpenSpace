@@ -33,6 +33,7 @@
 #include <modules/molecule/src/lighting.h>
 #include <modules/molecule/src/molecularsystem.h>
 #include <modules/molecule/src/moleculerenderer.h>
+#include <modules/molecule/src/representation.h>
 #include <openspace/camera/camera.h>
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/misc/defer.h>
@@ -441,6 +442,19 @@ TEST_CASE("Molecule: Colors", "[molecule]") {
         CHECK(chain[0] == chain[7]);
         CHECK(chain[0] != chain[8]);
     }
+}
+
+TEST_CASE("Molecule: Opacity of a representation", "[molecule]") {
+    Representation representation;
+    CHECK(representation.opacity() == 1.f);
+
+    const glm::vec4 color = glm::vec4(1.f, 0.f, 0.f, 0.25f);
+    representation.setColor(rep::Color::Uniform, color);
+    CHECK(representation.opacity() == 0.25f);
+
+    // The uniform color is not used by the other color modes
+    representation.setColor(rep::Color::Cpk, color);
+    CHECK(representation.opacity() == 1.f);
 }
 
 TEST_CASE("Molecule: Light is the same in all viewports", "[molecule]") {

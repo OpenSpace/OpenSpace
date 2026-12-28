@@ -51,6 +51,7 @@ public:
     void deinitializeGL() override;
 
     void render(const RenderData& data, RendererTasks& tasks) override;
+    void renderSecondary(const RenderData& data, RendererTasks& tasks) override;
     void update(const UpdateData& data) override;
 
     static openspace::Documentation Documentation();

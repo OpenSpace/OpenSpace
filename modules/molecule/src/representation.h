@@ -81,6 +81,12 @@ public:
         const md_gl_copies_t& copies) const;
 
     /**
+     * Returns the opacity with which the image of the whole representation has to be
+     * blended. It is less than 1 if the uniform color has an alpha value less than 1.
+     */
+    float opacity() const;
+
+    /**
      * Returns how far the representation reaches beyond the centers of the atoms in
      * ångström.
      */

@@ -134,7 +134,8 @@ namespace {
         .identifier = "UniformColor",
         .name = "Uniform color",
         .description = "The uniform color to apply for the representation if that color "
-            "mode is selected.",
+            "mode is selected. The alpha value is the opacity of the representation as a "
+            "whole.",
         .visibility = Visibility::User,
         .defaults = {
             .value = glm::vec4(0.f),
@@ -421,6 +422,22 @@ void RenderableMolecule::deinitializeGL() {
 }
 
 void RenderableMolecule::update(const UpdateData& data) {
+    // Transparent representations are blended after all opaque molecules are rendered. If
+    // the molecule is in any other bin than `Opaque`, all of it is rendered in that bin
+    const bool hasTransparency = std::any_of(
+        _repData.begin(),
+        _repData.end(),
+        [](const std::unique_ptr<Representation>& rep) {
+            return rep->enabled && rep->data.opacity() < 1.f;
+        }
+    );
+    if (hasTransparency && renderBin() == RenderBin::Opaque) {
+        _secondaryRenderBin = RenderBin::PreDeferredTransparent;
+    }
+    else {
+        _secondaryRenderBin = std::nullopt;
+    }
+
     // Avoid updating if not in view, as it can be quite expensive
     if (!_renderableInView) {
         return;
@@ -486,35 +503,63 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     defer { md_temp_end(memory); };
 
     using Part = molecule::MoleculeRenderer::Part;
-    Part* parts = md_temp_alloc_array(memory, Part, _repData.size());
-    size_t numParts = 0;
+    Part* opaqueParts = md_temp_alloc_array(memory, Part, _repData.size());
+    Part* transparentParts = md_temp_alloc_array(memory, Part, _repData.size());
+    float* opacities = md_temp_alloc_array(memory, float, _repData.size());
+    size_t numOpaque = 0;
+    size_t numTransparent = 0;
     for (const std::unique_ptr<Representation>& rep : _repData) {
         if (!rep->enabled) {
             continue;
         }
         const std::optional<md_gl_rep_t> representation =
             rep->data.glRep(_molecule, {});
-        if (representation) {
-            parts[numParts] = { &_molecule.glMolecule(), *representation, placement };
-            numParts++;
+        if (!representation) {
+            continue;
+        }
+
+        const Part part = { &_molecule.glMolecule(), *representation, placement };
+        const float repOpacity = rep->data.opacity();
+        if (repOpacity >= 1.f) {
+            opaqueParts[numOpaque] = part;
+            numOpaque++;
+        }
+        else if (repOpacity > 0.f) {
+            transparentParts[numTransparent] = part;
+            opacities[numTransparent] = opacity() * repOpacity;
+            numTransparent++;
         }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
-    const std::span<const Part> allParts = std::span(parts, numParts);
-    const bool isOpaque = opacity() >= 1.f &&
-        data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
-    if (isOpaque) {
-        mod->renderer().renderShared(allParts, view, mod->renderSettings(), tasks);
+    const molecule::RenderSettings settings = mod->renderSettings();
+    const bool isSecondary = matchesSecondaryRenderBin(data.renderBinMask);
+    if (!isSecondary) {
+        const std::span<const Part> parts = std::span(opaqueParts, numOpaque);
+        const bool isOpaque = opacity() >= 1.f &&
+            data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
+        if (isOpaque) {
+            mod->renderer().renderShared(parts, view, settings, tasks);
+        }
+        else {
+            mod->renderer().render(parts, view, opacity(), settings);
+        }
     }
-    else {
-        mod->renderer().render(
-            allParts,
-            view,
-            opacity(),
-            mod->renderSettings()
-        );
+    if (isSecondary || !_secondaryRenderBin.has_value()) {
+        // Each representation is blended as a whole, just like a molecule that is fading
+        for (size_t i = 0; i < numTransparent; i++) {
+            mod->renderer().render(
+                std::span(&transparentParts[i], 1),
+                view,
+                opacities[i],
+                settings
+            );
+        }
     }
+}
+
+void RenderableMolecule::renderSecondary(const RenderData& data, RendererTasks& tasks) {
+    render(data, tasks);
 }
 
 bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
