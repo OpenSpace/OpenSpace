@@ -30,9 +30,9 @@
 #include <modules/molecule/src/animatedmolecule.h>
 #include <modules/molecule/src/representation.h>
 #include <openspace/opengl/uniformcache.h>
-#include <openspace/properties/misc/listproperty.h>
 #include <openspace/properties/misc/optionproperty.h>
-#include <openspace/properties/misc/selectionproperty.h>
+#include <openspace/properties/misc/stringproperty.h>
+#include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/vector/dvec3property.h>
 #include <openspace/properties/vector/vec4property.h>
 #include <filesystem>
@@ -105,7 +105,7 @@ private:
     StringProperty _filter;
 
     StringProperty _lightSourceNode;
-    Vec4Property  _circleColor;
+    Vec4Property _circleColor;
     FloatProperty _circleWidth;
     FloatProperty _circleFalloff;
 };

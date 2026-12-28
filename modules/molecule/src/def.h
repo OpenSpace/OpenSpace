@@ -57,10 +57,10 @@ BooleanType(ApplyPbc);
 struct RenderSettings {
     float exposure = 1.f;
     bool useAmbientOcclusion = true;
-    float ambientOcclusionIntensity = 1.f;
+    float ambientOcclusionIntensity = 5.f;
     bool useShadows = true;
     /// The angular radius of the light source in degrees
-    float shadowSoftness = 1.f;
+    float shadowSoftness = 10.f;
 };
 
 } // namespace molecule

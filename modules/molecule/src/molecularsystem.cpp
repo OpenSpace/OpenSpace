@@ -69,11 +69,6 @@ namespace {
         return std::string(str.begin(), str.end());
     }
 
-    // Formats are identified by their extension and, if that is ambiguous, their contents
-    const md_io_format_info_t& fileFormat(const std::string& path) {
-        return *md_io_format_info(md_io_format_from_file(toMdString(path)));
-    }
-
     struct Bounds {
         glm::vec3 min = glm::vec3(std::numeric_limits<float>::max());
         glm::vec3 max = glm::vec3(std::numeric_limits<float>::lowest());
@@ -156,6 +151,7 @@ MolecularSystem::MolecularSystem(const std::filesystem::path& structureFile,
 
     LDEBUG(std::format("Loading molecule file '{}'", structureFile));
     const std::string structurePath = toUtf8(structureFile);
+    // Formats are identified by their extension and, if that is ambiguous, their contents
     const md_io_format_t format = md_io_format_from_file(toMdString(structurePath));
     const md_io_format_info_t& structure = *md_io_format_info(format);
     if (!structure.system_init) {
@@ -202,7 +198,9 @@ MolecularSystem::MolecularSystem(const std::filesystem::path& structureFile,
     if (trajectoryFile.has_value()) {
         LDEBUG(std::format("Loading trajectory file '{}'", *trajectoryFile));
         const std::string trajectoryPath = toUtf8(*trajectoryFile);
-        const md_io_format_info_t& trajectory = fileFormat(trajectoryPath);
+        const md_io_format_info_t& trajectory = *md_io_format_info(
+            md_io_format_from_file(toMdString(trajectoryPath))
+        );
         if (!trajectory.publish_run) {
             throw RuntimeError(
                 std::format("Unsupported format of trajectory '{}'", *trajectoryFile),

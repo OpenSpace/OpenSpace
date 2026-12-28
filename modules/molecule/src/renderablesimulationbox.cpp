@@ -180,7 +180,6 @@ namespace {
         }
     };
 
-
     // Renders a molecular dynamics simulation with multiple molecule types in a periodic
     // boundary box. This can for example be used to show the distribution of different
     // molecules or atoms in a specific spatial region, such as a planet's atmosphere.
@@ -219,7 +218,6 @@ namespace {
             [[codegen::Info(RepresentationInfo)]];
 
         enum class [[codegen::map(molecule::rep::Color)]] Coloring {
-            // Uniform,
             Cpk,
             AtomIndex,
             ResId,

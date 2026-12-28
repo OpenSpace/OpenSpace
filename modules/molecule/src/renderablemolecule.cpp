@@ -89,8 +89,8 @@ namespace {
     constexpr BoolPropertyInfo ApplyPbcOnLoadInfo = {
         .identifier = "ApplyPbcOnLoad",
         .name = "Apply PBC on load",
-        .description = "Applies Periodic Boundary Constraints upon loading trajectory "
-            "frames.",
+        .description = "Applies the periodic boundary conditions upon loading "
+            "trajectory frames.",
         .visibility = Visibility::AdvancedUser,
         .isReadOnly = IsReadOnly::Yes,
         .defaults = {
@@ -101,8 +101,8 @@ namespace {
     constexpr BoolPropertyInfo ApplyPbcPerFrameInfo = {
         .identifier = "ApplyPbcPerFrame",
         .name = "Apply PBC per frame",
-        .description = "Applies Periodic Boundary Constraints for each interpolated "
-            "frame (can be CPU-intensive).",
+        .description = "Applies the periodic boundary conditions for each "
+            "interpolated frame (can be CPU-intensive).",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = false
@@ -225,7 +225,6 @@ namespace {
             };
 
             enum class [[codegen::map(molecule::rep::Color)]] Color {
-                // Uniform,
                 Cpk,
                 AtomIndex,
                 ResId,
@@ -255,13 +254,14 @@ namespace {
             // representation to be rendered larger and more prominently.
             std::optional<float> scale;
 
-            // The uniform color that is used if not coloring method is selected.
+            // The color of all atoms if the `Color` is `Uniform`. The alpha value is the
+            // opacity of the representation as a whole.
             std::optional<glm::vec4> uniformColor;
         };
 
         // The list of representations that are used to render this molecular dataset.
         // Each representation can consist of a representation type, a coloring method,
-        // and and optional filter and scaling that can be applied to each representation
+        // and an optional filter and scaling that can be applied to each representation
         // individually.
         std::optional<std::vector<Representation>> representations;
 
@@ -533,8 +533,10 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
     const molecule::RenderSettings settings = mod->renderSettings();
+    // Both can be true, as a screen space renderable requests all render bins at once
+    const bool isPrimary = matchesRenderBinMask(data.renderBinMask);
     const bool isSecondary = matchesSecondaryRenderBin(data.renderBinMask);
-    if (!isSecondary) {
+    if (isPrimary) {
         const std::span<const Part> parts = std::span(opaqueParts, numOpaque);
         const bool isOpaque = opacity() >= 1.f &&
             data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
