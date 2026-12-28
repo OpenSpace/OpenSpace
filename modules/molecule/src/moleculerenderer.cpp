@@ -33,83 +33,116 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/renderengine.h>
+#include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <utility>
 
 namespace {
     using namespace openspace;
 
-    // The ambient occlusion and the shadows only know about what is in the image. If a
-    // molecule continues outside of the viewport, a margin around it is rendered as well,
-    // which prevents seams between the faces of a dome. This is relative to the height of
-    // the viewport and is the distance that the shadows of mdlib reach
+    using Placement = molecule::MoleculeRenderer::Placement;
+    using View = molecule::MoleculeRenderer::View;
+
+    // The ambient occlusion and the shadows only know about what is in the image, so a
+    // margin around the viewport is rendered as well. This prevents seams between the
+    // faces of a dome. It is relative to the height of the viewport and is the distance
+    // that the shadows of mdlib reach
     constexpr double Margin = 0.3;
-
-    // The sampling patterns of mdlib repeat after this many pixels. Images that start at
-    // a multiple of it look the same for every part of the viewport that they cover
-    constexpr int PatternSize = 8;
-
-    // The buffers grow in steps of this many pixels
-    constexpr int BufferStep = 256;
 
     // The closest distance that is visible, relative to the size of the molecule. This
     // is only relevant if the camera is inside of the molecule
     constexpr double MinNearPlane = 1e-3;
 
+    // The largest ratio between the far and the near plane for which the 24 bits of the
+    // depth buffer are precise enough
+    constexpr double MaxDepthRatio = 1e4;
+
+    // The cosine of the largest angle between two directions of the light, about a tenth
+    // of a degree, for which the difference is not visible
+    constexpr double MinLightCosine = 1.0 - 1e-6;
+
+    // The largest relative difference between two scales that are considered the same
+    constexpr double MaxScaleDifference = 1e-6;
+
     // The uniform buffer bindings that are used by mdlib
     constexpr int NumUniformBuffers = 2;
-
-    // A part of the viewport along one of its axes, in pixels
-    struct Range {
-        int begin = 0;
-        int end = 0;
-    };
-
-    // Returns the pixels that are covered by a sphere, including up to `margin` pixels on
-    // both sides of the viewport. The range is empty if the sphere is outside of that.
-    // `position` and `distance` are the center of the sphere along the axis of the
-    // viewport and the viewing direction. `scale` and `offset` are the elements of the
-    // projection matrix for that axis
-    Range coveredPixels(double position, double distance, double radius, double scale,
-                        double offset, int viewportSize, int margin)
-    {
-        const double lower = -margin;
-        const double upper = viewportSize + margin;
-
-        const double length = glm::length(glm::dvec2(position, distance));
-        double begin = lower;
-        double end = upper;
-        if (length > radius) {
-            // The pixel that is seen at the angle to the viewing direction
-            const auto pixel = [&](double angle) {
-                if (std::abs(angle) >= glm::half_pi<double>()) {
-                    return angle < 0.0 ? lower : upper;
-                }
-                const double ndc = scale * std::tan(angle) - offset;
-                return std::clamp((ndc * 0.5 + 0.5) * viewportSize, lower, upper);
-            };
-            const double center = std::atan2(position, distance);
-            const double extent = std::asin(radius / length);
-            begin = pixel(center - extent);
-            end = pixel(center + extent);
-        }
-
-        return {
-            .begin = static_cast<int>(std::floor(begin / PatternSize)) * PatternSize,
-            .end = static_cast<int>(std::ceil(end / PatternSize)) * PatternSize
-        };
-    }
 
     md_float3_t toFloat3(const glm::dvec3& v) {
         return {
             static_cast<float>(v.x),
             static_cast<float>(v.y),
             static_cast<float>(v.z)
+        };
+    }
+
+    double scaleOf(const Placement& placement) {
+        return glm::length(glm::dvec3(placement.modelView[0]));
+    }
+
+    // The distances from the camera between which something is, in view space
+    struct DepthRange {
+        double nearPlane;
+        double farPlane;
+    };
+
+    DepthRange depthRange(const Placement& placement) {
+        const double distance =
+            -(placement.modelView * glm::dvec4(placement.center, 1.0)).z;
+        const double radius = placement.radius * scaleOf(placement);
+        return {
+            .nearPlane = std::max(distance - radius, radius * MinNearPlane),
+            .farPlane = distance + radius
+        };
+    }
+
+    DepthRange combined(const DepthRange& a, const DepthRange& b) {
+        return {
+            .nearPlane = std::min(a.nearPlane, b.nearPlane),
+            .farPlane = std::max(a.farPlane, b.farPlane)
+        };
+    }
+
+    // A part of an image in pixels, from `begin` up to `end`
+    struct Region {
+        glm::ivec2 begin;
+        glm::ivec2 end;
+    };
+
+    // Returns the part of an image that is covered by the boxes around all parts. The
+    // image consists of the viewport and the margin around it
+    Region coveredRegion(std::span<const molecule::MoleculeRenderer::Part> parts,
+                         const View& view, const glm::ivec2& viewport, int margin)
+    {
+        const glm::dvec2 size = glm::dvec2(viewport + 2 * margin);
+        glm::dvec2 begin = size;
+        glm::dvec2 end = glm::dvec2(0.0);
+        // The position is given at a distance of 1
+        const auto toPixels = [&view, &viewport, margin](const glm::dvec2& position) {
+            const glm::dvec2 ndc =
+                glm::dvec2(view.projection * glm::dvec4(position, -1.0, 1.0));
+            return (ndc * 0.5 + 0.5) * glm::dvec2(viewport) + glm::dvec2(margin);
+        };
+        for (const molecule::MoleculeRenderer::Part& part : parts) {
+            const Placement& placement = part.placement;
+            const glm::dvec2 center =
+                glm::dvec2(placement.modelView * glm::dvec4(placement.center, 1.0));
+            const double radius = placement.radius * scaleOf(placement);
+            const auto [nearPlane, farPlane] = depthRange(placement);
+            const glm::dvec2 lower = center - radius;
+            const glm::dvec2 upper = center + radius;
+            begin = glm::min(
+                begin,
+                toPixels(glm::min(lower / nearPlane, lower / farPlane))
+            );
+            end = glm::max(end, toPixels(glm::max(upper / nearPlane, upper / farPlane)));
+        }
+        return {
+            .begin = glm::ivec2(glm::floor(glm::clamp(begin, glm::dvec2(0.0), size))),
+            .end = glm::ivec2(glm::ceil(glm::clamp(end, glm::dvec2(0.0), size)))
         };
     }
 } // namespace
@@ -135,25 +168,30 @@ MoleculeRenderer::~MoleculeRenderer() {
     deleteBuffers();
     glDeleteVertexArrays(1, &_vao);
     global::renderEngine->removeRenderProgram(_program.get());
+    for (const History& history : _histories) {
+        md_gl_post_history_destroy(history.accumulated);
+    }
     md_gl_post_destroy(_postProcessing);
     md_gl_shutdown();
 }
 
-bool MoleculeRenderer::isVisible(const View& view) {
-    const double scale = glm::length(glm::dvec3(view.modelView[0]));
-    const glm::dvec4 center = view.modelView * glm::dvec4(view.center, 1.0);
-    const double radius = view.radius * scale;
+bool MoleculeRenderer::isVisible(const View& view, const Placement& placement) {
+    const glm::dvec4 center = placement.modelView * glm::dvec4(placement.center, 1.0);
+    const double radius = placement.radius * scaleOf(placement);
     if (center.z - radius >= 0.0) {
         return false;
     }
 
     // The left, right, bottom, and top planes of the view frustum
     const glm::dmat4 rows = glm::transpose(view.projection);
+    const double heightToWidth = view.projection[0][0] / view.projection[1][1];
+    const glm::dvec4 x = rows[3] * (1.0 + 2.0 * Margin * heightToWidth);
+    const glm::dvec4 y = rows[3] * (1.0 + 2.0 * Margin);
     const std::array<glm::dvec4, 4> planes = {
-        rows[3] + rows[0],
-        rows[3] - rows[0],
-        rows[3] + rows[1],
-        rows[3] - rows[1]
+        x + rows[0],
+        x - rows[0],
+        y + rows[1],
+        y - rows[1]
     };
     return std::all_of(
         planes.begin(),
@@ -164,25 +202,79 @@ bool MoleculeRenderer::isVisible(const View& view) {
     );
 }
 
+size_t MoleculeRenderer::gatherGroup(std::span<Part> parts) {
+    if (parts.empty()) {
+        return 0;
+    }
+
+    const Placement first = parts[0].placement;
+    const double scale = scaleOf(first);
+    DepthRange range = depthRange(first);
+    size_t count = 1;
+    for (size_t i = 1; i < parts.size(); i++) {
+        const Placement& placement = parts[i].placement;
+        const DepthRange newRange = combined(range, depthRange(placement));
+        const bool hasSameScale =
+            std::abs(scaleOf(placement) - scale) <= scale * MaxScaleDifference;
+        const bool hasSameLight =
+            glm::dot(placement.light.direction, first.light.direction) >= MinLightCosine;
+        if (hasSameScale && hasSameLight &&
+            newRange.farPlane <= newRange.nearPlane * MaxDepthRatio)
+        {
+            range = newRange;
+            std::swap(parts[count], parts[i]);
+            count++;
+        }
+    }
+    return count;
+}
+
+void MoleculeRenderer::renderShared(std::span<const Part> parts, const View& view,
+                                    const RenderSettings& settings, RendererTasks& tasks)
+{
+    if (_sharedParts.empty() && !parts.empty()) {
+        tasks.opaqueTasks.emplace_back([this, view, settings]() {
+            defer { _sharedParts.clear(); };
+            std::span<Part> remaining = _sharedParts;
+            while (!remaining.empty()) {
+                const std::span<Part> group = remaining.first(gatherGroup(remaining));
+                // Drawing the closest molecules first is faster, as they hide the others
+                std::ranges::sort(
+                    group,
+                    {},
+                    [](const Part& p) { return depthRange(p.placement).nearPlane; }
+                );
+                render(group, view, 1.f, settings);
+                remaining = remaining.subspan(group.size());
+            }
+        });
+    }
+    _sharedParts.insert(_sharedParts.end(), parts.begin(), parts.end());
+}
+
 void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
                               float opacity, const RenderSettings& settings)
 {
     ZoneScoped;
     TracyGpuZone("Molecule");
 
+    if (parts.empty()) {
+        return;
+    }
+
     // mdlib requires a view matrix without a scale, so the view space is measured in
     // ångström instead. As this scales all axes, it does not change the image
-    const double scale = glm::length(glm::dvec3(view.modelView[0]));
-    const glm::dmat4 modelView =
-        glm::scale(glm::dmat4(1.0), glm::dvec3(1.0 / scale)) * view.modelView;
+    const double scale = scaleOf(parts[0].placement);
+    const glm::dmat4 toAngstrom = glm::scale(glm::dmat4(1.0), glm::dvec3(1.0 / scale));
 
     // The near and far planes enclose the molecules tightly to get the highest precision
     // out of the depth buffer
-    const glm::dvec3 center = glm::dvec3(modelView * glm::dvec4(view.center, 1.0));
-    const double distance = -center.z;
-    const double farPlane = distance + view.radius;
-    const double nearPlane =
-        std::max(distance - view.radius, view.radius * MinNearPlane);
+    DepthRange range = depthRange(parts[0].placement);
+    for (const Part& part : parts) {
+        range = combined(range, depthRange(part.placement));
+    }
+    const double nearPlane = range.nearPlane / scale;
+    const double farPlane = range.farPlane / scale;
     if (farPlane <= nearPlane) {
         return;
     }
@@ -192,72 +284,53 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
     std::array<GLint, 4> viewport;
     glGetIntegerv(GL_VIEWPORT, viewport.data());
 
-    // Only the part of the viewport that contains the molecules is rendered
     const bool usesNeighbors = settings.useAmbientOcclusion || settings.useShadows;
     const int margin =
         usesNeighbors ? static_cast<int>(std::ceil(Margin * viewport[3])) : 0;
-    const Range x = coveredPixels(
-        center.x,
-        distance,
-        view.radius,
-        view.projection[0][0],
-        view.projection[2][0],
-        viewport[2],
-        margin
-    );
-    const Range y = coveredPixels(
-        center.y,
-        distance,
-        view.radius,
-        view.projection[1][1],
-        view.projection[2][1],
-        viewport[3],
-        margin
-    );
-    const glm::ivec2 visibleBegin = glm::max(glm::ivec2(x.begin, y.begin), 0);
-    const glm::ivec2 visibleEnd =
-        glm::min(glm::ivec2(x.end, y.end), glm::ivec2(viewport[2], viewport[3]));
-    if (glm::any(glm::lessThanEqual(visibleEnd, visibleBegin))) {
+    const glm::ivec2 viewportSize = glm::ivec2(viewport[2], viewport[3]);
+    const glm::ivec2 size = viewportSize + 2 * margin;
+    reserveBuffers(size);
+
+    // Only the part of the image with molecules in it is processed, and only the part of
+    // that inside of the viewport is shown
+    const Region region = coveredRegion(parts, view, viewportSize, margin);
+    const Region visible = {
+        .begin = glm::max(region.begin - margin, 0),
+        .end = glm::min(region.end - margin, viewportSize)
+    };
+    if (glm::any(glm::lessThanEqual(visible.end, visible.begin))) {
         return;
     }
-    const glm::ivec2 origin = glm::ivec2(x.begin, y.begin);
-    const glm::ivec2 size = reserveBuffers(glm::ivec2(x.end, y.end) - origin);
 
-    const glm::dvec2 ratio = glm::dvec2(viewport[2], viewport[3]) / glm::dvec2(size);
-    const glm::dvec2 offset = ratio - 1.0 - 2.0 * glm::dvec2(origin) / glm::dvec2(size);
+    const glm::dvec2 ratio = glm::dvec2(viewportSize) / glm::dvec2(size);
     glm::dmat4 projection =
-        glm::translate(glm::dmat4(1.0), glm::dvec3(offset, 0.0)) *
-        glm::scale(glm::dmat4(1.0), glm::dvec3(ratio, 1.0)) *
-        view.projection;
+        glm::scale(glm::dmat4(1.0), glm::dvec3(ratio, 1.0)) * view.projection;
     projection[2][2] = -(farPlane + nearPlane) / (farPlane - nearPlane);
     projection[3][2] = -2.0 * farPlane * nearPlane / (farPlane - nearPlane);
-
-    const glm::mat4 viewMatrix = glm::mat4(modelView);
     const glm::mat4 projectionMatrix = glm::mat4(projection);
-    const md_gl_camera_t camera = {
-        .view = glm::value_ptr(viewMatrix),
-        .proj = glm::value_ptr(projectionMatrix),
-        .prev_view = nullptr,
-        .prev_proj = nullptr
-    };
 
-    const md_temp_scope_t memory = md_temp_begin();
-    defer { md_temp_end(memory); };
-
-    size_t maxBatches = 0;
-    for (const Part& part : parts) {
-        maxBatches += md_gl_mol_batch_count(part.molecule, &part.representation);
-    }
-    md_gl_batch_t* batches = md_temp_alloc_array(memory, md_gl_batch_t, maxBatches);
-    size_t numBatches = 0;
-    for (const Part& part : parts) {
-        numBatches += md_gl_mol_batches(
-            batches + numBatches,
-            maxBatches - numBatches,
-            part.molecule,
-            &part.representation
+    // A history needs a lot of memory, so the images of transparent molecules, of which
+    // there can be many, do not have one
+    History* history = usesNeighbors && opacity >= 1.f ? &nextHistory() : nullptr;
+    const auto previousModelView = [history](const md_gl_mol_t* molecule) {
+        const auto it = std::ranges::find(
+            history->positions,
+            molecule,
+            &History::Position::molecule
         );
+        return it != history->positions.end() ? glm::value_ptr(it->modelView) : nullptr;
+    };
+    const float* previousProjection =
+        history ? glm::value_ptr(history->projection) : nullptr;
+
+    // The origin only changes if its molecule is gone, as this resets the history
+    const Part* origin = &parts[0];
+    if (history) {
+        const auto it = std::ranges::find(parts, history->origin, &Part::molecule);
+        origin = it != parts.end() ? &*it : origin;
     }
+    std::vector<History::Position> positions;
+    positions.reserve(parts.size());
 
     // mdlib only uses the lower left corner of the buffers if they are larger
     md_gl_gbuffer_t gBuffer = _gBuffer;
@@ -276,23 +349,48 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
             glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, i, &uniformBuffers[i]);
         }
 
+        const glm::dmat4 originView = toAngstrom * origin->placement.modelView;
+        const glm::dmat3 worldToOrigin =
+            glm::transpose(glm::dmat3(originView)) * glm::dmat3(view.view);
+        const Light& sceneLight = parts[0].placement.light;
+        const md_float3_t lightDirection = toFloat3(
+            glm::normalize(worldToOrigin * sceneLight.direction)
+        );
+
         // The other attachments are only used where there is something in these two
         constexpr std::array<GLfloat, 4> Nothing = { 0.f, 0.f, 0.f, 0.f };
         constexpr GLfloat FarPlane = 1.f;
         md_gl_gbuffer_bind(&gBuffer);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(0, 0, size.x, size.y);
         glClearBufferfv(GL_COLOR, MD_GL_GBUFFER_COLOR, Nothing.data());
         glClearBufferfv(GL_DEPTH, 0, &FarPlane);
-        glDisable(GL_SCISSOR_TEST);
 
-        const md_gl_frame_t frame = {
-            .camera = camera,
-            .saturation = 1.f,
-            .batches = batches,
-            .batch_count = numBatches
-        };
-        md_gl_draw(&frame);
+        for (const Part& part : parts) {
+            const glm::mat4 modelView = glm::mat4(toAngstrom * part.placement.modelView);
+            const md_temp_scope_t memory = md_temp_begin();
+            defer { md_temp_end(memory); };
+            const size_t maxBatches =
+                md_gl_mol_batch_count(part.molecule, &part.representation);
+            md_gl_batch_t* batches =
+                md_temp_alloc_array(memory, md_gl_batch_t, maxBatches);
+            const md_gl_frame_t frame = {
+                .camera = {
+                    .view = glm::value_ptr(modelView),
+                    .proj = glm::value_ptr(projectionMatrix),
+                    .prev_view = history ? previousModelView(part.molecule) : nullptr,
+                    .prev_proj = previousProjection
+                },
+                .saturation = 1.f,
+                .batches = batches,
+                .batch_count = md_gl_mol_batches(
+                    batches,
+                    maxBatches,
+                    part.molecule,
+                    &part.representation
+                )
+            };
+            md_gl_draw(&frame);
+            positions.emplace_back(part.molecule, modelView);
+        }
 
         for (int i = 0; i < NumUniformBuffers; i++) {
             glBindBufferBase(
@@ -302,18 +400,26 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
             );
         }
 
-        // The brightness of the lights is that of mdlib, only their directions are not.
-        // The space of the molecules is the world space of mdlib
+        const glm::mat4 viewMatrix = glm::mat4(originView);
+        const md_gl_camera_t camera = {
+            .view = glm::value_ptr(viewMatrix),
+            .proj = glm::value_ptr(projectionMatrix),
+            .prev_view = history ? previousModelView(origin->molecule) : nullptr,
+            .prev_proj = previousProjection
+        };
+
+        // The brightness of the lights is that of mdlib, only their directions are not
         md_directional_light_t light = {};
         md_lighting_t lighting =
             md_gl_lighting(&light, MD_GL_SHADING_PHYSICAL, camera.view);
-        light.direction = toFloat3(view.light.direction);
+        light.direction = lightDirection;
         light.radius = settings.shadowSoftness;
-        lighting.environment.up = toFloat3(view.light.up);
+        lighting.environment.up = toFloat3(
+            glm::normalize(worldToOrigin * sceneLight.up)
+        );
 
-        // Everything that depends on previous images is disabled, as consecutive calls
-        // can be for different nodes, or for different parts of a dome. The anti-aliasing
-        // is done by the RenderEngine after the image was blended into the scene
+        // The anti-aliasing is done by the RenderEngine after the image was blended into
+        // the scene
         md_gl_post_settings_t post = {};
         post.shading = {
             .mode = MD_GL_SHADING_PHYSICAL,
@@ -328,11 +434,12 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
             .exposure = settings.exposure,
             .gamma = 2.2f
         };
+        post.occlusion.temporal = history != nullptr;
         post.occlusion.view_height = viewport[3];
         post.occlusion.shadow.enabled = settings.useShadows;
         post.occlusion.ao = {
             .enabled = settings.useAmbientOcclusion,
-            .mode = MD_GL_AO_PERFORMANCE,
+            .mode = MD_GL_AO_QUALITY,
             .intensity = settings.ambientOcclusionIntensity
         };
         post.keep = true;
@@ -341,19 +448,32 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
         md_gl_post_input_t input = {};
         input.gbuffer = &gBuffer;
         input.camera = camera;
+        input.history = history ? history->accumulated : nullptr;
+        input.region = {
+            .x = region.begin.x,
+            .y = region.begin.y,
+            .width = region.end.x - region.begin.x,
+            .height = region.end.y - region.begin.y
+        };
 
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, _imageFramebuffer);
         glViewport(0, 0, size.x, size.y);
         md_gl_post_process(_postProcessing, &input, &post);
+
+        if (history) {
+            history->origin = origin->molecule;
+            history->positions = std::move(positions);
+            history->projection = projectionMatrix;
+        }
     }
 
     // Blend the image into the scene
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(sceneFramebuffer));
     glViewport(
-        viewport[0] + visibleBegin.x,
-        viewport[1] + visibleBegin.y,
-        visibleEnd.x - visibleBegin.x,
-        visibleEnd.y - visibleBegin.y
+        viewport[0] + visible.begin.x,
+        viewport[1] + visible.begin.y,
+        visible.end.x - visible.begin.x,
+        visible.end.y - visible.begin.y
     );
     glEnable(GL_DEPTH_TEST);
     glDepthMask(opacity >= 1.f ? GL_TRUE : GL_FALSE);
@@ -374,7 +494,7 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
     _program->setUniform(_uniformCache.depthTexture, depthUnit);
     _program->setUniform(
         _uniformCache.imageOrigin,
-        glm::vec2(viewport[0] + origin.x, viewport[1] + origin.y)
+        glm::vec2(viewport[0] - margin, viewport[1] - margin)
     );
     _program->setUniform(_uniformCache.imageSize, glm::vec2(size));
     _program->setUniform(_uniformCache.projection, projectionMatrix);
@@ -393,14 +513,26 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
     global::renderEngine->openglStateCache().resetCachedStates();
 }
 
-glm::ivec2 MoleculeRenderer::reserveBuffers(glm::ivec2 size) {
+MoleculeRenderer::History& MoleculeRenderer::nextHistory() {
+    const uint64_t frameNumber = global::renderEngine->frameNumber();
+    if (_frameNumber != frameNumber) {
+        _frameNumber = frameNumber;
+        _nUsedHistories = 0;
+    }
+    if (_nUsedHistories == _histories.size()) {
+        _histories.push_back({ .accumulated = md_gl_post_history_create() });
+    }
+    _nUsedHistories++;
+    return _histories[_nUsedHistories - 1];
+}
+
+void MoleculeRenderer::reserveBuffers(glm::ivec2 size) {
     const glm::ivec2 current = glm::ivec2(_gBuffer.width, _gBuffer.height);
     if (glm::all(glm::lessThanEqual(size, current))) {
-        return size;
+        return;
     }
 
-    const glm::ivec2 steps = (size + BufferStep - 1) / BufferStep;
-    const glm::ivec2 newSize = glm::max(current, steps * BufferStep);
+    const glm::ivec2 newSize = glm::max(current, size);
     if (!md_gl_gbuffer_resize(&_gBuffer, newSize.x, newSize.y)) {
         deleteBuffers();
         throw RuntimeError(
@@ -421,10 +553,6 @@ glm::ivec2 MoleculeRenderer::reserveBuffers(glm::ivec2 size) {
     glTextureParameteri(_image, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glCreateFramebuffers(1, &_imageFramebuffer);
     glNamedFramebufferTexture(_imageFramebuffer, GL_COLOR_ATTACHMENT0, _image, 0);
-
-    // mdlib has buffers of its own that grow to the largest image. Using all of the new
-    // size once lets them grow in the same steps
-    return newSize;
 }
 
 void MoleculeRenderer::deleteBuffers() {

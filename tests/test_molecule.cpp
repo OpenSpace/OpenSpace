@@ -32,12 +32,12 @@
 #include <modules/molecule/src/framecache.h>
 #include <modules/molecule/src/lighting.h>
 #include <modules/molecule/src/molecularsystem.h>
+#include <modules/molecule/src/moleculerenderer.h>
 #include <openspace/camera/camera.h>
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/util/threadpool.h>
-#include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
 #include <core/md_bitset.h>
 #include <md_filter.h>
@@ -444,43 +444,80 @@ TEST_CASE("Molecule: Colors", "[molecule]") {
 }
 
 TEST_CASE("Molecule: Light is the same in all viewports", "[molecule]") {
-    const TransformData transform = {
-        .translation = glm::dvec3(1.0e11, 5.0, -2.0e10),
-        .rotation = glm::dmat3(
-            glm::rotate(glm::dmat4(1.0), 0.7, glm::normalize(glm::dvec3(1.0, 2.0, 3.0)))
-        ),
-        .scale = glm::dvec3(5.0)
-    };
-    const glm::dvec3 sun = glm::dvec3(0.0);
+    const glm::dvec3 position = glm::dvec3(1.0e11, 5.0, -2.0e10);
 
     Camera camera;
-    camera.setPosition(transform.translation + glm::dvec3(10.0, 20.0, 100.0));
+    camera.setPosition(position + glm::dvec3(10.0, 20.0, 100.0));
     camera.setRotation(glm::normalize(glm::dquat(0.8, 0.3, -0.4, 0.2)));
     camera.setScaling(0.1f);
     const glm::dmat3 worldToCamera = glm::dmat3(camera.viewRotationMatrix());
 
-    for (const glm::dvec3* source : { static_cast<const glm::dvec3*>(nullptr), &sun }) {
-        for (const glm::mat4& view : viewportTransformations()) {
-            camera.sgctInternal.setViewMatrix(view);
-            const Light light = lightInMoleculeSpace(camera, transform, source);
-            CHECK(glm::length(light.direction) == Catch::Approx(1.0));
-
-            const glm::dvec3 worldDirection = transform.rotation * light.direction;
-            if (source) {
-                checkEqual(worldDirection, glm::normalize(sun - transform.translation));
-            }
-            else {
-                checkEqual(
-                    worldToCamera * worldDirection,
-                    glm::normalize(glm::dvec3(1.0))
-                );
-            }
-            checkEqual(
-                worldToCamera * transform.rotation * light.up,
-                glm::dvec3(0.0, 1.0, 0.0)
-            );
-        }
+    for (const glm::mat4& view : viewportTransformations()) {
+        camera.sgctInternal.setViewMatrix(view);
+        const Light light = lightInWorldSpace(camera, position, "");
+        CHECK(glm::length(light.direction) == Catch::Approx(1.0));
+        checkEqual(worldToCamera * light.direction, glm::normalize(glm::dvec3(1.0)));
+        checkEqual(worldToCamera * light.up, glm::dvec3(0.0, 1.0, 0.0));
     }
+}
+
+TEST_CASE("Molecule: Only compatible parts share the lighting", "[molecule]") {
+    using Part = MoleculeRenderer::Part;
+
+    // The radius is used to identify the parts
+    const auto part = [](double radius, double distance, double scale,
+                         const glm::dvec3& light)
+    {
+        Part result;
+        result.placement.modelView =
+            glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, -distance)) *
+            glm::scale(glm::dmat4(1.0), glm::dvec3(scale));
+        result.placement.radius = radius;
+        result.placement.light.direction = glm::normalize(light);
+        return result;
+    };
+    const glm::dvec3 light = glm::dvec3(1.0, 1.0, 1.0);
+
+    std::vector<Part> parts = {
+        part(1.0, 100.0, 1.0, light),
+        part(2.0, 100.0, 2.0, light),
+        part(3.0, 5000.0, 1.0, light),
+        part(4.0, 100.0, 1.0, glm::dvec3(1.0, 1.0, 1.1)),
+        part(5.0, 1.0e7, 1.0, light),
+        part(6.0, 200.0, 1.0, light + glm::dvec3(1e-5, 0.0, 0.0))
+    };
+    REQUIRE(MoleculeRenderer::gatherGroup(parts) == 3);
+    CHECK(parts[0].placement.radius == 1.0);
+    CHECK(parts[1].placement.radius == 3.0);
+    CHECK(parts[2].placement.radius == 6.0);
+
+    // Every part is in exactly one of the groups
+    std::span<Part> remaining = std::span(parts).subspan(3);
+    for (int i = 0; i < 3; i++) {
+        REQUIRE(MoleculeRenderer::gatherGroup(remaining) == 1);
+        remaining = remaining.subspan(1);
+    }
+    CHECK(MoleculeRenderer::gatherGroup(remaining) == 0);
+}
+
+TEST_CASE("Molecule: Molecules next to the view are visible", "[molecule]") {
+    // The view reaches as far to the side as the distance, and the margin 0.6 times that
+    const MoleculeRenderer::View view = {
+        .projection = glm::perspective(glm::half_pi<double>(), 1.0, 0.1, 100.0)
+    };
+    const auto isVisible = [&view](const glm::dvec3& position) {
+        const MoleculeRenderer::Placement placement = {
+            .modelView = glm::translate(glm::dmat4(1.0), position),
+            .radius = 0.01
+        };
+        return MoleculeRenderer::isVisible(view, placement);
+    };
+    CHECK(isVisible(glm::dvec3(0.0, 0.0, -10.0)));
+    CHECK(isVisible(glm::dvec3(15.9, 0.0, -10.0)));
+    CHECK(isVisible(glm::dvec3(0.0, -15.9, -10.0)));
+    CHECK_FALSE(isVisible(glm::dvec3(16.1, 0.0, -10.0)));
+    CHECK_FALSE(isVisible(glm::dvec3(0.0, -16.1, -10.0)));
+    CHECK_FALSE(isVisible(glm::dvec3(0.0, 0.0, 10.0)));
 }
 
 #endif // OPENSPACE_MODULE_MOLECULE_ENABLED

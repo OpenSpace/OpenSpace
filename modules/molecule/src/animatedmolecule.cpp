@@ -218,7 +218,15 @@ void AnimatedMolecule::setFrame(double frame, double nextFrame, ApplyPbc applyPb
     if (applyPbc) {
         _system->applyPeriodicBoundary(_state);
     }
-    md_gl_mol_set_xyz(&_glMolecule, _state.xyz, nullptr);
+
+    // The size of the periodic cell is used to find out how far the atoms have moved,
+    // even if they left the cell and are now on the other side of it
+    const std::array<float, 3> cellSize = {
+        static_cast<float>(_state.unitcell.x),
+        static_cast<float>(_state.unitcell.y),
+        static_cast<float>(_state.unitcell.z)
+    };
+    md_gl_mol_set_xyz(&_glMolecule, _state.xyz, cellSize.data());
 
     md_secondary_structure_t* structure =
         md_system_state_secondary_structure_write(&_state, &sys);

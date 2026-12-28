@@ -69,6 +69,9 @@ private:
         std::filesystem::path moleculeFile;
         std::optional<std::filesystem::path> trajectoryFile;
         std::vector<State> states;
+        /// The transformations for the states of the current and of the previous frame
+        std::vector<glm::mat4> transforms;
+        std::vector<glm::mat4> previousTransforms;
 
         molecule::AnimatedMolecule molecule;
         molecule::Representation representation;

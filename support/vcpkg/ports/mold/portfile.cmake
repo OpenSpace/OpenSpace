@@ -3,6 +3,11 @@
 # add-install-rules.patch adds them, producing a mold::mdlib target and matching the
 # find_package(<pkg> CONFIG REQUIRED) + namespaced-target pattern used by every other
 # dependency of this project.
+#
+# region-and-shadow-sampling.patch limits the post-processing to a part of the image and
+# removes a visible pattern in the shadows, view-history.patch accumulates the shadows and
+# the ambient occlusion separately for each view, atom-colors.patch adds the colors of atoms.
+# They can go once mdlib contains these changes.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO scanberg/mdlib
@@ -11,6 +16,9 @@ vcpkg_from_github(
     HEAD_REF master
     PATCHES
         add-install-rules.patch
+        region-and-shadow-sampling.patch
+        view-history.patch
+        atom-colors.patch
 )
 
 # MD_LINK_STDLIB_STATIC defaults to ON, which forces mdlib's MSVC_RUNTIME_LIBRARY to the

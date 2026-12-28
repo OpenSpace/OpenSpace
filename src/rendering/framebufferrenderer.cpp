@@ -49,6 +49,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -1010,6 +1011,14 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
         const GLDebugGroup group("Opaque");
         data.renderBinMask = static_cast<int8_t>(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
+        for (const std::function<void()>& task : tasks.opaqueTasks) {
+            try {
+                task();
+            }
+            catch (const RuntimeError& e) {
+                LERRORC(e.component, e.message);
+            }
+        }
     }
 
     {

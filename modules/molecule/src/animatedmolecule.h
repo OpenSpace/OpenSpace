@@ -60,7 +60,8 @@ public:
 
     /**
      * Moves the atoms to where they are in the trajectory, interpolated between the
-     * frames around \p frame. Requires an active OpenGL context.
+     * frames around \p frame. Until the next call, the atoms are rendered as moving away
+     * from where they were before. Requires an active OpenGL context.
      *
      * \param frame The frame, whose fractional part is the position between two frames
      * \param nextFrame The frame that is probably shown next, which is prepared in the

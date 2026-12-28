@@ -509,22 +509,25 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     const double scale =
         glm::compMax(data.modelTransform.scale) * ApparentDistance / distance;
     const molecule::MoleculeRenderer::View view = {
-        .modelView = camera.combinedViewMatrix() *
+        .view = camera.combinedViewMatrix(),
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
+        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale)
+    };
+    const molecule::MoleculeRenderer::Placement placement = {
+        .modelView = view.view *
             glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
             glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
             glm::dmat4(data.modelTransform.rotation) *
             glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0),
-        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
-        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale),
         .center = _simulationBox.value() / 2.0,
         .radius = glm::length(_simulationBox.value()) / 2.0 + extent,
-        .light = molecule::lightInMoleculeSpace(
+        .light = molecule::lightInWorldSpace(
             camera,
-            data.modelTransform,
+            data.modelTransform.translation,
             _lightSourceNode.value()
         )
     };
-    if (!molecule::MoleculeRenderer::isVisible(view)) {
+    if (!molecule::MoleculeRenderer::isVisible(view, placement)) {
         return;
     }
     _renderableInView = true;
@@ -536,34 +539,22 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     Part* parts = md_temp_alloc_array(memory, Part, _molecules.size());
     size_t numParts = 0;
     for (Molecules& mol : _molecules) {
-        if (mol.states.empty()) {
+        if (mol.transforms.empty()) {
             // mdlib draws a single molecule if there are no copies
             continue;
         }
 
-        // The transformations have to be kept until everything was drawn
-        glm::mat4* transforms = md_temp_alloc_array(
-            memory,
-            glm::mat4,
-            mol.states.size()
-        );
-        for (size_t i = 0; i < mol.states.size(); i++) {
-            const Molecules::State& state = mol.states[i];
-            glm::dmat4 transform = glm::translate(glm::dmat4(1.0), state.position);
-            if (state.rotationAxis != glm::dvec3(0.0)) {
-                transform = glm::rotate(transform, state.angle, state.rotationAxis);
-            }
-            transforms[i] = glm::mat4(transform);
-        }
         const md_gl_copies_t copies = {
-            .transforms = glm::value_ptr(*transforms),
-            .prev_transforms = nullptr,
-            .count = static_cast<uint32_t>(mol.states.size())
+            .transforms = glm::value_ptr(mol.transforms.front()),
+            .prev_transforms = mol.previousTransforms.empty() ?
+                nullptr :
+                glm::value_ptr(mol.previousTransforms.front()),
+            .count = static_cast<uint32_t>(mol.transforms.size())
         };
         const std::optional<md_gl_rep_t> representation =
             mol.representation.glRep(mol.molecule, copies);
         if (representation) {
-            parts[numParts] = { &mol.molecule.glMolecule(), *representation };
+            parts[numParts] = { &mol.molecule.glMolecule(), *representation, placement };
             numParts++;
         }
     }
@@ -675,6 +666,16 @@ void RenderableSimulationBox::updateSimulation(Molecules& mol, double dt) {
             m1.position += -dir * intersection;
             m2.position += dir * intersection;
         }
+    }
+
+    std::swap(mol.transforms, mol.previousTransforms);
+    mol.transforms.clear();
+    for (const Molecules::State& state : mol.states) {
+        glm::dmat4 transform = glm::translate(glm::dmat4(1.0), state.position);
+        if (state.rotationAxis != glm::dvec3(0.0)) {
+            transform = glm::rotate(transform, state.angle, state.rotationAxis);
+        }
+        mol.transforms.emplace_back(transform);
     }
 }
 

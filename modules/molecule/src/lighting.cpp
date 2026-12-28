@@ -27,7 +27,6 @@
 #include <openspace/camera/camera.h>
 #include <openspace/query/query.h>
 #include <openspace/scene/scenegraphnode.h>
-#include <openspace/util/updatestructures.h>
 
 namespace {
     using namespace openspace;
@@ -39,8 +38,8 @@ namespace {
 
 namespace molecule {
 
-Light lightInMoleculeSpace(const Camera& camera, const TransformData& transform,
-                           const glm::dvec3* lightPosition)
+Light lightInWorldSpace(const Camera& camera, const glm::dvec3& position,
+                        std::string_view lightSource)
 {
     // This is the orientation of the camera itself. The offsets of the eyes and the
     // orientations of the viewports are only part of the `combinedViewMatrix`
@@ -48,28 +47,16 @@ Light lightInMoleculeSpace(const Camera& camera, const TransformData& transform,
         glm::transpose(glm::dmat3(camera.viewRotationMatrix()));
 
     glm::dvec3 direction = cameraToWorld * CameraLightDirection;
-    if (lightPosition && *lightPosition != transform.translation) {
-        direction = *lightPosition - transform.translation;
-    }
-
-    const glm::dmat3 worldToMolecule = glm::transpose(transform.rotation);
-    return {
-        .direction = glm::normalize(worldToMolecule * glm::normalize(direction)),
-        .up = glm::normalize(worldToMolecule * cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
-    };
-}
-
-Light lightInMoleculeSpace(const Camera& camera, const TransformData& transform,
-                           std::string_view lightSource)
-{
     // The node is not stored as it can be removed from the scene at any time
     const SceneGraphNode* node =
         lightSource.empty() ? nullptr : sceneGraphNode(lightSource);
-    if (!node) {
-        return lightInMoleculeSpace(camera, transform, nullptr);
+    if (node && node->worldPosition() != position) {
+        direction = node->worldPosition() - position;
     }
-    const glm::dvec3 lightPosition = node->worldPosition();
-    return lightInMoleculeSpace(camera, transform, &lightPosition);
+    return {
+        .direction = glm::normalize(direction),
+        .up = glm::normalize(cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
+    };
 }
 
 } // namespace molecule

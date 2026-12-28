@@ -435,7 +435,7 @@ void RenderableMolecule::update(const UpdateData& data) {
     }
 }
 
-void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
+void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     ZoneScoped;
 
     const double distance = glm::distance(
@@ -459,22 +459,25 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
     // The scale of a molecule has to be the same along all axes
     const double scale = glm::compMax(data.modelTransform.scale);
     const molecule::MoleculeRenderer::View view = {
-        .modelView = camera.combinedViewMatrix() *
+        .view = camera.combinedViewMatrix(),
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
+        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale)
+    };
+    const molecule::MoleculeRenderer::Placement placement = {
+        .modelView = view.view *
             glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
             glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
             glm::dmat4(data.modelTransform.rotation) *
             glm::translate(glm::dmat4(1.0), -_molecule.cellCenter()),
-        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
-        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale),
         .center = _molecule.center(),
         .radius = _molecule.radius() + extent,
-        .light = molecule::lightInMoleculeSpace(
+        .light = molecule::lightInWorldSpace(
             camera,
-            data.modelTransform,
+            data.modelTransform.translation,
             _lightSourceNode.value()
         )
     };
-    if (!molecule::MoleculeRenderer::isVisible(view)) {
+    if (!molecule::MoleculeRenderer::isVisible(view, placement)) {
         return;
     }
     _renderableInView = true;
@@ -492,18 +495,26 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
         const std::optional<md_gl_rep_t> representation =
             rep->data.glRep(_molecule, {});
         if (representation) {
-            parts[numParts] = { &_molecule.glMolecule(), *representation };
+            parts[numParts] = { &_molecule.glMolecule(), *representation, placement };
             numParts++;
         }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
-    mod->renderer().render(
-        std::span(parts, numParts),
-        view,
-        opacity(),
-        mod->renderSettings()
-    );
+    const std::span<const Part> allParts = std::span(parts, numParts);
+    const bool isOpaque = opacity() >= 1.f &&
+        data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
+    if (isOpaque) {
+        mod->renderer().renderShared(allParts, view, mod->renderSettings(), tasks);
+    }
+    else {
+        mod->renderer().render(
+            allParts,
+            view,
+            opacity(),
+            mod->renderSettings()
+        );
+    }
 }
 
 bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
@@ -521,8 +532,11 @@ bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
 
     const double frame = molecule::timeToFrame(time, numFrames, mode);
     const bool hasMoved = frame != _frame;
-    if (hasMoved) {
+    // The same frame is set again after the last movement, as the atoms are only then
+    // rendered as not moving
+    if (hasMoved || _isMoving) {
         _frame = frame;
+        _isMoving = hasMoved;
         _molecule.setFrame(
             frame,
             molecule::timeToFrame(

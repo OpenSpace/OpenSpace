@@ -84,6 +84,8 @@ private:
     double _localEpoch = 0.0;
     /// The frame of the trajectory that is currently shown
     double _frame = -1.0;
+    /// Whether the atoms were moved by the last update
+    bool _isMoving = false;
 
     molecule::AnimatedMolecule _molecule;
 
