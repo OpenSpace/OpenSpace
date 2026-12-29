@@ -30,6 +30,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
+#include <openspace/properties/misc/optionproperty.h>
 #include <core/md_allocator.h>
 #include <md_color.h>
 #include <md_filter.h>
@@ -85,14 +86,20 @@ namespace {
         const bool hasChains = md_system_chain_count(&system) > 0;
 
         switch (color) {
-            case molecule::rep::Color::Cpk:
+            case molecule::rep::Color::ParticleType:
                 colorBy(MD_COLOR_BY_PARTICLE_TYPE);
                 break;
-            case molecule::rep::Color::AtomIndex:
+            case molecule::rep::Color::ParticleIndex:
                 colorBy(MD_COLOR_BY_ATOM_INDEX);
                 break;
-            case molecule::rep::Color::ResId:
+            case molecule::rep::Color::ResType:
+                colorBy(MD_COLOR_BY_RESIDUE_TYPE);
+                break;
+            case molecule::rep::Color::ResName:
                 colorBy(MD_COLOR_BY_RESIDUE_NAME);
+                break;
+            case molecule::rep::Color::ResSeqId:
+                colorBy(MD_COLOR_BY_RESIDUE_SEQ_ID);
                 break;
             case molecule::rep::Color::ResIndex:
                 colorBy(MD_COLOR_BY_RESIDUE_INDEX);
@@ -102,6 +109,9 @@ namespace {
                 break;
             case molecule::rep::Color::ChainIndex:
                 colorBy(hasChains ? MD_COLOR_BY_CHAIN_INDEX : MD_COLOR_BY_STRAND_INDEX);
+                break;
+            case molecule::rep::Color::PartIndex:
+                colorBy(MD_COLOR_BY_PART_INDEX);
                 break;
             case molecule::rep::Color::SecondaryStructure:
                 md_system_atom_colors_secondary_structure(
@@ -122,6 +132,31 @@ namespace {
 } // namespace
 
 namespace molecule {
+
+void addTypeOptions(OptionProperty& property) {
+    property.addOptions({
+        { std::to_underlying(rep::Type::SpaceFill), "Space Fill" },
+        { std::to_underlying(rep::Type::Licorice), "Licorice" },
+        { std::to_underlying(rep::Type::BallAndStick), "Ball and Stick" },
+        { std::to_underlying(rep::Type::Ribbons), "Ribbons" },
+        { std::to_underlying(rep::Type::Cartoon), "Cartoon" }
+    });
+}
+
+void addColorOptions(OptionProperty& property) {
+    property.addOptions({
+        { std::to_underlying(rep::Color::ParticleType), "Particle Type" },
+        { std::to_underlying(rep::Color::ParticleIndex), "Particle Index" },
+        { std::to_underlying(rep::Color::ResType), "Residue Type" },
+        { std::to_underlying(rep::Color::ResName), "Residue Name" },
+        { std::to_underlying(rep::Color::ResSeqId), "Residue Sequence ID" },
+        { std::to_underlying(rep::Color::ResIndex), "Residue Index" },
+        { std::to_underlying(rep::Color::ChainId), "Chain ID" },
+        { std::to_underlying(rep::Color::ChainIndex), "Chain Index" },
+        { std::to_underlying(rep::Color::PartIndex), "Part Index" },
+        { std::to_underlying(rep::Color::SecondaryStructure), "Secondary Structure" }
+    });
+}
 
 void Representation::setType(rep::Type type, float scale) {
     _type = type;
@@ -234,6 +269,11 @@ std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecul
         case rep::Type::Licorice:
             representation.type = MD_GL_REP_LICORICE;
             representation.stick = _scale * StickScale;
+            break;
+        case rep::Type::BallAndStick:
+            representation.type = MD_GL_REP_BALL_AND_STICK;
+            representation.ball = _scale;
+            representation.stick = _scale;
             break;
         case rep::Type::Ribbons:
             representation.type = MD_GL_REP_RIBBONS;

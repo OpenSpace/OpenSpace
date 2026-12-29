@@ -33,19 +33,28 @@ namespace molecule::rep {
 enum class Type {
     SpaceFill,
     Licorice,
+    BallAndStick,
     Ribbons,
     Cartoon
 };
 
 enum class Color {
-    Cpk,
-    AtomIndex,
-    ResId,
+    ParticleType,
+    ParticleIndex,
+    ResType,
+    ResName,
+    ResSeqId,
     ResIndex,
     ChainId,
     ChainIndex,
+    PartIndex,
     SecondaryStructure,
-    Uniform
+    Uniform,
+
+    // The former names, which are only accepted so that existing assets can be loaded
+    Cpk = ParticleType,
+    AtomIndex = ParticleIndex,
+    ResId = ResName
 };
 
 } // namespace molecule::rep

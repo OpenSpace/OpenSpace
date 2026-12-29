@@ -378,7 +378,7 @@ TEST_CASE("Molecule: Opacity of a representation", "[molecule]") {
     CHECK(representation.opacity() == 0.25f);
 
     // The uniform color is not used by the other color modes
-    representation.setColor(rep::Color::Cpk, color);
+    representation.setColor(rep::Color::ParticleType, color);
     CHECK(representation.opacity() == 1.f);
 }
 

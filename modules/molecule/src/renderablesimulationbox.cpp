@@ -210,6 +210,7 @@ namespace {
         enum class [[codegen::map(molecule::rep::Type)]] Representation {
             SpaceFill,
             Licorice,
+            BallAndStick,
             Ribbons,
             Cartoon
         };
@@ -218,13 +219,20 @@ namespace {
             [[codegen::Info(RepresentationInfo)]];
 
         enum class [[codegen::map(molecule::rep::Color)]] Coloring {
-            Cpk,
-            AtomIndex,
-            ResId,
+            ParticleType,
+            ParticleIndex,
+            ResType,
+            ResName,
+            ResSeqId,
             ResIndex,
             ChainId,
             ChainIndex,
-            SecondaryStructure
+            PartIndex,
+            SecondaryStructure,
+            // The former names of `ParticleType`, `ParticleIndex`, and `ResName`
+            Cpk,
+            AtomIndex,
+            ResId
         };
 
         std::optional<Coloring> coloring [[codegen::Info(ColoringInfo)]];
@@ -309,32 +317,16 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
 
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    _representation.addOptions({
-        { std::to_underlying(molecule::rep::Type::SpaceFill), "Space Fill" },
-        { std::to_underlying(molecule::rep::Type::Ribbons), "Ribbons" },
-        { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" },
-        { std::to_underlying(molecule::rep::Type::Licorice), "Licorice" }
-    });
+    molecule::addTypeOptions(_representation);
     _representation = static_cast<int>(codegen::map<molecule::rep::Type>(
         p.representation.value_or(Parameters::Representation::SpaceFill)
     ));
     _representation.onChange(onUpdateRep);
     addProperty(_representation);
 
-    _coloring.addOptions({
-        { std::to_underlying(molecule::rep::Color::Cpk), "CPK" },
-        { std::to_underlying(molecule::rep::Color::AtomIndex), "Atom Index" },
-        { std::to_underlying(molecule::rep::Color::ResId), "Residue ID" },
-        { std::to_underlying(molecule::rep::Color::ResIndex), "Residue Index" },
-        { std::to_underlying(molecule::rep::Color::ChainId), "Chain ID" },
-        { std::to_underlying(molecule::rep::Color::ChainIndex), "Chain Index" },
-        {
-            std::to_underlying(molecule::rep::Color::SecondaryStructure),
-            "Secondary Structure"
-        }
-    });
+    molecule::addColorOptions(_coloring);
     _coloring = static_cast<int>(codegen::map<molecule::rep::Color>(
-        p.coloring.value_or(Parameters::Coloring::Cpk)
+        p.coloring.value_or(Parameters::Coloring::ParticleType)
     ));
     _coloring.onChange(onUpdateCol);
     addProperty(_coloring);

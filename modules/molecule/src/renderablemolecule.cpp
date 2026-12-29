@@ -209,19 +209,26 @@ namespace {
             enum class [[codegen::map(molecule::rep::Type)]] Type {
                 SpaceFill,
                 Licorice,
+                BallAndStick,
                 Ribbons,
                 Cartoon
             };
 
             enum class [[codegen::map(molecule::rep::Color)]] Color {
-                Cpk,
-                AtomIndex,
-                ResId,
+                ParticleType,
+                ParticleIndex,
+                ResType,
+                ResName,
+                ResSeqId,
                 ResIndex,
                 ChainId,
                 ChainIndex,
+                PartIndex,
                 SecondaryStructure,
-                Uniform
+                Uniform,
+                Cpk,
+                AtomIndex,
+                ResId
             };
 
             // Determines whether this `Representation` is enabled or not. If it is
@@ -232,7 +239,11 @@ namespace {
             // proteins, `Cartoon` shows proteins, lipids, and nucleic acids.
             std::optional<Type> type;
 
-            // The method by which the selected representation should be colored.
+            // The method by which the selected representation should be colored. The
+            // particles are the atoms, or the beads of a coarse grained structure. The
+            // parts of `PartIndex` are the strands of polymers, ligands, and the
+            // individual water molecules. `Cpk`, `AtomIndex`, and `ResId` are the former
+            // names of `ParticleType`, `ParticleIndex`, and `ResName`.
             std::optional<Color> color;
 
             // The ViaMD filter that can be used to filter atoms, residues, chains, and
@@ -325,7 +336,7 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
         Parameters::Representation rep = {
             .enabled = true,
             .type = Parameters::Representation::Type::SpaceFill,
-            .color = Parameters::Representation::Color::Cpk,
+            .color = Parameters::Representation::Color::ParticleType,
             .filter = "",
             .scale = 1.f,
             .uniformColor = glm::vec4(1.f)
@@ -335,7 +346,7 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
 
     for (Parameters::Representation& rep : *p.representations) {
         rep.type = rep.type.value_or(Parameters::Representation::Type::SpaceFill);
-        rep.color = rep.color.value_or(Parameters::Representation::Color::Cpk);
+        rep.color = rep.color.value_or(Parameters::Representation::Color::ParticleType);
 
         auto r = std::make_unique<Representation>(
             _repProps.propertySubOwners().size(),
@@ -611,29 +622,13 @@ RenderableMolecule::Representation::Representation(size_t number, bool enabled_,
     enabled = enabled_;
     addProperty(enabled);
 
-    type.addOptions({
-        { std::to_underlying(molecule::rep::Type::SpaceFill), "SpaceFill" },
-        { std::to_underlying(molecule::rep::Type::Licorice), "Licorice" },
-        { std::to_underlying(molecule::rep::Type::Ribbons), "Ribbons" },
-        { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" }
-    });
+    molecule::addTypeOptions(type);
     type = static_cast<int>(type_);
     type.onChange(updateType);
     addProperty(type);
 
-    color.addOptions({
-        { std::to_underlying(molecule::rep::Color::Cpk), "CPK" },
-        { std::to_underlying(molecule::rep::Color::AtomIndex), "Atom Index" },
-        { std::to_underlying(molecule::rep::Color::ResId), "Residue ID" },
-        { std::to_underlying(molecule::rep::Color::ResIndex), "Residue Index" },
-        { std::to_underlying(molecule::rep::Color::ChainId), "Chain ID" },
-        { std::to_underlying(molecule::rep::Color::ChainIndex), "Chain Index" },
-        {
-            std::to_underlying(molecule::rep::Color::SecondaryStructure),
-            "Secondary Structure"
-        },
-        { std::to_underlying(molecule::rep::Color::Uniform), "Uniform" }
-    });
+    molecule::addColorOptions(color);
+    color.addOption(std::to_underlying(molecule::rep::Color::Uniform), "Uniform");
     color = static_cast<int>(color_);
     color.onChange(updateColor);
     addProperty(color);

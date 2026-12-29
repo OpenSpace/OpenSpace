@@ -33,11 +33,24 @@
 #include <optional>
 #include <string>
 
+namespace openspace { class OptionProperty; }
+
 namespace molecule {
 
 class AnimatedMolecule;
 
 BooleanType(HasMoved);
+
+/**
+ * Adds all types of representations as options to the \p property.
+ */
+void addTypeOptions(openspace::OptionProperty& property);
+
+/**
+ * Adds all ways in which a representation can be colored as options to the \p property,
+ * except for rep::Color::Uniform, which requires an additional color.
+ */
+void addColorOptions(openspace::OptionProperty& property);
 
 /**
  * How the atoms of a molecule are shown. The setters can be called at any time, their
@@ -95,7 +108,7 @@ public:
 private:
     rep::Type _type = rep::Type::SpaceFill;
     float _scale = 1.f;
-    rep::Color _color = rep::Color::Cpk;
+    rep::Color _color = rep::Color::ParticleType;
     glm::vec4 _uniformColor = glm::vec4(1.f);
     std::string _filter;
 
