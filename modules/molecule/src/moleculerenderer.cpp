@@ -79,8 +79,15 @@ namespace {
         };
     }
 
-    double scaleOf(const Placement& placement) {
-        return glm::length(glm::dvec3(placement.modelView[0]));
+    double scaleOf(const glm::dmat4& modelView) {
+        return glm::length(glm::dvec3(modelView[0]));
+    }
+
+    // mdlib requires a view matrix without a scale, so the view space is measured in
+    // ångström instead. As this scales all axes, it does not change the image
+    glm::mat4 inAngstrom(const glm::dmat4& modelView) {
+        const glm::dvec3 scale = glm::dvec3(1.0 / scaleOf(modelView));
+        return glm::mat4(glm::scale(glm::dmat4(1.0), scale) * modelView);
     }
 
     // The distances from the camera between which something is, in view space
@@ -89,10 +96,10 @@ namespace {
         double farPlane;
     };
 
-    DepthRange depthRange(const Placement& placement) {
-        const double distance =
-            -(placement.modelView * glm::dvec4(placement.center, 1.0)).z;
-        const double radius = placement.radius * scaleOf(placement);
+    DepthRange depthRange(const Placement& placement, const View& view) {
+        const glm::dmat4 modelView = view.view * placement.model.current;
+        const double distance = -(modelView * glm::dvec4(placement.center, 1.0)).z;
+        const double radius = placement.radius * scaleOf(modelView);
         return {
             .nearPlane = std::max(distance - radius, radius * MinNearPlane),
             .farPlane = distance + radius
@@ -112,9 +119,9 @@ namespace {
         glm::ivec2 end;
     };
 
-    // Returns the part of an image that is covered by the boxes around all parts. The
+    // Returns the part of an image that is covered by the boxes around all instances. The
     // image consists of the viewport and the margin around it
-    Region coveredRegion(std::span<const molecule::MoleculeRenderer::Part> parts,
+    Region coveredRegion(std::span<const molecule::MoleculeRenderer::Instance> instances,
                          const View& view, const glm::ivec2& viewport, int margin)
     {
         const glm::dvec2 size = glm::dvec2(viewport + 2 * margin);
@@ -126,12 +133,13 @@ namespace {
                 glm::dvec2(view.projection * glm::dvec4(position, -1.0, 1.0));
             return (ndc * 0.5 + 0.5) * glm::dvec2(viewport) + glm::dvec2(margin);
         };
-        for (const molecule::MoleculeRenderer::Part& part : parts) {
-            const Placement& placement = part.placement;
+        for (const molecule::MoleculeRenderer::Instance& instance : instances) {
+            const Placement& placement = instance.placement;
+            const glm::dmat4 modelView = view.view * placement.model.current;
             const glm::dvec2 center =
-                glm::dvec2(placement.modelView * glm::dvec4(placement.center, 1.0));
-            const double radius = placement.radius * scaleOf(placement);
-            const auto [nearPlane, farPlane] = depthRange(placement);
+                glm::dvec2(modelView * glm::dvec4(placement.center, 1.0));
+            const double radius = placement.radius * scaleOf(modelView);
+            const auto [nearPlane, farPlane] = depthRange(placement, view);
             const glm::dvec2 lower = center - radius;
             const glm::dvec2 upper = center + radius;
             begin = glm::min(
@@ -168,7 +176,7 @@ MoleculeRenderer::~MoleculeRenderer() {
     deleteBuffers();
     glDeleteVertexArrays(1, &_vao);
     global::renderEngine->removeRenderProgram(_program.get());
-    for (const History& history : _histories) {
+    for (const ViewHistory& history : _histories) {
         md_gl_post_history_destroy(history.accumulated);
     }
     md_gl_post_destroy(_postProcessing);
@@ -176,8 +184,9 @@ MoleculeRenderer::~MoleculeRenderer() {
 }
 
 bool MoleculeRenderer::isVisible(const View& view, const Placement& placement) {
-    const glm::dvec4 center = placement.modelView * glm::dvec4(placement.center, 1.0);
-    const double radius = placement.radius * scaleOf(placement);
+    const glm::dmat4 modelView = view.view * placement.model.current;
+    const glm::dvec4 center = modelView * glm::dvec4(placement.center, 1.0);
+    const double radius = placement.radius * scaleOf(modelView);
     if (center.z - radius >= 0.0) {
         return false;
     }
@@ -202,77 +211,79 @@ bool MoleculeRenderer::isVisible(const View& view, const Placement& placement) {
     );
 }
 
-size_t MoleculeRenderer::gatherGroup(std::span<Part> parts) {
-    if (parts.empty()) {
+size_t MoleculeRenderer::gatherGroup(std::span<Instance> instances, const View& view) {
+    if (instances.empty()) {
         return 0;
     }
 
-    const Placement first = parts[0].placement;
-    const double scale = scaleOf(first);
-    DepthRange range = depthRange(first);
+    const Placement first = instances[0].placement;
+    const double scale = scaleOf(first.model.current);
+    DepthRange range = depthRange(first, view);
     size_t count = 1;
-    for (size_t i = 1; i < parts.size(); i++) {
-        const Placement& placement = parts[i].placement;
-        const DepthRange newRange = combined(range, depthRange(placement));
+    for (size_t i = 1; i < instances.size(); i++) {
+        const Placement& placement = instances[i].placement;
+        const DepthRange newRange = combined(range, depthRange(placement, view));
         const bool hasSameScale =
-            std::abs(scaleOf(placement) - scale) <= scale * MaxScaleDifference;
+            std::abs(scaleOf(placement.model.current) - scale) <=
+            scale * MaxScaleDifference;
         const bool hasSameLight =
             glm::dot(placement.light.direction, first.light.direction) >= MinLightCosine;
         if (hasSameScale && hasSameLight &&
             newRange.farPlane <= newRange.nearPlane * MaxDepthRatio)
         {
             range = newRange;
-            std::swap(parts[count], parts[i]);
+            std::swap(instances[count], instances[i]);
             count++;
         }
     }
     return count;
 }
 
-void MoleculeRenderer::renderShared(std::span<const Part> parts, const View& view,
+void MoleculeRenderer::renderShared(std::span<const Instance> instances, const View& view,
                                     const RenderSettings& settings, RendererTasks& tasks)
 {
-    if (_sharedParts.empty() && !parts.empty()) {
+    if (_sharedInstances.empty() && !instances.empty()) {
         tasks.opaqueTasks.emplace_back([this, view, settings]() {
-            defer { _sharedParts.clear(); };
-            std::span<Part> remaining = _sharedParts;
+            defer { _sharedInstances.clear(); };
+            std::span<Instance> remaining = _sharedInstances;
             while (!remaining.empty()) {
-                const std::span<Part> group = remaining.first(gatherGroup(remaining));
-                // Drawing the closest molecules first is faster, as they hide the others
+                const std::span<Instance> group =
+                    remaining.first(gatherGroup(remaining, view));
+                // Drawing the closest molecules first is faster, as they hide the others.
+                // The first one stays, as its space is the world space of the image
                 std::ranges::sort(
-                    group,
+                    group.subspan(1),
                     {},
-                    [](const Part& p) { return depthRange(p.placement).nearPlane; }
+                    [&view](const Instance& i) {
+                        return depthRange(i.placement, view).nearPlane;
+                    }
                 );
                 render(group, view, 1.f, settings);
                 remaining = remaining.subspan(group.size());
             }
         });
     }
-    _sharedParts.insert(_sharedParts.end(), parts.begin(), parts.end());
+    _sharedInstances.insert(_sharedInstances.end(), instances.begin(), instances.end());
 }
 
-void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
+void MoleculeRenderer::render(std::span<const Instance> instances, const View& view,
                               float opacity, const RenderSettings& settings)
 {
     ZoneScoped;
     TracyGpuZone("Molecule");
 
-    if (parts.empty()) {
+    if (instances.empty()) {
         return;
     }
 
-    // mdlib requires a view matrix without a scale, so the view space is measured in
-    // ångström instead. As this scales all axes, it does not change the image
-    const double scale = scaleOf(parts[0].placement);
-    const glm::dmat4 toAngstrom = glm::scale(glm::dmat4(1.0), glm::dvec3(1.0 / scale));
-
     // The near and far planes enclose the molecules tightly to get the highest precision
     // out of the depth buffer
-    DepthRange range = depthRange(parts[0].placement);
-    for (const Part& part : parts) {
-        range = combined(range, depthRange(part.placement));
+    DepthRange range = depthRange(instances[0].placement, view);
+    for (const Instance& instance : instances) {
+        range = combined(range, depthRange(instance.placement, view));
     }
+    const ModelMatrix& world = instances[0].placement.model;
+    const double scale = scaleOf(view.view * world.current);
     const double nearPlane = range.nearPlane / scale;
     const double farPlane = range.farPlane / scale;
     if (farPlane <= nearPlane) {
@@ -293,7 +304,7 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
 
     // Only the part of the image with molecules in it is processed, and only the part of
     // that inside of the viewport is shown
-    const Region region = coveredRegion(parts, view, viewportSize, margin);
+    const Region region = coveredRegion(instances, view, viewportSize, margin);
     const Region visible = {
         .begin = glm::max(region.begin - margin, 0),
         .end = glm::min(region.end - margin, viewportSize)
@@ -311,26 +322,8 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
 
     // A history needs a lot of memory, so the images of transparent molecules, of which
     // there can be many, do not have one
-    History* history = usesNeighbors && opacity >= 1.f ? &nextHistory() : nullptr;
-    const auto previousModelView = [history](const md_gl_mol_t* molecule) {
-        const auto it = std::ranges::find(
-            history->positions,
-            molecule,
-            &History::Position::molecule
-        );
-        return it != history->positions.end() ? glm::value_ptr(it->modelView) : nullptr;
-    };
-    const float* previousProjection =
-        history ? glm::value_ptr(history->projection) : nullptr;
-
-    // The origin only changes if its molecule is gone, as this resets the history
-    const Part* origin = &parts[0];
-    if (history) {
-        const auto it = std::ranges::find(parts, history->origin, &Part::molecule);
-        origin = it != parts.end() ? &*it : origin;
-    }
-    std::vector<History::Position> positions;
-    positions.reserve(parts.size());
+    ViewHistory* history = usesNeighbors && opacity >= 1.f ? &nextHistory() : nullptr;
+    const ViewHistory previous = history ? *history : ViewHistory();
 
     // mdlib only uses the lower left corner of the buffers if they are larger
     md_gl_gbuffer_t gBuffer = _gBuffer;
@@ -349,12 +342,15 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
             glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, i, &uniformBuffers[i]);
         }
 
-        const glm::dmat4 originView = toAngstrom * origin->placement.modelView;
-        const glm::dmat3 worldToOrigin =
-            glm::transpose(glm::dmat3(originView)) * glm::dmat3(view.view);
-        const Light& sceneLight = parts[0].placement.light;
+        // The space of the first molecule is used as the world space, which is precise no
+        // matter where in the universe the molecules are
+        const glm::mat4 worldToView = inAngstrom(view.view * world.current);
+        const glm::mat4 previousWorldToView = inAngstrom(previous.view * world.previous);
+        const glm::dmat3 sceneToWorld =
+            glm::transpose(glm::dmat3(worldToView)) * glm::dmat3(view.view);
+        const Light& sceneLight = instances[0].placement.light;
         const md_float3_t lightDirection = toFloat3(
-            glm::normalize(worldToOrigin * sceneLight.direction)
+            glm::normalize(sceneToWorld * sceneLight.direction)
         );
 
         // The other attachments are only used where there is something in these two
@@ -364,32 +360,34 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
         glClearBufferfv(GL_COLOR, MD_GL_GBUFFER_COLOR, Nothing.data());
         glClearBufferfv(GL_DEPTH, 0, &FarPlane);
 
-        for (const Part& part : parts) {
-            const glm::mat4 modelView = glm::mat4(toAngstrom * part.placement.modelView);
+        for (const Instance& instance : instances) {
+            const ModelMatrix& model = instance.placement.model;
+            const glm::mat4 modelView = inAngstrom(view.view * model.current);
+            const glm::mat4 previousModelView =
+                inAngstrom(previous.view * model.previous);
             const md_temp_scope_t memory = md_temp_begin();
             defer { md_temp_end(memory); };
             const size_t maxBatches =
-                md_gl_mol_batch_count(part.molecule, &part.representation);
+                md_gl_mol_batch_count(instance.molecule, &instance.representation);
             md_gl_batch_t* batches =
                 md_temp_alloc_array(memory, md_gl_batch_t, maxBatches);
             const md_gl_frame_t frame = {
                 .camera = {
                     .view = glm::value_ptr(modelView),
                     .proj = glm::value_ptr(projectionMatrix),
-                    .prev_view = history ? previousModelView(part.molecule) : nullptr,
-                    .prev_proj = previousProjection
+                    .prev_view = glm::value_ptr(previousModelView),
+                    .prev_proj = glm::value_ptr(previous.projection)
                 },
                 .saturation = 1.f,
                 .batches = batches,
                 .batch_count = md_gl_mol_batches(
                     batches,
                     maxBatches,
-                    part.molecule,
-                    &part.representation
+                    instance.molecule,
+                    &instance.representation
                 )
             };
             md_gl_draw(&frame);
-            positions.emplace_back(part.molecule, modelView);
         }
 
         for (int i = 0; i < NumUniformBuffers; i++) {
@@ -400,12 +398,11 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
             );
         }
 
-        const glm::mat4 viewMatrix = glm::mat4(originView);
         const md_gl_camera_t camera = {
-            .view = glm::value_ptr(viewMatrix),
+            .view = glm::value_ptr(worldToView),
             .proj = glm::value_ptr(projectionMatrix),
-            .prev_view = history ? previousModelView(origin->molecule) : nullptr,
-            .prev_proj = previousProjection
+            .prev_view = glm::value_ptr(previousWorldToView),
+            .prev_proj = glm::value_ptr(previous.projection)
         };
 
         // The brightness of the lights is that of mdlib, only their directions are not
@@ -415,7 +412,7 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
         light.direction = lightDirection;
         light.radius = settings.shadowSoftness;
         lighting.environment.up = toFloat3(
-            glm::normalize(worldToOrigin * sceneLight.up)
+            glm::normalize(sceneToWorld * sceneLight.up)
         );
 
         // The anti-aliasing is done by the RenderEngine after the image was blended into
@@ -461,8 +458,7 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
         md_gl_post_process(_postProcessing, &input, &post);
 
         if (history) {
-            history->origin = origin->molecule;
-            history->positions = std::move(positions);
+            history->view = view.view;
             history->projection = projectionMatrix;
         }
     }
@@ -513,7 +509,7 @@ void MoleculeRenderer::render(std::span<const Part> parts, const View& view,
     global::renderEngine->openglStateCache().resetCachedStates();
 }
 
-MoleculeRenderer::History& MoleculeRenderer::nextHistory() {
+MoleculeRenderer::ViewHistory& MoleculeRenderer::nextHistory() {
     const uint64_t frameNumber = global::renderEngine->frameNumber();
     if (_frameNumber != frameNumber) {
         _frameNumber = frameNumber;

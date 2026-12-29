@@ -400,15 +400,15 @@ TEST_CASE("Molecule: Light is the same in all viewports", "[molecule]") {
     }
 }
 
-TEST_CASE("Molecule: Only compatible parts share the lighting", "[molecule]") {
-    using Part = MoleculeRenderer::Part;
+TEST_CASE("Molecule: Only compatible instances share the lighting", "[molecule]") {
+    using Instance = MoleculeRenderer::Instance;
 
-    // The radius is used to identify the parts
-    const auto part = [](double radius, double distance, double scale,
-                         const glm::dvec3& light)
+    // The radius is used to identify the instances
+    const auto instance = [](double radius, double distance, double scale,
+                             const glm::dvec3& light)
     {
-        Part result;
-        result.placement.modelView =
+        Instance result;
+        result.placement.model.current =
             glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, -distance)) *
             glm::scale(glm::dmat4(1.0), glm::dvec3(scale));
         result.placement.radius = radius;
@@ -417,26 +417,26 @@ TEST_CASE("Molecule: Only compatible parts share the lighting", "[molecule]") {
     };
     const glm::dvec3 light = glm::dvec3(1.0, 1.0, 1.0);
 
-    std::vector<Part> parts = {
-        part(1.0, 100.0, 1.0, light),
-        part(2.0, 100.0, 2.0, light),
-        part(3.0, 5000.0, 1.0, light),
-        part(4.0, 100.0, 1.0, glm::dvec3(1.0, 1.0, 1.1)),
-        part(5.0, 1.0e7, 1.0, light),
-        part(6.0, 200.0, 1.0, light + glm::dvec3(1e-5, 0.0, 0.0))
+    std::vector<Instance> instances = {
+        instance(1.0, 100.0, 1.0, light),
+        instance(2.0, 100.0, 2.0, light),
+        instance(3.0, 5000.0, 1.0, light),
+        instance(4.0, 100.0, 1.0, glm::dvec3(1.0, 1.0, 1.1)),
+        instance(5.0, 1.0e7, 1.0, light),
+        instance(6.0, 200.0, 1.0, light + glm::dvec3(1e-5, 0.0, 0.0))
     };
-    REQUIRE(MoleculeRenderer::gatherGroup(parts) == 3);
-    CHECK(parts[0].placement.radius == 1.0);
-    CHECK(parts[1].placement.radius == 3.0);
-    CHECK(parts[2].placement.radius == 6.0);
+    REQUIRE(MoleculeRenderer::gatherGroup(instances, {}) == 3);
+    CHECK(instances[0].placement.radius == 1.0);
+    CHECK(instances[1].placement.radius == 3.0);
+    CHECK(instances[2].placement.radius == 6.0);
 
-    // Every part is in exactly one of the groups
-    std::span<Part> remaining = std::span(parts).subspan(3);
+    // Every instance is in exactly one of the groups
+    std::span<Instance> remaining = std::span(instances).subspan(3);
     for (int i = 0; i < 3; i++) {
-        REQUIRE(MoleculeRenderer::gatherGroup(remaining) == 1);
+        REQUIRE(MoleculeRenderer::gatherGroup(remaining, {}) == 1);
         remaining = remaining.subspan(1);
     }
-    CHECK(MoleculeRenderer::gatherGroup(remaining) == 0);
+    CHECK(MoleculeRenderer::gatherGroup(remaining, {}) == 0);
 }
 
 TEST_CASE("Molecule: Molecules next to the view are visible", "[molecule]") {
@@ -446,7 +446,7 @@ TEST_CASE("Molecule: Molecules next to the view are visible", "[molecule]") {
     };
     const auto isVisible = [&view](const glm::dvec3& position) {
         const MoleculeRenderer::Placement placement = {
-            .modelView = glm::translate(glm::dmat4(1.0), position),
+            .model = { .current = glm::translate(glm::dmat4(1.0), position) },
             .radius = 0.01
         };
         return MoleculeRenderer::isVisible(view, placement);

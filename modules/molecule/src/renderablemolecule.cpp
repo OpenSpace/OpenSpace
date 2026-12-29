@@ -405,6 +405,8 @@ void RenderableMolecule::deinitializeGL() {
 }
 
 void RenderableMolecule::update(const UpdateData& data) {
+    _model.previous = _model.current;
+
     // Transparent representations are blended after all opaque molecules are rendered. If
     // the molecule is in any other bin than `Opaque`, all of it is rendered in that bin
     const bool hasTransparency = std::any_of(
@@ -463,12 +465,13 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
         .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
         .viewScale = static_cast<double>(data.camera.scaling() / ViewScale)
     };
+    _model.current =
+        glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
+        glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
+        glm::dmat4(data.modelTransform.rotation) *
+        glm::translate(glm::dmat4(1.0), -_molecule.cellCenter());
     const molecule::MoleculeRenderer::Placement placement = {
-        .modelView = view.view *
-            glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
-            glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
-            glm::dmat4(data.modelTransform.rotation) *
-            glm::translate(glm::dmat4(1.0), -_molecule.cellCenter()),
+        .model = _model,
         .center = _molecule.center(),
         .radius = _molecule.radius() + extent,
         .light = molecule::lightInWorldSpace(
@@ -485,9 +488,10 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     const md_temp_scope_t memory = md_temp_begin();
     defer { md_temp_end(memory); };
 
-    using Part = molecule::MoleculeRenderer::Part;
-    Part* opaqueParts = md_temp_alloc_array(memory, Part, _repData.size());
-    Part* transparentParts = md_temp_alloc_array(memory, Part, _repData.size());
+    using Instance = molecule::MoleculeRenderer::Instance;
+    Instance* opaqueInstances = md_temp_alloc_array(memory, Instance, _repData.size());
+    Instance* transparentInstances =
+        md_temp_alloc_array(memory, Instance, _repData.size());
     float* opacities = md_temp_alloc_array(memory, float, _repData.size());
     size_t numOpaque = 0;
     size_t numTransparent = 0;
@@ -501,14 +505,14 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
             continue;
         }
 
-        const Part part = { &_molecule.glMolecule(), *representation, placement };
+        const Instance instance = { &_molecule.glMolecule(), *representation, placement };
         const float repOpacity = rep->data.opacity();
         if (repOpacity >= 1.f) {
-            opaqueParts[numOpaque] = part;
+            opaqueInstances[numOpaque] = instance;
             numOpaque++;
         }
         else if (repOpacity > 0.f) {
-            transparentParts[numTransparent] = part;
+            transparentInstances[numTransparent] = instance;
             opacities[numTransparent] = opacity() * repOpacity;
             numTransparent++;
         }
@@ -520,21 +524,21 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     const bool isPrimary = matchesRenderBinMask(data.renderBinMask);
     const bool isSecondary = matchesSecondaryRenderBin(data.renderBinMask);
     if (isPrimary) {
-        const std::span<const Part> parts = std::span(opaqueParts, numOpaque);
+        const std::span<const Instance> instances = std::span(opaqueInstances, numOpaque);
         const bool isOpaque = opacity() >= 1.f &&
             data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
         if (isOpaque) {
-            mod->renderer().renderShared(parts, view, settings, tasks);
+            mod->renderer().renderShared(instances, view, settings, tasks);
         }
         else {
-            mod->renderer().render(parts, view, opacity(), settings);
+            mod->renderer().render(instances, view, opacity(), settings);
         }
     }
     if (isSecondary || !_secondaryRenderBin.has_value()) {
         // Each representation is blended as a whole, just like a molecule that is fading
         for (size_t i = 0; i < numTransparent; i++) {
             mod->renderer().render(
-                std::span(&transparentParts[i], 1),
+                std::span(&transparentInstances[i], 1),
                 view,
                 opacities[i],
                 settings

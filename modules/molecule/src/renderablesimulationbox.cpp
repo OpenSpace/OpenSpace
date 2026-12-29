@@ -447,6 +447,8 @@ void RenderableSimulationBox::deinitializeGL() {
 void RenderableSimulationBox::update(const UpdateData& data) {
     ZoneScoped;
 
+    _model.previous = _model.current;
+
     // Avoid updating if not in view, as it can be quite expensive
     if (!_renderableInView) {
         return;
@@ -507,12 +509,13 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
         .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
         .viewScale = static_cast<double>(data.camera.scaling() / ViewScale)
     };
+    _model.current =
+        glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
+        glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
+        glm::dmat4(data.modelTransform.rotation) *
+        glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0);
     const molecule::MoleculeRenderer::Placement placement = {
-        .modelView = view.view *
-            glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
-            glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
-            glm::dmat4(data.modelTransform.rotation) *
-            glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0),
+        .model = _model,
         .center = _simulationBox.value() / 2.0,
         .radius = glm::length(_simulationBox.value()) / 2.0 + extent,
         .light = molecule::lightInWorldSpace(
@@ -529,9 +532,9 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     const md_temp_scope_t memory = md_temp_begin();
     defer { md_temp_end(memory); };
 
-    using Part = molecule::MoleculeRenderer::Part;
-    Part* parts = md_temp_alloc_array(memory, Part, _molecules.size());
-    size_t numParts = 0;
+    using Instance = molecule::MoleculeRenderer::Instance;
+    Instance* instances = md_temp_alloc_array(memory, Instance, _molecules.size());
+    size_t numInstances = 0;
     for (Molecules& mol : _molecules) {
         if (mol.transforms.empty()) {
             // mdlib draws a single molecule if there are no copies
@@ -548,14 +551,18 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
         const std::optional<md_gl_rep_t> representation =
             mol.representation.glRep(mol.molecule, copies);
         if (representation) {
-            parts[numParts] = { &mol.molecule.glMolecule(), *representation, placement };
-            numParts++;
+            instances[numInstances] = {
+                &mol.molecule.glMolecule(),
+                *representation,
+                placement
+            };
+            numInstances++;
         }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
     mod->renderer().render(
-        std::span(parts, numParts),
+        std::span(instances, numInstances),
         view,
         opacity(),
         mod->renderSettings()

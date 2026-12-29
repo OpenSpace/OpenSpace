@@ -25,6 +25,7 @@
 #ifndef __OPENSPACE_MODULE_MOLECULE___DEF___H__
 #define __OPENSPACE_MODULE_MOLECULE___DEF___H__
 
+#include <openspace/glm.h>
 #include <openspace/misc/boolean.h>
 
 namespace molecule::rep {
@@ -52,6 +53,14 @@ enum class Color {
 namespace molecule {
 
 BooleanType(ApplyPbc);
+
+/// The transformation from the space of a molecule, which is in ångström, into world
+/// space. It can only contain translations, a rotation, and the same scale for all axes
+struct ModelMatrix {
+    glm::dmat4 current = glm::dmat4(1.0);
+    /// The one of the previous frame, from which the motion of the molecule follows
+    glm::dmat4 previous = glm::dmat4(1.0);
+};
 
 /// How all molecules are lit
 struct RenderSettings {

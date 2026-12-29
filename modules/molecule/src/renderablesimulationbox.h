@@ -66,6 +66,7 @@ private:
             glm::dvec3 rotationAxis = glm::dvec3(0.0);
         };
 
+        /// The files of the molecule, which are loaded once there is an OpenGL context
         std::filesystem::path moleculeFile;
         std::optional<std::filesystem::path> trajectoryFile;
         std::vector<State> states;
@@ -83,6 +84,7 @@ private:
 
     /// Whether the molecules were visible in any viewport since the last update
     bool _renderableInView = true;
+    molecule::ModelMatrix _model;
 
     struct {
         std::unique_ptr<opengl::ProgramObject> program;

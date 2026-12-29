@@ -81,6 +81,7 @@ private:
 
     /// Whether the molecule was visible in any viewport since the last update
     bool _renderableInView = true;
+    molecule::ModelMatrix _model;
     /// The time at which the animation started
     double _localEpoch = 0.0;
     /// The frame of the trajectory that is currently shown
