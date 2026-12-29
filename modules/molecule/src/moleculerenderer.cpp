@@ -32,9 +32,7 @@
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
-#include <openspace/rendering/framebufferrenderer.h>
 #include <openspace/rendering/renderengine.h>
-#include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
 #include <algorithm>
 #include <array>
@@ -54,8 +52,9 @@ namespace {
     // that the shadows of mdlib reach
     constexpr double Margin = 0.3;
 
-    // The distance in world space to the near plane of the rest of the scene
-    constexpr double NearPlane = FramebufferRenderer::DepthNearWorld;
+    // The distance in world space, in meters, to the near plane. This has to be the same
+    // as `DepthNearWorld` in the FramebufferRenderer, as the depth is used unchanged
+    constexpr double NearPlane = 1e-3;
 
     // The cosine of the largest angle between two directions of the light, about a tenth
     // of a degree, for which the difference is not visible
@@ -235,22 +234,18 @@ size_t MoleculeRenderer::gatherGroup(std::span<Instance> instances) {
     return count;
 }
 
-void MoleculeRenderer::renderShared(std::span<const Instance> instances, const View& view,
-                                    const RenderSettings& settings, RendererTasks& tasks)
-{
-    if (_sharedInstances.empty() && !instances.empty()) {
-        tasks.opaqueTasks.emplace_back([this, view, settings]() {
-            defer { _sharedInstances.clear(); };
-            std::span<Instance> remaining = _sharedInstances;
-            while (!remaining.empty()) {
-                const std::span<Instance> group =
-                    remaining.first(gatherGroup(remaining));
-                render(group, view, 1.f, settings);
-                remaining = remaining.subspan(group.size());
-            }
-        });
-    }
+void MoleculeRenderer::addShared(std::span<const Instance> instances) {
     _sharedInstances.insert(_sharedInstances.end(), instances.begin(), instances.end());
+}
+
+void MoleculeRenderer::renderShared(const View& view, const RenderSettings& settings) {
+    defer { _sharedInstances.clear(); };
+    std::span<Instance> remaining = _sharedInstances;
+    while (!remaining.empty()) {
+        const std::span<Instance> group = remaining.first(gatherGroup(remaining));
+        render(group, view, 1.f, settings);
+        remaining = remaining.subspan(group.size());
+    }
 }
 
 void MoleculeRenderer::render(std::span<Instance> instances, const View& view,

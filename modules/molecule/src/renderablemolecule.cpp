@@ -27,7 +27,6 @@
 #include <modules/molecule/moleculemodule.h>
 #include <modules/molecule/src/animation.h>
 #include <modules/molecule/src/lighting.h>
-#include <modules/molecule/src/moleculerenderer.h>
 #include <modules/molecule/src/molecularsystem.h>
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/globals.h>
@@ -37,12 +36,16 @@
 #include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/query/query.h>
+#include <openspace/rendering/renderengine.h>
+#include <openspace/scene/scene.h>
+#include <openspace/scene/scenegraphnode.h>
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
 #include <algorithm>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -462,9 +465,11 @@ void RenderableMolecule::initializeGL() {
     );
 
     setBoundingSphere(_molecule.radius() * 2.0);
+    _isInitialized = true;
 }
 
 void RenderableMolecule::deinitializeGL() {
+    _isInitialized = false;
     for (const std::unique_ptr<Representation>& rep : _repData) {
         rep->data.deinitialize();
     }
@@ -504,7 +509,29 @@ void RenderableMolecule::update(const UpdateData& data) {
     }
 }
 
-void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
+void RenderableMolecule::render(const RenderData& data, RendererTasks&) {
+    Camera camera = data.camera;
+    camera.setScaling(ViewScale);
+    const molecule::MoleculeRenderer::View view = {
+        .view = camera.combinedViewMatrix(),
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix())
+    };
+    renderMolecule(data, view);
+
+    // Lighting all molecules together is a lot faster, but nothing is called between the
+    // `Opaque` render bin and the following ones, in which other objects are blended on
+    // top. This is why the last molecule starts it, even if it is not in view itself
+    const bool isOpaqueBin =
+        data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
+    if (isOpaqueBin && isLastLitTogether()) {
+        MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
+        mod->renderer().renderShared(view, mod->renderSettings());
+    }
+}
+
+void RenderableMolecule::renderMolecule(const RenderData& data,
+                                        const molecule::MoleculeRenderer::View& view)
+{
     ZoneScoped;
 
     const double distance = glm::distance(
@@ -515,9 +542,6 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
         return;
     }
 
-    Camera camera = data.camera;
-    camera.setScaling(ViewScale);
-
     double extent = 0.0;
     for (const std::unique_ptr<Representation>& rep : _repData) {
         if (rep->enabled) {
@@ -527,17 +551,13 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
 
     // The scale of a molecule has to be the same along all axes
     const double scale = glm::compMax(data.modelTransform.scale);
-    const molecule::MoleculeRenderer::View view = {
-        .view = camera.combinedViewMatrix(),
-        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix())
-    };
     _model.current =
         glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
         glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
         glm::dmat4(data.modelTransform.rotation) *
         glm::translate(glm::dmat4(1.0), -_molecule.cellCenter());
     molecule::Light light = molecule::lightInWorldSpace(
-        camera,
+        data.camera,
         data.modelTransform.translation,
         _lightSourceNode.value()
     );
@@ -595,10 +615,10 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     const bool isSecondary = matchesSecondaryRenderBin(data.renderBinMask);
     if (isPrimary) {
         const std::span<Instance> instances = std::span(opaqueInstances, numOpaque);
-        const bool isOpaque = opacity() >= 1.f &&
+        const bool isOpaqueBin =
             data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
-        if (isOpaque) {
-            mod->renderer().renderShared(instances, view, settings, tasks);
+        if (isOpaqueBin && isLitTogether()) {
+            mod->renderer().addShared(instances);
         }
         else {
             mod->renderer().render(instances, view, opacity(), settings);
@@ -619,6 +639,28 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
 
 void RenderableMolecule::renderSecondary(const RenderData& data, RendererTasks& tasks) {
     render(data, tasks);
+}
+
+bool RenderableMolecule::isLitTogether() const {
+    // These are the conditions under which the scene graph node calls `render`. The owner
+    // is not a node if this is part of another renderable, such as a RenderableSwitch
+    const SceneGraphNode* node = dynamic_cast<const SceneGraphNode*>(owner());
+    return node && node->isTimeFrameActive() && _isInitialized && isEnabled() &&
+        opacity() >= 1.f && renderBin() == RenderBin::Opaque;
+}
+
+bool RenderableMolecule::isLastLitTogether() const {
+    // The nodes are rendered in the order of this list
+    const std::vector<SceneGraphNode*>& nodes =
+        global::renderEngine->scene()->allSceneGraphNodes();
+    for (const SceneGraphNode* node : std::views::reverse(nodes)) {
+        const RenderableMolecule* molecule =
+            dynamic_cast<const RenderableMolecule*>(node->renderable());
+        if (molecule && molecule->isLitTogether()) {
+            return molecule == this;
+        }
+    }
+    return false;
 }
 
 bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {

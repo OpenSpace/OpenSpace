@@ -49,7 +49,6 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
-#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -78,6 +77,10 @@ namespace {
        GL_COLOR_ATTACHMENT2,
        GL_COLOR_ATTACHMENT3
     };
+
+    // The distance in world space, in meters, to the near plane of the reversed depth.
+    // The view space distance is this times the stereoscopic depth scaling of the camera
+    constexpr double DepthNearWorld = 1e-3;
 
     // Deletes the provided `texture` (if it exists) and replaces it with a new texture
     // that has immutable storage with the provided format and size. Immutable storage
@@ -1007,14 +1010,6 @@ void FramebufferRenderer::render(Scene* scene, Camera* camera, float blackoutFac
         const GLDebugGroup group("Opaque");
         data.renderBinMask = static_cast<int8_t>(Renderable::RenderBin::Opaque);
         scene->render(data, tasks);
-        for (const std::function<void()>& task : tasks.opaqueTasks) {
-            try {
-                task();
-            }
-            catch (const RuntimeError& e) {
-                LERRORC(e.component, e.message);
-            }
-        }
     }
 
     {

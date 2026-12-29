@@ -27,8 +27,6 @@
 
 #include <openspace/camera/camera.h>
 #include <openspace/util/time.h>
-#include <functional>
-#include <vector>
 
 namespace openspace {
 
@@ -67,9 +65,6 @@ struct DeferredcasterTask {
 };
 
 struct RendererTasks {
-    /// Called once after everything in the `Opaque` render bin was rendered. This makes
-    /// it possible to render several scene graph nodes together
-    std::vector<std::function<void()>> opaqueTasks;
     std::vector<RaycasterTask> raycasterTasks;
     std::vector<DeferredcasterTask> deferredcasterTasks;
 };

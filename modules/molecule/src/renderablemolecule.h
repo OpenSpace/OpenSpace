@@ -29,6 +29,7 @@
 
 #include <modules/molecule/src/animatedmolecule.h>
 #include <modules/molecule/src/def.h>
+#include <modules/molecule/src/moleculerenderer.h>
 #include <modules/molecule/src/representation.h>
 #include <openspace/properties/misc/optionproperty.h>
 #include <openspace/properties/misc/stringproperty.h>
@@ -65,6 +66,21 @@ private:
      */
     bool updateTrajectoryFrame(const UpdateData& data);
 
+    void renderMolecule(const RenderData& data,
+        const molecule::MoleculeRenderer::View& view);
+
+    /**
+     * Returns whether this molecule is rendered in the `Opaque` render bin and lit
+     * together with all others for which this is the case.
+     */
+    bool isLitTogether() const;
+
+    /**
+     * Returns whether this is the last molecule in the scene that is lit together with
+     * others.
+     */
+    bool isLastLitTogether() const;
+
     struct Representation : public PropertyOwner {
         Representation(size_t number, bool enabled_, molecule::rep::Type type_,
             molecule::rep::Color color_, std::string filter_, float scale_,
@@ -80,6 +96,7 @@ private:
         molecule::Representation data;
     };
 
+    bool _isInitialized = false;
     /// Whether the molecule was visible in any viewport since the last update
     bool _renderableInView = true;
     molecule::ModelMatrix _model;

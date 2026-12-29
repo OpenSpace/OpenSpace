@@ -38,7 +38,6 @@
 #include <span>
 #include <vector>
 
-namespace openspace { struct RendererTasks; }
 namespace openspace::opengl { class ProgramObject; }
 
 namespace molecule {
@@ -112,17 +111,20 @@ public:
         const RenderSettings& settings);
 
     /**
-     * Draws the opaque \p instances together with those of all other scene graph nodes at
-     * the end of the `Opaque` render bin.
+     * Adds opaque \p instances that are drawn by the next call to #renderShared.
      *
-     * \param instances What is drawn. The molecules have to exist until the end of the
-     *        bin
-     * \param view How it is seen, which has to be the same for all nodes
-     * \param settings The settings for the lighting
-     * \param tasks The tasks of the current render bin
+     * \param instances What is drawn. The molecules have to exist until then
      */
-    void renderShared(std::span<const Instance> instances, const View& view,
-        const RenderSettings& settings, openspace::RendererTasks& tasks);
+    void addShared(std::span<const Instance> instances);
+
+    /**
+     * Draws everything that was added with #addShared since the last call, which can come
+     * from many scene graph nodes.
+     *
+     * \param view How it is seen
+     * \param settings The settings for the lighting
+     */
+    void renderShared(const View& view, const RenderSettings& settings);
 
 private:
     /**
@@ -157,7 +159,7 @@ private:
     void reserveBuffers(glm::ivec2 size);
     void deleteBuffers();
 
-    /// The opaque instances of the current view that are waiting for the end of the bin
+    /// The opaque instances of the current view that are drawn by #renderShared
     std::vector<Instance> _sharedInstances;
 
     /// What the molecules are drawn into, and the finished image of them
