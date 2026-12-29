@@ -147,7 +147,7 @@ namespace {
         .identifier = "Filter",
         .name = "Filter",
         .description = "The filter used to remove parts of the dataset.",
-        .visibility = Visibility::AdvancedUser
+        .visibility = Visibility::User
     };
 
     constexpr FloatPropertyInfo ScaleInfo = {
