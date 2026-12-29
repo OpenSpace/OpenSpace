@@ -26,6 +26,7 @@
 
 #include <openspace/documentation/documentation.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
 #include <openspace/util/updatestructures.h>
@@ -167,19 +168,15 @@ SpiceTranslation::SpiceTranslation(const Dictionary& dictionary)
     _timeOffset = p.timeOffset.value_or(_timeOffset);
     addProperty(_timeOffset);
 
-    if (std::holds_alternative<std::string>(p.target)) {
-        _target = std::get<std::string>(p.target);
-    }
-    else {
-        _target = std::format("{}", std::get<int>(p.target));
-    }
+    _target = std::visit(overloaded{
+        passthrough<std::string>,
+        [](int value) { return std::format("{}", value); }
+    }, p.target);
 
-    if (std::holds_alternative<std::string>(p.observer)) {
-        _observer = std::get<std::string>(p.observer);
-    }
-    else {
-        _observer = std::format("{}", std::get<int>(p.observer));
-    }
+    _observer = std::visit(overloaded{
+        passthrough<std::string>,
+        [](int value) { return std::format("{}", value); }
+    }, p.observer);
 
     _frame = p.frame.value_or(_frame);
 }

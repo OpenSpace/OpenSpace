@@ -31,6 +31,7 @@
 #include <openspace/font/fontmanager.h>
 #include <openspace/format.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <cmath>
 #include <limits>
@@ -60,13 +61,10 @@ SizeReferenceTileProvider::SizeReferenceTileProvider(const Dictionary& dictionar
     font = global::fontManager->font("Mono", static_cast<float>(fontSize));
 
     if (p.radii.has_value()) {
-        if (std::holds_alternative<glm::dvec3>(*p.radii)) {
-            _ellipsoid = Ellipsoid(std::get<glm::dvec3>(*p.radii));
-        }
-        else {
-            const double r = std::get<double>(*p.radii);
-            _ellipsoid = Ellipsoid(glm::dvec3(r, r, r));
-        }
+        _ellipsoid = std::visit(overloaded{
+            [](glm::dvec3 value) { return Ellipsoid(std::move(value)); },
+            [](double value) { return Ellipsoid(glm::dvec3(value, value, value)); }
+        }, *p.radii);
     }
 }
 

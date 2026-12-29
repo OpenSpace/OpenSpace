@@ -28,6 +28,7 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <scn/scan.h>
 #include <algorithm>
@@ -834,12 +835,11 @@ OrVerifier::OrVerifier(
 {
     assert_msg(!values_.empty(), "values must not be empty");
     for (const std::variant<Verifier*, std::shared_ptr<Verifier>>& v : values_) {
-        if (std::holds_alternative<Verifier*>(v)) {
-            values.push_back(std::shared_ptr<Verifier>(std::get<Verifier*>(v)));
-        }
-        else {
-            values.push_back(std::get<std::shared_ptr<Verifier>>(v));
-        }
+        std::shared_ptr<Verifier> ver = std::visit(overloaded{
+            passthrough<std::shared_ptr<Verifier>>,
+            [](Verifier* value) { return std::shared_ptr<Verifier>(value); }
+        }, v);
+        values.push_back(std::move(ver));
     }
 }
 

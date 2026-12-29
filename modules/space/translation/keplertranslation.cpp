@@ -30,6 +30,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <glm/gtx/transform.hpp>
@@ -268,10 +269,12 @@ KeplerTranslation::KeplerTranslation(const Dictionary& dictionary)
     addProperty(_epoch);
     addProperty(_period);
 
-    const double epoch =
-        std::holds_alternative<double>(p.epoch) ?
-        std::get<double>(p.epoch) :
-        SpiceManager::ref().ephemerisTimeFromDate(std::get<std::string>(p.epoch));
+    const double epoch = std::visit(overloaded{
+        passthrough<double>,
+        [](const std::string& value) {
+            return SpiceManager::ref().ephemerisTimeFromDate(value);
+        }
+    }, p.epoch);
 
     setKeplerElements(
         p.eccentricity,

@@ -32,6 +32,7 @@
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/io/texture/texturereader.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
@@ -317,13 +318,10 @@ RenderablePlanetProjection::RenderablePlanetProjection(const Dictionary& dict)
 
     addProperty(_clearProjectionBuffer);
 
-    if (std::holds_alternative<float>(p.radius)) {
-        const float r = std::get<float>(p.radius);
-        _radius = glm::dvec3(r);
-    }
-    else {
-        _radius = std::get<glm::vec3>(p.radius);
-    }
+    _radius = std::visit(overloaded{
+        passthrough<glm::vec3>,
+        [](float value) { return glm::vec3(value, value, value); }
+    }, p.radius);
     setBoundingSphere(glm::compMax(_radius.value()));
     _radius.onChange([this]() { createSphere(); });
     addProperty(_radius);

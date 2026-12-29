@@ -67,8 +67,8 @@ struct SessionRecording {
     template <typename T>
     void forAll(std::function<bool (const T&)> function) {
         for (const Entry& e : entries) {
-            if (std::holds_alternative<T>(e.value)) {
-                bool cont = function(std::get<T>(e.value));
+            if (const T* v = std::get_if<T>(&e.value)) {
+                bool cont = function(*v);
                 if (cont) {
                     break;
                 }

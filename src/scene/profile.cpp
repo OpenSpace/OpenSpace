@@ -29,6 +29,7 @@
 #include <openspace/json.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/navigation/navigationstate.h>
@@ -48,10 +49,6 @@
 
 namespace {
     using namespace openspace;
-
-    // Helper structs for the visitor pattern of the std::variant
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     std::vector<Property*> changedProperties(const PropertyOwner& po) {
         std::vector<Property*> res;

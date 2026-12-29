@@ -27,6 +27,7 @@
 #include <openspace/format.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <cstring>
 #include <utility>
 
@@ -141,38 +142,38 @@ T Dictionary::value(std::string_view key) const {
         }
     }
     else if constexpr (isGLMType<T>::value) {
-        using VT = std::vector<typename T::value_type>;
-        VT vec;
-        if (std::holds_alternative<VT>(it->second)) {
-            vec = std::get<VT>(it->second);
-        }
-        else if (std::holds_alternative<Dictionary>(it->second)) {
-            const Dictionary d = std::get<Dictionary>(it->second);
-            vec.resize(d._storage.size());
-            for (const auto& kv : d._storage) {
-                // Lua is 1-based index, the rest of the world is 0-based
-                int k = std::stoi(kv.first) - 1;
-                if (k < 0 || k >= static_cast<int>(d._storage.size())) {
-                    throw ValueError(
-                        std::string(key),
-                        std::format(
-                            "Invalid key '{}' outside range [0,{}]", k, d._storage.size()
-                        )
-                    );
+        std::vector<typename T::value_type> vec = std::visit(overloaded{
+            passthrough<std::vector<typename T::value_type>>,
+            [&key](const Dictionary& value) {
+                std::vector<typename T::value_type> res;
+                res.resize(value._storage.size());
+                for (const auto& kv : value._storage) {
+                    // Lua is 1-based index, the rest of the world is 0-based
+                    int k = std::stoi(kv.first) - 1;
+                    if (k < 0 || k >= static_cast<int>(value._storage.size())) {
+                        throw ValueError(
+                            std::string(key),
+                            std::format(
+                                "Invalid key '{}' outside range [0,{}]",
+                                k, value._storage.size()
+                            )
+                        );
+                    }
+                    res[k] = std::get<typename T::value_type>(kv.second);
                 }
-                vec[k] = std::get<typename T::value_type>(kv.second);
+                return res;
+            },
+            [&key](const auto&) -> std::vector<typename T::value_type> {
+                throw ValueError(
+                    std::string(key),
+                    std::format(
+                        "Requested '{}' but did not contain '{}' or '{}'",
+                        typeid(T).name(), typeid(T).name(),
+                        typeid(std::vector<typename T::value_type>).name()
+                    )
+                );
             }
-        }
-        else {
-            throw ValueError(
-                std::string(key),
-                std::format(
-                    "Requested '{}' but did not contain '{}' or '{}'",
-                    typeid(T).name(), typeid(T).name(),
-                    typeid(std::vector<typename T::value_type>).name()
-                )
-            );
-        }
+        }, it->second);
 
         if (vec.size() != glm_components<T>::value) {
             throw ValueError(

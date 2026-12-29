@@ -29,6 +29,7 @@
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/query/query.h>
 #include <openspace/scene/scenegraphnode.h>
@@ -474,16 +475,24 @@ void FixedRotation::initialize() {
 
     _attachedObject = p.attached.value_or(_attachedObject);
 
+    const auto updateAxis = [](const std::variant<std::string, glm::vec3>& source,
+                               Axis& axis)
+    {
+        std::visit(overloaded{
+            [&axis](const std::string& value) {
+                axis.type = Axis::Type::Object;
+                axis.object = value;
+            },
+            [&axis](const glm::vec3& value) {
+                axis.type = Axis::Type::Vector;
+                axis.vector = value;
+            }
+        }, source);
+    };
+
+
     if (p.xAxis.has_value()) {
-        if (std::holds_alternative<std::string>(*p.xAxis)) {
-            _xAxis.type = Axis::Type::Object;
-            _xAxis.object = std::get<std::string>(*p.xAxis);
-        }
-        else {
-            assert_msg(std::holds_alternative<glm::vec3>(*p.xAxis), "");
-            _xAxis.type = Axis::Type::Vector;
-            _xAxis.vector = std::get<glm::vec3>(*p.xAxis);
-        }
+        updateAxis(*p.xAxis, _xAxis);
     }
     _xAxis.isOrthogonal = p.xAxisOrthogonal.value_or(_xAxis.isOrthogonal);
     if (_xAxis.isOrthogonal) {
@@ -492,15 +501,7 @@ void FixedRotation::initialize() {
     _xAxis.invertObject = p.xAxisInvert.value_or(_xAxis.invertObject);
 
     if (p.yAxis.has_value()) {
-        if (std::holds_alternative<std::string>(*p.yAxis)) {
-            _yAxis.type = Axis::Type::Object;
-            _yAxis.object = std::get<std::string>(*p.yAxis);
-        }
-        else {
-            assert_msg(std::holds_alternative<glm::vec3>(*p.yAxis), "");
-            _yAxis.type = Axis::Type::Vector;
-            _yAxis.vector = std::get<glm::vec3>(*p.yAxis);
-        }
+        updateAxis(*p.yAxis, _yAxis);
     }
     _yAxis.isOrthogonal = p.yAxisOrthogonal.value_or(_yAxis.isOrthogonal);
     if (_yAxis.isOrthogonal) {
@@ -509,15 +510,7 @@ void FixedRotation::initialize() {
     _yAxis.invertObject = p.yAxisInvert.value_or(_yAxis.invertObject);
 
     if (p.zAxis.has_value()) {
-        if (std::holds_alternative<std::string>(*p.zAxis)) {
-            _zAxis.type = Axis::Type::Object;
-            _zAxis.object = std::get<std::string>(*p.zAxis);
-        }
-        else {
-            assert_msg(std::holds_alternative<glm::vec3>(*p.zAxis), "");
-            _zAxis.type = Axis::Type::Vector;
-            _zAxis.vector = std::get<glm::vec3>(*p.zAxis);
-        }
+        updateAxis(*p.zAxis, _zAxis);
     }
     _zAxis.isOrthogonal = p.zAxisOrthogonal.value_or(_zAxis.isOrthogonal);
     if (_zAxis.isOrthogonal) {

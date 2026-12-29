@@ -24,6 +24,7 @@
 
 #include <openspace/glm.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/overloaded.h>
 #include <variant>
 #include <utility>
 
@@ -48,19 +49,7 @@ namespace {
  * is extract and used instead.
  */
 [[codegen::luawrap]] void removeAction(std::variant<std::string, Dictionary> action) {
-    std::string identifier;
-    if (std::holds_alternative<std::string>(action)) {
-        identifier = std::get<std::string>(action);
-    }
-    else {
-        Dictionary d = std::get<Dictionary>(action);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError(
-                "Table passed to removeAction does not contain an Identifier"
-            );
-        }
-        identifier = d.value<std::string>("Identifier");
-    }
+    const std::string identifier = identifierFrom(action);
 
     if (identifier.empty()) {
         throw lua::LuaError("Identifier must not be empty");

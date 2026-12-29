@@ -25,6 +25,7 @@
 #include <modules/base/rotation/staticrotation.h>
 
 #include <openspace/documentation/documentation.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/updatestructures.h>
 #include <variant>
 
@@ -107,18 +108,15 @@ StaticRotation::StaticRotation(const Dictionary& dictionary)
     });
     addProperty(_eulerRotation);
 
-    if (std::holds_alternative<glm::dvec3>(p.rotation)) {
-        _eulerRotation = std::get<glm::dvec3>(p.rotation);
-    }
-    else if (std::holds_alternative<glm::dvec4>(p.rotation)) {
-        const glm::dvec4 data = std::get<glm::dvec4>(p.rotation);
-        _eulerRotation = rotationMatrixToEulerAngles(
-            glm::mat3_cast(glm::dquat(data.w, data.x, data.y, data.z))
-        );
-    }
-    else if (std::holds_alternative<glm::dmat3>(p.rotation)) {
-        _eulerRotation = rotationMatrixToEulerAngles(std::get<glm::dmat3>(p.rotation));
-    }
+    _eulerRotation = std::visit(overloaded{
+        passthrough<glm::dvec3>,
+        [](glm::dvec4 value) {
+            const glm::dmat4 m =
+                glm::mat3_cast(glm::dquat(value.w, value.x, value.y, value.z));
+            return rotationMatrixToEulerAngles(m);
+        },
+        [](glm::dmat3 value) { return rotationMatrixToEulerAngles(std::move(value)); }
+    }, p.rotation);
     _matrixIsDirty = true;
 
     // We need to trigger an update or else the `_cacheScale` value will not be the same

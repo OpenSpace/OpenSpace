@@ -108,13 +108,14 @@ void KeyframeRecordingHandler::updateKeyframe(int index) {
         throw RuntimeError(std::format("Index {} out of range", index));
     }
 
-    SessionRecording::Entry& entry = _timeline.entries[index];
-    if (!std::holds_alternative<SessionRecording::Entry::Camera>(entry.value)) {
+    SessionRecording::Entry::Camera* camera =
+        std::get_if<SessionRecording::Entry::Camera>(&_timeline.entries[index].value);
+    if (!camera) {
         throw RuntimeError(std::format("Index {} is not a camera frame", index));
     }
-    auto& camera = std::get<SessionRecording::Entry::Camera>(entry.value);
+
     CameraKeyframe kf = datamessagestructures::generateCameraKeyframe();
-    camera = KeyframeNavigator::CameraPose {
+    *camera = KeyframeNavigator::CameraPose {
         .position = kf._position,
         .rotation = kf._rotation,
         .focusNode = kf._focusNode,

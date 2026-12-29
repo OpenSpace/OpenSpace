@@ -36,6 +36,7 @@
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/navigation/keyframenavigator.h>
@@ -70,9 +71,6 @@ namespace {
     constexpr std::string_view _loggerCat = "SessionRecording";
 
     constexpr std::string_view ScriptReturnPrefix = "return ";
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     struct SessionRecordingError final : public RuntimeError {
         explicit SessionRecordingError(std::string msg)
@@ -166,10 +164,8 @@ void SessionRecordingHandler::tickPlayback(double dt) {
 
     // All script entries between _previous and now have to be applied
     for (auto& it = _currentEntry; it != probe; it++) {
-        if (std::holds_alternative<SessionRecording::Entry::Script>(it->value)) {
-            global::scriptEngine->queueScript(
-                std::get<SessionRecording::Entry::Script>(it->value)
-            );
+        if (const auto* v = std::get_if<SessionRecording::Entry::Script>(&it->value)) {
+            global::scriptEngine->queueScript(*v);
         }
     }
 

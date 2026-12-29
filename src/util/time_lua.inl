@@ -27,6 +27,7 @@
 #include <openspace/engine/windowdelegate.h>
 #include <openspace/format.h>
 #include <openspace/interaction/sessionrecordinghandler.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/time.h>
 #include <openspace/util/timeconstants.h>
 #include <openspace/util/timemanager.h>
@@ -245,13 +246,10 @@ namespace {
  *        like date string of the format YYYY-MM-DDTHH:MN:SS
  */
 [[codegen::luawrap]] void setTime(std::variant<double, std::string> time) {
-    double t;
-    if (std::holds_alternative<std::string>(time)) {
-        t = Time::convertTime(std::get<std::string>(time));
-    }
-    else {
-        t = std::get<double>(time);
-    }
+    const double t = std::visit(overloaded{
+        passthrough<double>,
+        [](const std::string& value) { return Time::convertTime(value); }
+    }, time);
 
     global::timeManager->setTimeNextFrame(Time(t));
 }
@@ -273,10 +271,10 @@ namespace {
 [[codegen::luawrap]] void interpolateTime(std::variant<std::string, double> time,
                                           std::optional<double> interpolationDuration)
 {
-    double targetTime =
-        std::holds_alternative<std::string>(time) ?
-        Time::convertTime(std::get<std::string>(time)) :
-        std::get<double>(time);
+    const double targetTime = std::visit(overloaded{
+        passthrough<double>,
+        [](std::string value) { return Time::convertTime(value); }
+    }, time);
 
 
     double interp = interpolationDuration.value_or(
@@ -389,24 +387,17 @@ namespace {
                                                    std::variant<std::string, double> base,
                                                  std::variant<std::string, double> change)
 {
-    std::string b;
-    if (std::holds_alternative<std::string>(base)) {
-        b = std::get<std::string>(base);
-    }
-    else {
-        b = openspace::Time(std::get<double>(base)).ISO8601();
-    }
+    const std::string b = std::visit(overloaded{
+        passthrough<std::string>,
+        [](double value) { return std::string(openspace::Time(value).ISO8601()); }
+    }, base);
 
-    std::string c;
-    if (std::holds_alternative<std::string>(change)) {
-        c = std::get<std::string>(change);
-    }
-    else {
-        double v = std::get<double>(change);
-        c = std::format("{}s", v);
-    }
+    const std::string c = std::visit(overloaded{
+        passthrough<std::string>,
+        [](double value) { return std::format("{}s", value); }
+    }, change);
 
-    std::string res = Time::advancedTime(std::move(b), std::move(c));
+    const std::string res = Time::advancedTime(std::move(b), std::move(c));
 
     if (std::holds_alternative<std::string>(base)) {
         return res;
@@ -433,14 +424,14 @@ namespace {
 [[codegen::luawrap]] std::variant<std::string, double> convertTime(
                                                    std::variant<std::string, double> time)
 {
-    // Convert from timestamp to J2000 seconds
-    if (std::holds_alternative<std::string>(time)) {
-        return Time::convertTime(std::get<std::string>(time));
-    }
-    // Convert from J2000 seconds to ISO 8601 timestamp
-    else {
-        return std::string(Time(std::get<double>(time)).ISO8601());
-    }
+    return std::visit(overloaded{
+        [](std::string value) -> std::variant<std::string, double> {
+            return Time::convertTime(value);
+        },
+        [](double value) -> std::variant<std::string, double> {
+            return std::string(Time(value).ISO8601());
+        }
+    }, time);
 }
 
 /**

@@ -31,6 +31,7 @@
 #include <openspace/events/eventengine.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/misc/templatefactory.h>
 #include <openspace/navigation/navigationhandler.h>
@@ -172,17 +173,16 @@ Renderable::Renderable(const Dictionary& dictionary, RenderableSettings settings
     }
 
     if (p.tag.has_value()) {
-        if (std::holds_alternative<std::string>(*p.tag)) {
-            if (!std::get<std::string>(*p.tag).empty()) {
-                addTag(std::get<std::string>(*p.tag));
+        std::visit(overloaded{
+            [this](std::string value) {
+                addTag(std::move(value));
+            },
+            [this](std::vector<std::string> value) {
+                for (std::string tag : value) {
+                    addTag(std::move(tag));
+                }
             }
-        }
-        else {
-            assert_msg(std::holds_alternative<std::vector<std::string>>(*p.tag), "");
-            for (std::string tag : std::get<std::vector<std::string>>(*p.tag)) {
-                addTag(std::move(tag));
-            }
-        }
+        }, *p.tag);
     }
 
     _enabled = p.enabled.value_or(_enabled);

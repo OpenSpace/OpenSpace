@@ -24,6 +24,7 @@
 
 #include <openspace/misc/csvreader.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <openspace/format.h>
 #include <cstring>
@@ -45,22 +46,22 @@ namespace {
 [[codegen::luawrap]] void loadKernel(
                                std::variant<std::string, std::vector<std::string>> kernel)
 {
-    if (std::holds_alternative<std::string>(kernel)) {
-        std::string k = std::get<std::string>(kernel);
-        if (!std::filesystem::is_regular_file(k)) {
-            throw lua::LuaError(std::format("Kernel file '{}' did not exist", k));
-        }
-        SpiceManager::ref().loadKernel(k);
-    }
-    else {
-        std::vector<std::string> ks = std::get<std::vector<std::string>>(kernel);
-        for (const std::string& k : ks) {
-            if (!std::filesystem::is_regular_file(k)) {
-                throw lua::LuaError(std::format("Kernel file '{}' did not exist", k));
+    std::visit(overloaded{
+        [](std::string value) {
+            if (!std::filesystem::is_regular_file(value)) {
+                throw lua::LuaError(std::format("Kernel file '{}' did not exist", value));
             }
-            SpiceManager::ref().loadKernel(k);
+            SpiceManager::ref().loadKernel(value);
+        },
+        [](std::vector<std::string> value) {
+            for (const std::string& v : value) {
+                if (!std::filesystem::is_regular_file(v)) {
+                    throw lua::LuaError(std::format("Kernel file '{}' did not exist", v));
+                }
+                SpiceManager::ref().loadKernel(v);
+            }
         }
-    }
+    }, kernel);
 }
 
 /**
@@ -70,14 +71,14 @@ namespace {
 [[codegen::luawrap]] void unloadKernel(
                                std::variant<std::string, std::vector<std::string>> kernel)
 {
-    if (std::holds_alternative<std::string>(kernel)) {
-        SpiceManager::ref().unloadKernel(std::get<std::string>(kernel));
-    }
-    else {
-        for (const std::string& k : std::get<std::vector<std::string>>(kernel)) {
-            SpiceManager::ref().unloadKernel(k);
+    std::visit(overloaded{
+        [](std::string value) { SpiceManager::ref().unloadKernel(value); },
+        [](std::vector<std::string> value) {
+            for (const std::string& v : value) {
+                SpiceManager::ref().unloadKernel(v);
+            }
         }
-    }
+    }, kernel);
 }
 
 /**

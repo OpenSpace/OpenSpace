@@ -24,6 +24,7 @@
 
 #include <openspace/format.h>
 #include <openspace/lua/lua_helper.h>
+#include <openspace/misc/overloaded.h>
 #include <algorithm>
 #include <map>
 #include <string>
@@ -42,17 +43,7 @@ namespace {
 [[codegen::luawrap]] void bindKey(std::string key,
                                   std::variant<std::string, Dictionary> action)
 {
-    std::string identifier;
-    if (std::holds_alternative<Dictionary>(action)) {
-        const Dictionary& d = std::get<Dictionary>(action);
-        if (!d.hasValue<std::string>("Identifier")) {
-            throw lua::LuaError("Provided action table must have an Identifier");
-        }
-        identifier = d.value<std::string>("Identifier");
-    }
-    else {
-        identifier = std::get<std::string>(action);
-    }
+    const std::string identifier = identifierFrom(action);
 
     if (identifier.empty()) {
         throw lua::LuaError("Action must not be empty");
@@ -132,15 +123,18 @@ namespace {
 [[codegen::luawrap]] void clearKey(
                                   std::variant<std::string, std::vector<std::string>> key)
 {
-    if (std::holds_alternative<std::string>(key)) {
-        KeyWithModifier k = stringToKey(std::get<std::string>(key));
-        global::keybindingManager->removeKeyBinding(k);
-    }
-    else {
-        for (const std::string& k : std::get<std::vector<std::string>>(key)) {
-            global::keybindingManager->removeKeyBinding(stringToKey(k));
+    std::visit(overloaded{
+        [](const std::string& value) {
+            KeyWithModifier k = stringToKey(value);
+            global::keybindingManager->removeKeyBinding(k);
+        },
+        [](const std::vector<std::string>& value) {
+            for (const std::string& v : value) {
+                KeyWithModifier k = stringToKey(v);
+                global::keybindingManager->removeKeyBinding(k);
+            }
         }
-    }
+    }, key);
 }
 
 /**

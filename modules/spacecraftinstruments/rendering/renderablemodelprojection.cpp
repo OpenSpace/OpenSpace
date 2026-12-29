@@ -33,6 +33,7 @@
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
@@ -133,18 +134,13 @@ RenderableModelProjection::RenderableModelProjection(const Dictionary& dictionar
     _invertModelScale = p.invertModelScale.value_or(_invertModelScale);
 
     if (p.modelScale.has_value()) {
-        if (std::holds_alternative<Parameters::ScaleUnit>(*p.modelScale)) {
-            const Parameters::ScaleUnit scaleUnit =
-                std::get<Parameters::ScaleUnit>(*p.modelScale);
-            const DistanceUnit distanceUnit = codegen::map<DistanceUnit>(scaleUnit);
-            _modelScale = toMeter(distanceUnit);
-        }
-        else if (std::holds_alternative<double>(*p.modelScale)) {
-            _modelScale = std::get<double>(*p.modelScale);
-        }
-        else {
-            throw MissingCaseException();
-        }
+        _modelScale = std::visit(overloaded{
+            passthrough<double>,
+            [](Parameters::ScaleUnit value) {
+                const DistanceUnit distanceUnit = codegen::map<DistanceUnit>(value);
+                return toMeter(distanceUnit);
+            }
+        }, *p.modelScale);
 
         if (_invertModelScale) {
             _modelScale = 1.0 / _modelScale;

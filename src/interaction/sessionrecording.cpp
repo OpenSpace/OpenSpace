@@ -28,6 +28,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringhelper.h>
 #include <algorithm>
 #include <array>
@@ -43,9 +44,6 @@
 
 namespace {
     using namespace openspace;
-
-    template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-    template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
     class LoadingError final : public RuntimeError {
     public:
@@ -705,27 +703,26 @@ std::vector<Dictionary> sessionRecordingToDictionary(const SessionRecording& rec
         e.setValue("Timestamp", entry.timestamp);
         e.setValue("SimulationTime", entry.simulationTime);
 
-        if (std::holds_alternative<SessionRecording::Entry::Camera>(entry.value)) {
-            const auto& cam = std::get<SessionRecording::Entry::Camera>(entry.value);
-
-            Dictionary c;
-            c.setValue("Position", cam.position);
-            glm::dvec4 q = glm::dvec4(
-                cam.rotation.w,
-                cam.rotation.x,
-                cam.rotation.y,
-                cam.rotation.z
-            );
-            c.setValue("Rotation", q);
-            c.setValue("FocusNode", cam.focusNode);
-            c.setValue("Scale", static_cast<double>(cam.scale));
-            c.setValue("FollowFocusNode", cam.followFocusNodeRotation);
-            e.setValue("Camera", std::move(c));
-        }
-        else if (std::holds_alternative<SessionRecording::Entry::Script>(entry.value)) {
-            const std::string& s = std::get<SessionRecording::Entry::Script>(entry.value);
-            e.setValue("Script", s);
-        }
+        std::visit(overloaded{
+            [&e](const SessionRecording::Entry::Camera& value) {
+                Dictionary c;
+                c.setValue("Position", value.position);
+                glm::dvec4 q = glm::dvec4(
+                    value.rotation.w,
+                    value.rotation.x,
+                    value.rotation.y,
+                    value.rotation.z
+                );
+                c.setValue("Rotation", q);
+                c.setValue("FocusNode", value.focusNode);
+                c.setValue("Scale", static_cast<double>(value.scale));
+                c.setValue("FollowFocusNode", value.followFocusNodeRotation);
+                e.setValue("Camera", std::move(c));
+            },
+            [&](const SessionRecording::Entry::Script& value) {
+                e.setValue("Script", value);
+            }
+        }, entry.value);
 
         result.push_back(e);
     }

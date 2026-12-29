@@ -37,6 +37,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/rendering/helper.h>
@@ -552,60 +553,62 @@ mm_unique_ptr<SceneGraphNode> SceneGraphNode::createFromDictionary(
     if (p.onApproach.has_value()) {
         ZoneScopedN("OnApproach");
 
-        if (std::holds_alternative<std::string>(*p.onApproach)) {
-            result->_onApproachAction = { std::get<std::string>(*p.onApproach) };
-        }
-        else {
-            result->_onApproachAction = std::get<std::vector<std::string>>(*p.onApproach);
-        }
+        result->_onApproachAction = std::visit(overloaded{
+            passthrough<std::vector<std::string>>,
+            [](std::string value) {
+                return std::vector<std::string> { value };
+            }
+        }, *p.onApproach);
     }
 
     if (p.onReach.has_value()) {
         ZoneScopedN("OnReach");
 
-        if (std::holds_alternative<std::string>(*p.onReach)) {
-            result->_onReachAction = { std::get<std::string>(*p.onReach) };
-        }
-        else {
-            result->_onReachAction = std::get<std::vector<std::string>>(*p.onReach);
-        }
+        result->_onReachAction = std::visit(overloaded{
+            passthrough<std::vector<std::string>>,
+            [](std::string value) {
+                return std::vector<std::string> { value };
+            }
+        }, *p.onReach);
     }
 
     if (p.onRecede.has_value()) {
         ZoneScopedN("OnRecede");
 
-        if (std::holds_alternative<std::string>(*p.onRecede)) {
-            result->_onRecedeAction = { std::get<std::string>(*p.onRecede) };
-        }
-        else {
-            result->_onRecedeAction = std::get<std::vector<std::string>>(*p.onRecede);
-        }
+        result->_onRecedeAction = std::visit(overloaded{
+            passthrough<std::vector<std::string>>,
+            [](std::string value) {
+                return std::vector<std::string> { value };
+            }
+        }, *p.onRecede);
     }
 
     if (p.onExit.has_value()) {
         ZoneScopedN("OnExit");
 
-        if (std::holds_alternative<std::string>(*p.onExit)) {
-            result->_onExitAction = { std::get<std::string>(*p.onExit) };
-        }
-        else {
-            result->_onExitAction = std::get<std::vector<std::string>>(*p.onExit);
-        }
+        result->_onExitAction = std::visit(overloaded{
+            passthrough<std::vector<std::string>>,
+            [](std::string value) {
+                return std::vector<std::string> { value };
+            }
+        }, *p.onExit);
     }
 
     if (p.tag.has_value()) {
         ZoneScopedN("Tag");
 
-        if (std::holds_alternative<std::string>(*p.tag)) {
-            result->addTag(std::get<std::string>(*p.tag));
-        }
-        else {
-            for (const std::string& tag : std::get<std::vector<std::string>>(*p.tag)) {
-                if (!tag.empty()) {
-                    result->addTag(tag);
+        std::visit(overloaded{
+            [&result](std::string value) {
+                result->addTag(std::move(value));
+            },
+            [&result](std::vector<std::string> value) {
+                for (const std::string& tag : value) {
+                    if (!tag.empty()) {
+                        result->addTag(tag);
+                    }
                 }
             }
-        }
+        }, *p.tag);
     }
 
     LDEBUG(std::format("Successfully created SceneGraphNode '{}'", result->identifier()));

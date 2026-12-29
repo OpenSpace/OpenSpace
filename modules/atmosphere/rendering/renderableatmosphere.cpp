@@ -31,6 +31,7 @@
 #include <openspace/format.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/navigation/navigationhandler.h>
 #include <openspace/properties/property.h>
@@ -401,14 +402,13 @@ RenderableAtmosphere::RenderableAtmosphere(const Dictionary& dictionary)
     _atmosphereHeight.onChange(updateWithCalculation);
     addProperty(_atmosphereHeight);
 
-    if (std::holds_alternative<float>(p.planetRadius)) {
-        _planetRadius = std::get<float>(p.planetRadius);
-    }
-    else {
-        const glm::dvec3 radii = std::get<glm::vec3>(p.planetRadius);
-        _planetRadius = static_cast<float>(radii.x);
-        _ellipsoidScale = radii / radii.x;
-    }
+    _planetRadius = std::visit(overloaded{
+        passthrough<float>,
+        [this](const glm::vec3& value) {
+            _ellipsoidScale = value / value.x;
+            return static_cast<float>(value.x);
+        }
+    }, p.planetRadius);
 
     _groundAverageReflectance = p.planetAverageGroundReflectance;
     _groundAverageReflectance.onChange(updateWithCalculation);

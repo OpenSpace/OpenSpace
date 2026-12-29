@@ -36,6 +36,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/framebufferobject.h>
 #include <openspace/opengl/openglstatecache.h>
@@ -439,28 +440,23 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
     _invertModelScale = p.invertModelScale.value_or(_invertModelScale);
 
     if (p.modelScale.has_value()) {
-        if (std::holds_alternative<std::string>(*p.modelScale)) {
-            const std::string stringUnit = std::get<std::string>(*p.modelScale);
+        _modelScale = std::visit(overloaded{
+            passthrough<double>,
+            [this](const std::string& value) {
+                // Find matching unit name in list of supported unit names
+                const bool isValid = isValidDistanceUnitName(value);
+                if (!isValid) {
+                    LERROR(std::format(
+                        "The given unit name '{}' does not match any currently supported "
+                        "unit names", value
+                    ));
+                    return 1.0;
+                }
 
-            // Find matching unit name in list of supported unit names
-            if (isValidDistanceUnitName(stringUnit)) {
-                DistanceUnit distanceUnit = distanceUnitFromString(stringUnit);
-                _modelScale = toMeter(distanceUnit);
+                DistanceUnit distanceUnit = distanceUnitFromString(value);
+                return toMeter(distanceUnit);
             }
-            else {
-                LERROR(std::format(
-                    "The given unit name '{}' does not match any currently supported "
-                    "unit names", stringUnit
-                ));
-                _modelScale = 1.0;
-            }
-        }
-        else if (std::holds_alternative<double>(*p.modelScale)) {
-            _modelScale = std::get<double>(*p.modelScale);
-        }
-        else {
-            throw MissingCaseException();
-        }
+        }, *p.modelScale);
 
         if (_invertModelScale) {
             _modelScale = 1.0 / _modelScale;
@@ -473,27 +469,22 @@ RenderableModel::RenderableModel(const Dictionary& dictionary)
     _enableAnimation = p.enableAnimation.value_or(_enableAnimation);
 
     if (p.animationTimeScale.has_value()) {
-        if (std::holds_alternative<float>(*p.animationTimeScale)) {
-            _animationTimeScale = std::get<float>(*p.animationTimeScale);
-        }
-        else if (std::holds_alternative<std::string>(*p.animationTimeScale)) {
-            const std::string stringUnit = std::get<std::string>(*p.animationTimeScale);
+        _animationTimeScale = std::visit(overloaded{
+            [](float value) { return static_cast<double>(value); },
+            [](const std::string& scale) {
+                const bool isValid = isValidTimeUnitName(scale);
+                if (!isValid) {
+                    LERROR(std::format(
+                        "The given unit name '{}' does not match any currently supported "
+                        "unit names", scale
+                    ));
+                    return 1.0;
+                }
 
-            if (isValidTimeUnitName(stringUnit)) {
-                TimeUnit timeUnit = timeUnitFromString(stringUnit);
-                _animationTimeScale = convertTime(1.0, timeUnit, TimeUnit::Second);
+                TimeUnit timeUnit = timeUnitFromString(scale);
+                return convertTime(1.0, timeUnit, TimeUnit::Second);
             }
-            else {
-                LERROR(std::format(
-                    "The given unit name '{}' does not match any currently supported "
-                    "unit names", stringUnit
-                ));
-                _animationTimeScale = 1.0;
-            }
-        }
-        else {
-            throw MissingCaseException();
-        }
+        }, *p.animationTimeScale);
     }
 
     if (p.animationMode.has_value()) {

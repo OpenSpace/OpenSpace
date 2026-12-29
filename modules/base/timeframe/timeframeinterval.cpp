@@ -27,6 +27,7 @@
 #include <openspace/documentation/documentation.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/util/spicemanager.h>
 #include <openspace/util/time.h>
 #include <openspace/util/timemanager.h>
@@ -151,31 +152,23 @@ TimeFrameInterval::TimeFrameInterval(const Dictionary& dictionary)
     });
     addProperty(_jumpToEnd);
 
-    if (p.start.has_value()) {
-        if (std::holds_alternative<double>(*p.start)) {
-            _start = std::get<double>(*p.start);
+    _start = std::visit(overloaded{
+        passthrough<double>,
+        [](const std::string& value) {
+            return SpiceManager::ref().ephemerisTimeFromDate(value);
         }
-        else {
-            _start = SpiceManager::ref().ephemerisTimeFromDate(
-                std::get<std::string>(*p.start)
-            );
-        }
-    }
+    }, p.start.value_or(_start));
     _hasStart = p.start.has_value();
     addProperty(_hasStart);
     _start.setViewOption(Property::ViewOptions::Time);
     addProperty(_start);
 
-    if (p.end.has_value()) {
-        if (std::holds_alternative<double>(*p.end)) {
-            _end = std::get<double>(*p.end);
+    _end = std::visit(overloaded{
+        passthrough<double>,
+        [](const std::string& value) {
+            return SpiceManager::ref().ephemerisTimeFromDate(value);
         }
-        else {
-            _end = SpiceManager::ref().ephemerisTimeFromDate(
-                std::get<std::string>(*p.end)
-            );
-        }
-    }
+    }, p.end.value_or(_end));
     _hasEnd = p.end.has_value();
     addProperty(_hasEnd);
     _end.setViewOption(Property::ViewOptions::Time);

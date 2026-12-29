@@ -37,6 +37,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/opengl/framebufferobject.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
@@ -233,20 +234,17 @@ void ProjectionComponent::initialize(const std::string& identifier,
         return;
     }
 
-    std::vector<std::filesystem::path> sequenceSources;
-    if (std::holds_alternative<std::filesystem::path>(*p.sequence)) {
-        sequenceSources.push_back(absPath(std::get<std::filesystem::path>(*p.sequence)));
-    }
-    else {
-        assert_msg(
-            std::holds_alternative<std::vector<std::filesystem::path>>(*p.sequence),
-            "Something is wrong with the generated documentation"
-        );
-        sequenceSources = std::get<std::vector<std::filesystem::path>>(*p.sequence);
-        for (std::filesystem::path& s : sequenceSources) {
-            s = absPath(s);
+    std::vector<std::filesystem::path> sequenceSources = std::visit(overloaded{
+        [](const std::filesystem::path value) {
+            return std::vector<std::filesystem::path>{ absPath(value) };
+        },
+        [](std::vector<std::filesystem::path> value) {
+            for (std::filesystem::path& s : value) {
+                s = absPath(s);
+            }
+            return value;
         }
-    }
+    }, *p.sequence);
 
     if (!p.sequenceType.has_value()) {
         throw RuntimeError("Missing SequenceType");

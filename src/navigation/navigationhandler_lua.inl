@@ -31,6 +31,7 @@
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/dictionaryluaformatter.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/stringconversion.h>
 #include <openspace/util/geodetic.h>
 #include <openspace/util/time.h>
@@ -953,19 +954,17 @@ localPositionFromGeo(std::string nodeIdentifier, double latitude, double longitu
     insDict.setValue("TargetType", std::string("Node"));
     insDict.setValue("Target", nodeIdentifier);
     if (useUpFromTargetOrDuration.has_value()) {
-        if (std::holds_alternative<bool>(*useUpFromTargetOrDuration)) {
-            insDict.setValue(
-                "UseTargetUpDirection",
-                std::get<bool>(*useUpFromTargetOrDuration)
-            );
-        }
-        else {
-            double d = std::get<double>(*useUpFromTargetOrDuration);
-            if (d < 0.0) {
-                throw lua::LuaError("Duration must be a positive value");
+        std::visit(overloaded{
+            [&insDict](bool value) {
+                insDict.setValue("UseTargetUpDirection", value);
+            },
+            [&insDict](double value) {
+                if (value < 0.0) {
+                    throw lua::LuaError("Duration must be a positive value");
+                }
+                insDict.setValue("Duration", value);
             }
-            insDict.setValue("Duration", d);
-        }
+        }, *useUpFromTargetOrDuration);
     }
     if (duration.has_value()) {
         double d = *duration;
@@ -1014,19 +1013,17 @@ localPositionFromGeo(std::string nodeIdentifier, double latitude, double longitu
     insDict.setValue("Target", nodeIdentifier);
     insDict.setValue("Height", height);
     if (useUpFromTargetOrDuration.has_value()) {
-        if (std::holds_alternative<bool>(*useUpFromTargetOrDuration)) {
-            insDict.setValue(
-                "UseTargetUpDirection",
-                std::get<bool>(*useUpFromTargetOrDuration)
-            );
-        }
-        else {
-            double d = std::get<double>(*useUpFromTargetOrDuration);
-            if (d < 0.0) {
-                throw lua::LuaError("Duration must be a positive value");
+        std::visit(overloaded{
+            [&insDict](bool value) {
+                insDict.setValue("UseTargetUpDirection", value);
+            },
+            [&insDict](double value) {
+                if (value < 0.0) {
+                    throw lua::LuaError("Duration must be a positive value");
+                }
+                insDict.setValue("Duration", value);
             }
-            insDict.setValue("Duration", d);
-        }
+        }, *useUpFromTargetOrDuration);
     }
     if (duration.has_value()) {
         double d = *duration;

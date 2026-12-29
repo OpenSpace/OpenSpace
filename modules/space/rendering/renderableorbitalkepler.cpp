@@ -35,6 +35,7 @@
 #include <openspace/misc/assert.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/exception.h>
+#include <openspace/misc/overloaded.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/uniformcache.h>
@@ -511,18 +512,18 @@ RenderableOrbitalKepler::RenderableOrbitalKepler(const Dictionary& dict)
     _contiguousMode.onChange([this]() { _updateDataBuffersAtNextRender = true; });
     addProperty(_contiguousMode);
 
-    if (std::holds_alternative<std::filesystem::path>(p.path)) {
-        _path = { std::get<std::filesystem::path>(p.path).string()};
-    }
-    else {
-        std::vector<std::filesystem::path> paths =
-            std::get<std::vector<std::filesystem::path>>(p.path);
-        std::vector<std::string> ps;
-        for (const std::filesystem::path& path : paths) {
-            ps.push_back(path.string());
+    _path = std::visit(overloaded{
+        [](const std::filesystem::path& value) {
+            return std::vector<std::string>{ value.string() };
+        },
+        [](const std::vector<std::filesystem::path>& value) {
+            std::vector<std::string> ps;
+            for (const std::filesystem::path& path : value) {
+                ps.push_back(path.string());
+            }
+            return ps;
         }
-        _path = std::move(ps);
-    }
+    }, p.path);
     _path.onChange([this]() { _updateDataBuffersAtNextRender = true; });
     addProperty(_path);
 }
