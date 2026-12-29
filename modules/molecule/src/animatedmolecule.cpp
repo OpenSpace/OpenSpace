@@ -198,12 +198,10 @@ void applyPeriodicBoundary(const md_system_t& system, md_system_state_t& state) 
     }
 }
 
-void AnimatedMolecule::initialize(std::shared_ptr<const MolecularSystem> system,
-                                  ThreadPool& pool)
-{
+void AnimatedMolecule::initialize(std::shared_ptr<const MolecularSystem> system) {
     _system = std::move(system);
     if (_system->numFrames() > 0) {
-        _frames.emplace(_system, pool);
+        _frames.emplace(_system);
     }
     const md_system_t& sys = _system->system();
 
@@ -244,7 +242,7 @@ void AnimatedMolecule::deinitialize() {
     _system = nullptr;
 }
 
-void AnimatedMolecule::setFrame(double frame, double nextFrame, ApplyPbc applyPbc) {
+void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& pool) {
     ZoneScoped;
 
     assert_msg(_system, "Molecule was not initialized");
@@ -254,10 +252,9 @@ void AnimatedMolecule::setFrame(double frame, double nextFrame, ApplyPbc applyPb
     frame = std::clamp(frame, 0.0, static_cast<double>(numFrames - 1));
     const float t = static_cast<float>(frame - std::floor(frame));
 
-    // All of them are read at the same time, the ones that are needed now come first
+    // All of them are read at the same time
     const std::array<int64_t, 4> indices = interpolatedFrames(frame, numFrames);
-    _frames->request(indices);
-    _frames->request(interpolatedFrames(nextFrame, numFrames));
+    _frames->request(indices, pool);
 
     std::array<FramePtr, 4> frames;
     for (size_t i = 0; i < frames.size(); i++) {
@@ -321,6 +318,13 @@ void AnimatedMolecule::setFrame(double frame, double nextFrame, ApplyPbc applyPb
         fillIsolatedCoils(cartoon, sys.protein_backbone);
         md_gl_spline_set_cartoon(&_glMolecule.backbone, cartoon.data());
     }
+}
+
+void AnimatedMolecule::prefetch(double frame, ThreadPool& pool) {
+    assert_msg(_system, "Molecule was not initialized");
+    assert_msg(_frames, "Molecule does not have a trajectory");
+
+    _frames->request(interpolatedFrames(frame, _system->numFrames()), pool);
 }
 
 const MolecularSystem& AnimatedMolecule::system() const {

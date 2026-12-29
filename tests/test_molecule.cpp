@@ -278,12 +278,13 @@ TEST_CASE("Molecule: Load trajectory", "[molecule]") {
     REQUIRE(system->numFrames() == NumFrames);
 
     ThreadPool pool = ThreadPool(2);
-    FrameCache cache = FrameCache(system, pool);
-    cache.request(std::array<int64_t, 6>{ 1, 2, 3, 4, 5, 6 });
+    FrameCache cache = FrameCache(system);
+    cache.request(std::array<int64_t, 6>{ 1, 2, 3, 4, 5, 6 }, pool);
 
     // Twice, so that some of the frames have been replaced by others in the meantime
     for (int64_t i = 0; i < 2 * NumFrames; i++) {
         const int64_t index = i % NumFrames;
+        cache.request(std::span(&index, 1), pool);
         const md_system_state_t* frame = cache.frame(index);
         REQUIRE(frame);
         REQUIRE(frame->num_atoms == NumAtoms);
@@ -302,29 +303,36 @@ TEST_CASE("Molecule: Frame cache", "[molecule]") {
     REQUIRE(system->numFrames() > NumSlots);
 
     ThreadPool pool = ThreadPool(2);
-    std::optional<FrameCache> cache = FrameCache(system, pool);
+    std::optional<FrameCache> cache = FrameCache(system);
+    const auto read = [&cache, &pool](int64_t index) {
+        cache->request(std::span(&index, 1), pool);
+        return cache->frame(index);
+    };
 
     // A frame stays where it is until the same number of others as slots are requested
-    const md_system_state_t* first = cache->frame(0);
+    const md_system_state_t* first = read(0);
     REQUIRE(first);
     for (int64_t i = 1; i < NumSlots; i++) {
-        CHECK(cache->frame(i) != first);
+        CHECK(read(i) != first);
     }
     CHECK(first->xyz[0].x == Catch::Approx(0.f));
-    CHECK(cache->frame(0) == first);
+    CHECK(read(0) == first);
 
     // Frame 1 is now the one that has not been used for the longest time
-    const md_system_state_t* second = cache->frame(1);
-    CHECK(cache->frame(0) == first);
+    const md_system_state_t* second = read(1);
+    CHECK(read(0) == first);
     for (int64_t i = 2; i < NumSlots; i++) {
-        cache->frame(i);
+        read(i);
     }
-    CHECK(cache->frame(NumSlots) == second);
+    CHECK(read(NumSlots) == second);
     CHECK(second->xyz[0].x == Catch::Approx(static_cast<float>(NumSlots)));
-    CHECK(cache->frame(0) == first);
+    CHECK(read(0) == first);
+
+    // This one was replaced in the meantime
+    CHECK_FALSE(cache->frame(1));
 
     // Everything can be released while frames are still being read
-    cache->request(std::array<int64_t, 4>{ 1, 2, 3, 4 });
+    cache->request(std::array<int64_t, 4>{ 1, 2, 3, 4 }, pool);
     const std::weak_ptr<MolecularSystem> weak = system;
     system = nullptr;
     cache.reset();

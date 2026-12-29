@@ -474,8 +474,7 @@ void RenderableSimulationBox::initializeGL() {
 
     for (Molecules& mol : _molecules) {
         mol.molecule.initialize(
-            molecule::MolecularSystem::load(mol.moleculeFile, mol.trajectoryFile),
-            global::moduleEngine->module<MoleculeModule>()->threadPool()
+            molecule::MolecularSystem::load(mol.moleculeFile, mol.trajectoryFile)
         );
     }
 }
@@ -505,6 +504,7 @@ void RenderableSimulationBox::update(const UpdateData& data) {
     const double time = data.time.j2000Seconds();
     const double dt = time - data.previousFrameTime.j2000Seconds();
 
+    ThreadPool& pool = global::moduleEngine->module<MoleculeModule>()->threadPool();
     for (Molecules& mol : _molecules) {
         const int64_t numFrames = mol.molecule.system().numFrames();
         if (numFrames > 0) {
@@ -514,9 +514,10 @@ void RenderableSimulationBox::update(const UpdateData& data) {
             const double nextT = molecule::upcomingTime(t, dt * _animationSpeed);
             mol.molecule.setFrame(
                 molecule::timeToFrame(t, numFrames, Mode),
-                molecule::timeToFrame(nextT, numFrames, Mode),
-                molecule::ApplyPbc::No
+                molecule::ApplyPbc::No,
+                pool
             );
+            mol.molecule.prefetch(molecule::timeToFrame(nextT, numFrames, Mode), pool);
         }
         mol.representation.update(mol.molecule, molecule::HasMoved(numFrames > 0));
 

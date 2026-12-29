@@ -48,41 +48,36 @@ public:
 
     /**
      * \param system The system that contains the trajectory
-     * \param pool The thread pool that reads the frames, which has to outlive this object
      */
-    FrameCache(std::shared_ptr<const MolecularSystem> system,
-        openspace::ThreadPool& pool);
+    explicit FrameCache(std::shared_ptr<const MolecularSystem> system);
 
     /**
      * Starts to read those of the frames that are not in memory yet. These replace the
      * ones that have not been used for the longest time.
      *
      * \param indices The indices of the frames
+     * \param pool The thread pool that reads the frames
      *
      * \pre All \p indices must be at least 0 and less than the number of frames
      */
-    void request(std::span<const int64_t> indices);
+    void request(std::span<const int64_t> indices, openspace::ThreadPool& pool);
 
     /**
-     * Returns the requested frame and waits until it has been read if necessary. It can
-     * be used until #NumSlots other frames have been requested.
+     * Returns a frame that was requested before and waits until it has been read if
+     * necessary. It can be used until #NumSlots other frames have been requested.
      *
      * \param index The index of the frame
-     * \return The frame, or `nullptr` if it could not be read
-     *
-     * \pre \p index must be at least 0 and less than the number of frames
+     * \return The frame, or `nullptr` if it could not be read, was not requested, or was
+     *         replaced by others since then
      */
-    const md_system_state_t* frame(int64_t index);
+    const md_system_state_t* frame(int64_t index) const;
 
 private:
     struct Slot;
 
-    Slot& acquireSlot(int64_t index);
-
     /// The thread pool also owns a slot while it is reading a frame into it
     std::array<std::shared_ptr<Slot>, NumSlots> _slots;
     md_lru_cache8_t _usage = 0;
-    openspace::ThreadPool& _pool;
 };
 
 } // namespace molecule

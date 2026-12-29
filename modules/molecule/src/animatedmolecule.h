@@ -57,11 +57,8 @@ public:
      * Shows the initial state of the \p system. Requires an active OpenGL context.
      *
      * \param system The system that is shown
-     * \param pool The thread pool that reads the trajectory. It has to exist until
-     *        #deinitialize is called
      */
-    void initialize(std::shared_ptr<const MolecularSystem> system,
-        openspace::ThreadPool& pool);
+    void initialize(std::shared_ptr<const MolecularSystem> system);
 
     /**
      * Releases all resources. Requires an active OpenGL context.
@@ -74,14 +71,24 @@ public:
      * from where they were before. Requires an active OpenGL context.
      *
      * \param frame The frame, whose fractional part is the position between two frames
-     * \param nextFrame The frame that is probably shown next, which is prepared in the
-     *        background
      * \param applyPbc Whether the periodic boundary is applied to the interpolated
      *        positions, see applyPeriodicBoundary()
+     * \param pool The thread pool that reads what was not prefetched
      *
      * \pre The molecule must be initialized and its system must have a trajectory
      */
-    void setFrame(double frame, double nextFrame, ApplyPbc applyPbc);
+    void setFrame(double frame, ApplyPbc applyPbc, openspace::ThreadPool& pool);
+
+    /**
+     * Starts to read what is needed to show \p frame, without waiting for it. This only
+     * has an effect on how long the setFrame() for that frame takes.
+     *
+     * \param frame The frame that is probably shown next
+     * \param pool The thread pool that reads the trajectory
+     *
+     * \pre The molecule must be initialized and its system must have a trajectory
+     */
+    void prefetch(double frame, openspace::ThreadPool& pool);
 
     const MolecularSystem& system() const;
 

@@ -55,10 +55,7 @@ struct FrameCache::Slot {
     std::atomic<bool> isReady = true;
 };
 
-FrameCache::FrameCache(std::shared_ptr<const MolecularSystem> system,
-                       ThreadPool& pool)
-    : _pool(pool)
-{
+FrameCache::FrameCache(std::shared_ptr<const MolecularSystem> system) {
     for (std::shared_ptr<Slot>& s : _slots) {
         s = std::make_shared<Slot>();
         s->system = system;
@@ -66,61 +63,64 @@ FrameCache::FrameCache(std::shared_ptr<const MolecularSystem> system,
     md_lru_cache8_init(&_usage);
 }
 
-void FrameCache::request(std::span<const int64_t> indices) {
+void FrameCache::request(std::span<const int64_t> indices, ThreadPool& pool) {
     for (const int64_t index : indices) {
-        acquireSlot(index);
+        assert_msg(
+            index >= 0 && index < _slots.front()->system->numFrames(),
+            "Invalid frame index"
+        );
+
+        const auto it = std::ranges::find_if(
+            _slots,
+            [index](const std::shared_ptr<Slot>& s) { return s->index == index; }
+        );
+        if (it != _slots.end()) {
+            md_lru_cache8_set_mru(&_usage, static_cast<int>(it - _slots.begin()));
+            continue;
+        }
+
+        const int oldest = md_lru_cache8_get_lru(_usage);
+        md_lru_cache8_set_mru(&_usage, oldest);
+        const std::shared_ptr<Slot>& slot = _slots[oldest];
+        // This frame can still be in the process of being read after a jump in time
+        slot->isReady.wait(false);
+        slot->index = index;
+        slot->isReady = false;
+        pool.enqueue([weak = std::weak_ptr(slot)]() {
+            // There is no need to read the frame if the cache was destroyed in the
+            // meantime
+            const std::shared_ptr<Slot> s = weak.lock();
+            if (!s) {
+                return;
+            }
+            defer {
+                s->isReady = true;
+                s->isReady.notify_all();
+            };
+
+            s->isValid = false;
+            if (!s->reader) {
+                s->reader = s->system->createReader();
+            }
+            s->isValid = s->system->readFrame(s->reader, s->index, s->frame);
+        });
     }
 }
 
-const md_system_state_t* FrameCache::frame(int64_t index) {
+const md_system_state_t* FrameCache::frame(int64_t index) const {
     ZoneScoped;
 
-    const Slot& s = acquireSlot(index);
-    s.isReady.wait(false);
-    return s.isValid ? &s.frame : nullptr;
-}
-
-FrameCache::Slot& FrameCache::acquireSlot(int64_t index) {
-    assert_msg(
-        index >= 0 && index < _slots.front()->system->numFrames(),
-        "Invalid frame index"
-    );
-
-    const auto it = std::find_if(
-        _slots.begin(),
-        _slots.end(),
+    const auto it = std::ranges::find_if(
+        _slots,
         [index](const std::shared_ptr<Slot>& s) { return s->index == index; }
     );
-    if (it != _slots.end()) {
-        md_lru_cache8_set_mru(&_usage, static_cast<int>(it - _slots.begin()));
-        return **it;
+    if (it == _slots.end()) {
+        return nullptr;
     }
 
-    const int oldest = md_lru_cache8_get_lru(_usage);
-    md_lru_cache8_set_mru(&_usage, oldest);
-    const std::shared_ptr<Slot>& slot = _slots[oldest];
-    // This frame can still be in the process of being read after a jump in time
-    slot->isReady.wait(false);
-    slot->index = index;
-    slot->isReady = false;
-    _pool.enqueue([weak = std::weak_ptr(slot)]() {
-        // There is no need to read the frame if the cache was destroyed in the meantime
-        const std::shared_ptr<Slot> s = weak.lock();
-        if (!s) {
-            return;
-        }
-        defer {
-            s->isReady = true;
-            s->isReady.notify_all();
-        };
-
-        s->isValid = false;
-        if (!s->reader) {
-            s->reader = s->system->createReader();
-        }
-        s->isValid = s->system->readFrame(s->reader, s->index, s->frame);
-    });
-    return *slot;
+    const Slot& s = **it;
+    s.isReady.wait(false);
+    return s.isValid ? &s.frame : nullptr;
 }
 
 } // namespace molecule

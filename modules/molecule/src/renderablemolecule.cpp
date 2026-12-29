@@ -422,6 +422,8 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     addPropertySubOwner(_repProps);
 
     _applyPbc = p.applyPbc.value_or(_applyPbc);
+    // The current frame has to be set again, also if the time is paused
+    _applyPbc.onChange([this]() { _frame = -1.0; });
     addProperty(_applyPbc);
 
     _animationSpeed = p.animationSpeed.value_or(_animationSpeed);
@@ -456,8 +458,7 @@ void RenderableMolecule::initializeGL() {
             trajectoryFile.empty() ?
                 std::nullopt :
                 std::optional<std::filesystem::path>(trajectoryFile)
-        ),
-        global::moduleEngine->module<MoleculeModule>()->threadPool()
+        )
     );
 
     setBoundingSphere(_molecule.radius() * 2.0);
@@ -640,15 +641,10 @@ bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
     if (hasMoved || _isMoving) {
         _frame = frame;
         _isMoving = hasMoved;
-        _molecule.setFrame(
-            frame,
-            molecule::timeToFrame(
-                molecule::upcomingTime(time, timeStep),
-                numFrames,
-                mode
-            ),
-            molecule::ApplyPbc(_applyPbc)
-        );
+        ThreadPool& pool = global::moduleEngine->module<MoleculeModule>()->threadPool();
+        _molecule.setFrame(frame, molecule::ApplyPbc(_applyPbc), pool);
+        const double upcoming = molecule::upcomingTime(time, timeStep);
+        _molecule.prefetch(molecule::timeToFrame(upcoming, numFrames, mode), pool);
     }
     return hasMoved;
 }
