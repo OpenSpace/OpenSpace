@@ -16,10 +16,14 @@ else ()
     set(LINK_STDLIB_STATIC OFF)
 endif ()
 
-# mdlib picks the instruction set itself: NEON on arm64, and on x64 the AVX extensions that
-# the build machine has. Of these only AVX-512 is turned off, as OpenSpace is distributed as
-# a binary and many of the machines it runs on do not have it.
-#
+# The same instruction set as for the rest of OpenSpace, see support/cmake/platforms. mdlib
+# would otherwise use what the build machine has, which includes AVX-512
+if (VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
+    set(ENABLE_AVX2 ON)
+else ()
+    set(ENABLE_AVX2 OFF)
+endif ()
+
 # mdlib writes the shaders it embeds into its source directory when it is configured, which
 # the debug and the release configuration share, so these cannot be configured in parallel.
 vcpkg_cmake_configure(
@@ -32,6 +36,7 @@ vcpkg_cmake_configure(
         # rendering in OpenGL is always part of the library
         -DMD_ENABLE_GPU=OFF
         -DMD_ENABLE_HDF5=OFF
+        -DMD_ENABLE_AVX2=${ENABLE_AVX2}
         -DMD_ENABLE_AVX512=OFF
         -DMD_LINK_STDLIB_STATIC=${LINK_STDLIB_STATIC}
 )
