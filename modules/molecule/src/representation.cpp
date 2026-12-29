@@ -50,6 +50,10 @@ namespace {
     // The largest distance in ångström between the backbone and the surface of a cartoon
     // or a ribbon at the scale that is common in mdlib
     constexpr float SplineExtent = 1.5f;
+
+    // The radius in ångström of the largest sphere that mdlib shows for the head of a
+    // lipid in a cartoon
+    constexpr float LipidHeadExtent = 7.f;
 } // namespace
 
 namespace molecule {
@@ -176,6 +180,10 @@ std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecul
             representation.coil = _scale * SplineScale;
             representation.sheet = _scale * SplineScale;
             representation.helix = _scale * SplineScale;
+            representation.lipid = _scale;
+            representation.nucleic = _scale;
+            representation.band = 1.f;
+            representation.rim = 1.f;
             break;
         default:
             throw openspace::MissingCaseException();
@@ -192,7 +200,9 @@ double Representation::extent(const AnimatedMolecule& molecule) const {
     // The radius of the sticks is less than the radius of the atoms
     const double atomExtent = std::max(_scale, 1.f) * molecule.maxAtomRadius();
     const double splineExtent = _scale * SplineScale * SplineExtent;
-    return std::max(atomExtent, splineExtent);
+    const double lipidExtent =
+        _type == rep::Type::Cartoon ? _scale * LipidHeadExtent : 0.0;
+    return std::max({ atomExtent, splineExtent, lipidExtent });
 }
 
 } // namespace molecule

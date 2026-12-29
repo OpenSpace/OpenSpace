@@ -239,7 +239,8 @@ namespace {
             // enabled, it will be rendered, if it is not enabled, it will be hidden.
             std::optional<bool> enabled;
 
-            // The type of representation that should be used.
+            // The type of representation that should be used. `Ribbons` only show
+            // proteins, `Cartoon` shows proteins, lipids, and nucleic acids.
             std::optional<Type> type;
 
             // The method by which the selected representation should be colored.
