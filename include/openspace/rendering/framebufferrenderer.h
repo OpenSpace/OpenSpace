@@ -56,6 +56,10 @@ struct UpdateStructures;
 class FramebufferRenderer final : public RaycasterListener, public DeferredcasterListener
 {
 public:
+    /// The distance in world space, in meters, to the near plane of the reversed depth.
+    /// The view space distance is this times the stereoscopic depth scaling of the camera
+    static constexpr double DepthNearWorld = 1e-3;
+
     virtual ~FramebufferRenderer() override = default;
 
     // NOTE: The textures returned by the following functions are recreated whenever the

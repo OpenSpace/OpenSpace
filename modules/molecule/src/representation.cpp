@@ -90,7 +90,7 @@ namespace {
                 colorBy(MD_COLOR_BY_PARTICLE_TYPE);
                 break;
             case molecule::rep::Color::ParticleIndex:
-                colorBy(MD_COLOR_BY_ATOM_INDEX);
+                colorBy(MD_COLOR_BY_PARTICLE_INDEX);
                 break;
             case molecule::rep::Color::ResType:
                 colorBy(MD_COLOR_BY_RESIDUE_TYPE);

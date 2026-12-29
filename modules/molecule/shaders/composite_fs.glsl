@@ -22,12 +22,12 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
+#include "depth.glsl"
 #include "fragment.glsl"
 
-// The finished image of the molecules, where the alpha value is the coverage and the
-// colors are multiplied by it
+// The light from the molecules, multiplied with their coverage, which is the alpha value
 uniform sampler2D imageTexture;
-// The depth buffer of the molecules, which uses the standard OpenGL depth
+// Their depth, which is the same as that of the rest of the scene
 uniform sampler2D depthTexture;
 // The lower left corner of the image in the window and its size. The textures can be
 // larger than the image
@@ -35,31 +35,29 @@ uniform vec2 imageOrigin;
 uniform vec2 imageSize;
 // The projection with which the molecules were rendered
 uniform mat4 projection;
-// Converts from the units of the molecules into the view space of the scene
-uniform float viewScale;
 uniform float opacity;
 
 
 Fragment getFragment() {
   vec2 pixel = gl_FragCoord.xy - imageOrigin;
-  vec4 image = texelFetch(imageTexture, ivec2(pixel), 0);
-  if (image.a == 0.0) {
+  float depth = texelFetch(depthTexture, ivec2(pixel), 0).r;
+  if (depth == 0.0) {
     discard;
   }
 
-  float depth = texelFetch(depthTexture, ivec2(pixel), 0).r;
-  vec3 ndc = vec3(pixel / imageSize, depth) * 2.0 - 1.0;
-  float viewDistance = projection[3][2] / (ndc.z + projection[2][2]);
+  // The position at a distance of 1
+  vec2 ndc = pixel / imageSize * 2.0 - 1.0;
   vec2 offset = vec2(projection[2][0], projection[2][1]);
   vec2 scale = vec2(projection[0][0], projection[1][1]);
-  vec3 position = vec3((ndc.xy + offset) / scale, -1.0) * viewDistance;
+  vec3 position = vec3((ndc + offset) / scale, -1.0);
 
   Fragment frag;
-  frag.color = vec4(image.rgb / image.a, image.a * opacity);
-  frag.depth = viewDistance * viewScale;
-  frag.gPosition = vec4(position * viewScale, 1.0);
+  frag.color = texelFetch(imageTexture, ivec2(pixel), 0) * opacity;
+  frag.depth = depth;
+  frag.gPosition = vec4(position * depthNear / depth, 1.0);
   // The molecules are already lit
   frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
-  frag.disableLDR2HDR = false;
+  frag.disableLDR2HDR = true;
+  frag.disableDepthNormalization = true;
   return frag;
 }

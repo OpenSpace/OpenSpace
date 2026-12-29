@@ -79,10 +79,6 @@ namespace {
        GL_COLOR_ATTACHMENT3
     };
 
-    // The distance in world space, in meters, to the near plane of the reversed depth.
-    // The view space distance is this times the stereoscopic depth scaling of the camera
-    constexpr double DepthNearWorld = 1e-3;
-
     // Deletes the provided `texture` (if it exists) and replaces it with a new texture
     // that has immutable storage with the provided format and size. Immutable storage
     // cannot be resized, so this is needed whenever the resolution changes

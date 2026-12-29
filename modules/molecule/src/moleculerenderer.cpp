@@ -32,6 +32,7 @@
 #include <openspace/opengl/openglstatecache.h>
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/framebufferrenderer.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/updatestructures.h>
 #include <core/md_allocator.h>
@@ -53,13 +54,8 @@ namespace {
     // that the shadows of mdlib reach
     constexpr double Margin = 0.3;
 
-    // The closest distance that is visible, relative to the size of the molecule. This
-    // is only relevant if the camera is inside of the molecule
-    constexpr double MinNearPlane = 1e-3;
-
-    // The largest ratio between the far and the near plane for which the 24 bits of the
-    // depth buffer are precise enough
-    constexpr double MaxDepthRatio = 1e4;
+    // The distance in world space to the near plane of the rest of the scene
+    constexpr double NearPlane = FramebufferRenderer::DepthNearWorld;
 
     // The cosine of the largest angle between two directions of the light, about a tenth
     // of a degree, for which the difference is not visible
@@ -100,16 +96,10 @@ namespace {
         const glm::dmat4 modelView = view.view * placement.model.current;
         const double distance = -(modelView * glm::dvec4(placement.center, 1.0)).z;
         const double radius = placement.radius * scaleOf(modelView);
+        const double nearPlane = NearPlane * scaleOf(view.view);
         return {
-            .nearPlane = std::max(distance - radius, radius * MinNearPlane),
-            .farPlane = distance + radius
-        };
-    }
-
-    DepthRange combined(const DepthRange& a, const DepthRange& b) {
-        return {
-            .nearPlane = std::min(a.nearPlane, b.nearPlane),
-            .farPlane = std::max(a.farPlane, b.farPlane)
+            .nearPlane = std::max(distance - radius, nearPlane),
+            .farPlane = std::max(distance + radius, nearPlane)
         };
     }
 
@@ -211,27 +201,22 @@ bool MoleculeRenderer::isVisible(const View& view, const Placement& placement) {
     );
 }
 
-size_t MoleculeRenderer::gatherGroup(std::span<Instance> instances, const View& view) {
+size_t MoleculeRenderer::gatherGroup(std::span<Instance> instances) {
     if (instances.empty()) {
         return 0;
     }
 
     const Placement first = instances[0].placement;
     const double scale = scaleOf(first.model.current);
-    DepthRange range = depthRange(first, view);
     size_t count = 1;
     for (size_t i = 1; i < instances.size(); i++) {
         const Placement& placement = instances[i].placement;
-        const DepthRange newRange = combined(range, depthRange(placement, view));
         const bool hasSameScale =
             std::abs(scaleOf(placement.model.current) - scale) <=
             scale * MaxScaleDifference;
         const bool hasSameLight =
             glm::dot(placement.light.direction, first.light.direction) >= MinLightCosine;
-        if (hasSameScale && hasSameLight &&
-            newRange.farPlane <= newRange.nearPlane * MaxDepthRatio)
-        {
-            range = newRange;
+        if (hasSameScale && hasSameLight) {
             std::swap(instances[count], instances[i]);
             count++;
         }
@@ -248,7 +233,7 @@ void MoleculeRenderer::renderShared(std::span<const Instance> instances, const V
             std::span<Instance> remaining = _sharedInstances;
             while (!remaining.empty()) {
                 const std::span<Instance> group =
-                    remaining.first(gatherGroup(remaining, view));
+                    remaining.first(gatherGroup(remaining));
                 // Drawing the closest molecules first is faster, as they hide the others.
                 // The first one stays, as its space is the world space of the image
                 std::ranges::sort(
@@ -276,19 +261,7 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
         return;
     }
 
-    // The near and far planes enclose the molecules tightly to get the highest precision
-    // out of the depth buffer
-    DepthRange range = depthRange(instances[0].placement, view);
-    for (const Instance& instance : instances) {
-        range = combined(range, depthRange(instance.placement, view));
-    }
     const ModelMatrix& world = instances[0].placement.model;
-    const double scale = scaleOf(view.view * world.current);
-    const double nearPlane = range.nearPlane / scale;
-    const double farPlane = range.farPlane / scale;
-    if (farPlane <= nearPlane) {
-        return;
-    }
 
     GLint sceneFramebuffer = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &sceneFramebuffer);
@@ -316,8 +289,10 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
     const glm::dvec2 ratio = glm::dvec2(viewportSize) / glm::dvec2(size);
     glm::dmat4 projection =
         glm::scale(glm::dmat4(1.0), glm::dvec3(ratio, 1.0)) * view.projection;
-    projection[2][2] = -(farPlane + nearPlane) / (farPlane - nearPlane);
-    projection[3][2] = -2.0 * farPlane * nearPlane / (farPlane - nearPlane);
+    // With the near plane of the rest of the scene and without a far plane, the depth is
+    // the same as that of the rest of the scene
+    projection[2][2] = -1.0;
+    projection[3][2] = -2.0 * NearPlane / scaleOf(world.current);
     const glm::mat4 projectionMatrix = glm::mat4(projection);
 
     // A history needs a lot of memory, so the images of transparent molecules, of which
@@ -330,11 +305,6 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
     gBuffer.width = size.x;
     gBuffer.height = size.y;
     {
-        // mdlib uses the standard depth and not the reversed one of the scene
-        const opengl::DepthConventionScope standardDepth = opengl::DepthConventionScope(
-            opengl::DepthConvention::Standard
-        );
-
         // Other shaders, such as the ones that include shaders/depth.glsl, might be using
         // the uniform buffer bindings that are overwritten by mdlib
         std::array<GLint, NumUniformBuffers> uniformBuffers;
@@ -355,7 +325,7 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
 
         // The other attachments are only used where there is something in these two
         constexpr std::array<GLfloat, 4> Nothing = { 0.f, 0.f, 0.f, 0.f };
-        constexpr GLfloat FarPlane = 1.f;
+        constexpr GLfloat FarPlane = 0.f;
         md_gl_gbuffer_bind(&gBuffer);
         glClearBufferfv(GL_COLOR, MD_GL_GBUFFER_COLOR, Nothing.data());
         glClearBufferfv(GL_DEPTH, 0, &FarPlane);
@@ -422,14 +392,8 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
             .mode = MD_GL_SHADING_PHYSICAL,
             .colors = MD_GL_COLORS_LINEAR,
             .lighting = lighting,
-            .light = 1.f,
-            .environment = 1.f
-        };
-        post.tonemap = {
-            .enabled = true,
-            .curve = MD_GL_CURVE_ACES,
-            .exposure = settings.exposure,
-            .gamma = 2.2f
+            .light = settings.exposure,
+            .environment = settings.exposure
         };
         post.occlusion.temporal = history != nullptr;
         post.occlusion.view_height = viewport[3];
@@ -439,8 +403,8 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
             .mode = MD_GL_AO_QUALITY,
             .intensity = settings.ambientOcclusionIntensity
         };
-        post.keep = true;
-        post.matte = true;
+        // The tone mapping is done by the RenderEngine as well
+        post.linear = true;
 
         md_gl_post_input_t input = {};
         input.gbuffer = &gBuffer;
@@ -474,7 +438,7 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
     glEnable(GL_DEPTH_TEST);
     glDepthMask(opacity >= 1.f ? GL_TRUE : GL_FALSE);
     glEnablei(GL_BLEND, 0);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_CULL_FACE);
 
     if (_program->isDirty()) [[unlikely]] {
@@ -494,10 +458,6 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
     );
     _program->setUniform(_uniformCache.imageSize, glm::vec2(size));
     _program->setUniform(_uniformCache.projection, projectionMatrix);
-    _program->setUniform(
-        _uniformCache.viewScale,
-        static_cast<float>(scale * view.viewScale)
-    );
     _program->setUniform(_uniformCache.opacity, opacity);
 
     glBindVertexArray(_vao);

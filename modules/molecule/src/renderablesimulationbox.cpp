@@ -498,8 +498,7 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
         glm::compMax(data.modelTransform.scale) * ApparentDistance / distance;
     const molecule::MoleculeRenderer::View view = {
         .view = camera.combinedViewMatrix(),
-        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix()),
-        .viewScale = static_cast<double>(data.camera.scaling() / ViewScale)
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix())
     };
     _model.current =
         glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *

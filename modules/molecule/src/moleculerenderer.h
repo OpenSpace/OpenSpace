@@ -57,9 +57,6 @@ public:
         glm::dmat4 view = glm::dmat4(1.0);
         /// The projection of the camera
         glm::dmat4 projection = glm::dmat4(1.0);
-        /// The conversion factor from this view space into the one that is used by the
-        /// rest of the scene
-        double viewScale = 1.0;
     };
 
     /// Where molecules are and how they are lit
@@ -95,14 +92,12 @@ public:
 
     /**
      * Moves all \p instances that can be rendered together with the first one to the
-     * front. This requires that they have the same scale and light, and that a single
-     * depth buffer is precise enough for all of them.
+     * front. This requires that they have the same scale and light.
      *
      * \param instances The instances that are reordered
-     * \param view How they are seen
      * \return The number of instances at the front that can be rendered together
      */
-    static size_t gatherGroup(std::span<Instance> instances, const View& view);
+    static size_t gatherGroup(std::span<Instance> instances);
 
     /**
      * Draws the \p instances into the current viewport of the bound framebuffer.
@@ -177,7 +172,7 @@ private:
 
     std::unique_ptr<openspace::opengl::ProgramObject> _program;
     UniformCache(imageTexture, depthTexture, imageOrigin, imageSize, projection,
-        viewScale, opacity) _uniformCache;
+        opacity) _uniformCache;
     GLuint _vao = 0;
 };
 

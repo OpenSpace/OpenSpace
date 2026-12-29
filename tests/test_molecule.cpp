@@ -425,18 +425,19 @@ TEST_CASE("Molecule: Only compatible instances share the lighting", "[molecule]"
         instance(5.0, 1.0e7, 1.0, light),
         instance(6.0, 200.0, 1.0, light + glm::dvec3(1e-5, 0.0, 0.0))
     };
-    REQUIRE(MoleculeRenderer::gatherGroup(instances, {}) == 3);
+    REQUIRE(MoleculeRenderer::gatherGroup(instances) == 4);
     CHECK(instances[0].placement.radius == 1.0);
     CHECK(instances[1].placement.radius == 3.0);
-    CHECK(instances[2].placement.radius == 6.0);
+    CHECK(instances[2].placement.radius == 5.0);
+    CHECK(instances[3].placement.radius == 6.0);
 
     // Every instance is in exactly one of the groups
-    std::span<Instance> remaining = std::span(instances).subspan(3);
-    for (int i = 0; i < 3; i++) {
-        REQUIRE(MoleculeRenderer::gatherGroup(remaining, {}) == 1);
+    std::span<Instance> remaining = std::span(instances).subspan(4);
+    for (int i = 0; i < 2; i++) {
+        REQUIRE(MoleculeRenderer::gatherGroup(remaining) == 1);
         remaining = remaining.subspan(1);
     }
-    CHECK(MoleculeRenderer::gatherGroup(remaining, {}) == 0);
+    CHECK(MoleculeRenderer::gatherGroup(remaining) == 0);
 }
 
 TEST_CASE("Molecule: Molecules next to the view are visible", "[molecule]") {
