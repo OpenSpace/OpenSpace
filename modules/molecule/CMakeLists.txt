@@ -68,6 +68,6 @@ create_new_module(
 )
 
 begin_dependency("mold")
-find_package(mold CONFIG REQUIRED)
-target_link_libraries(${molecule_module} PRIVATE mold::mdlib)
+find_package(mdlib CONFIG REQUIRED)
+target_link_libraries(${molecule_module} PRIVATE mdlib::mdlib)
 end_dependency("mold")

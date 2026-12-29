@@ -1,16 +1,10 @@
-# Overlay port. mdlib ("mold") has no registry port, and upstream (scanberg/mdlib) ships no
-# install rules, so find_package(mold CONFIG REQUIRED) cannot succeed against it as-is.
-# add-install-rules.patch adds them, producing a mold::mdlib target and matching the
-# find_package(<pkg> CONFIG REQUIRED) + namespaced-target pattern used by every other
-# dependency of this project.
+# Overlay port, as mdlib ("mold") has no port in the vcpkg registry
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO scanberg/mdlib
-    REF d66850ae79698d971c7c9d474ed48fa45f64f010
-    SHA512 9be975a1719922f3fd822d23cf22393059ea7d0f08446a6a8c800bd539e308e037d91ec4b982b5784b47d0d0d06aea3a7f8cd7ca5acb8c43655d21e5d8d03b9f
+    REF f961d497117f16b59359d40e3c8d224e343f05a3
+    SHA512 c1163c3a06697054aba9ad9732f944580a1dcee283ad31fa9cde6f187accf49736e95aa79d80deb6b4c152950ccab62e4742f6489f841ed35e4c9949038c1a1b
     HEAD_REF master
-    PATCHES
-        add-install-rules.patch
 )
 
 # MD_LINK_STDLIB_STATIC defaults to ON, which forces mdlib's MSVC_RUNTIME_LIBRARY to the
@@ -44,11 +38,7 @@ vcpkg_cmake_configure(
 
 vcpkg_cmake_install()
 vcpkg_copy_pdbs()
-file(
-    INSTALL "${CMAKE_CURRENT_LIST_DIR}/moldConfig.cmake"
-    DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}"
-)
-vcpkg_cmake_config_fixup(CONFIG_PATH share/mold)
+vcpkg_cmake_config_fixup(PACKAGE_NAME mdlib CONFIG_PATH lib/cmake/mdlib)
 
 file(REMOVE_RECURSE
     "${CURRENT_PACKAGES_DIR}/debug/include"

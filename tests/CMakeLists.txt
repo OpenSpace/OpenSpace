@@ -324,8 +324,8 @@ endforeach ()
 
 if (OPENSPACE_MODULE_MOLECULE)
   # The tests use the data structures of mdlib directly
-  find_package(mold CONFIG REQUIRED)
-  target_link_libraries(OpenSpaceTest PRIVATE mold::mdlib)
+  find_package(mdlib CONFIG REQUIRED)
+  target_link_libraries(OpenSpaceTest PRIVATE mdlib::mdlib)
 endif ()
 
 if (OPENSPACE_MODULE_WEBBROWSER AND CEF_ROOT)

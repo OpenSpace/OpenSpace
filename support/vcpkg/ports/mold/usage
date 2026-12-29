@@ -1,4 +1,4 @@
-mold provides a CMake target:
+mdlib provides a CMake target:
 
-    find_package(mold CONFIG REQUIRED)
-    target_link_libraries(main PRIVATE mold::mdlib)
+    find_package(mdlib CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE mdlib::mdlib)

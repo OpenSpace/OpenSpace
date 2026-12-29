@@ -3,7 +3,7 @@
   "version-date": "2026-12-29",
   "description": [
     "mdlib (\"mold\") is a molecular dynamics library: readers for common structure and trajectory formats (PDB, mmCIF, GRO, XYZ, XTC, TRR, DCD, ...), the inference of bonds, chains and secondary structure, a language for selecting atoms, and an OpenGL renderer with post-processing.",
-    "Overlay port. mdlib has no upstream registry port and ships no install rules at all, so find_package(mold CONFIG REQUIRED) cannot succeed against it as-is. add-install-rules.patch adds the install/export logic."
+    "Overlay port, as mdlib has no port in the vcpkg registry."
   ],
   "homepage": "https://github.com/scanberg/mdlib",
   "license": "MIT",
