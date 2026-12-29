@@ -68,15 +68,18 @@ namespace {
     constexpr int NumUniformBuffers = 2;
 
     md_float3_t toFloat3(const glm::dvec3& v) {
-        return {
-            static_cast<float>(v.x),
-            static_cast<float>(v.y),
-            static_cast<float>(v.z)
-        };
+        md_float3_t result = {};
+        result.x = static_cast<float>(v.x);
+        result.y = static_cast<float>(v.y);
+        result.z = static_cast<float>(v.z);
+        return result;
     }
 
-    md_float3_t scaled(const md_float3_t& v, float scale) {
-        return { v.x * scale, v.y * scale, v.z * scale };
+    md_float3_t scaled(md_float3_t v, float scale) {
+        v.x *= scale;
+        v.y *= scale;
+        v.z *= scale;
+        return v;
     }
 
     double scaleOf(const glm::dmat4& modelView) {
