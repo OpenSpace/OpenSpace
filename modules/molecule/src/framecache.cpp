@@ -41,6 +41,7 @@ struct FrameCache::Slot {
     ~Slot() {
         // The reader uses the files that are owned by the system
         md_system_extract_end(reader);
+        md_system_state_free(&frame);
     }
 
     std::shared_ptr<const MolecularSystem> system;
@@ -48,7 +49,7 @@ struct FrameCache::Slot {
     md_system_extract_t* reader = nullptr;
 
     int64_t index = -1;
-    MolecularSystem::Frame frame;
+    md_system_state_t frame = {};
     bool isValid = false;
     /// The thread pool owns the reader, the frame, and its validity until this is set
     std::atomic<bool> isReady = true;
@@ -71,7 +72,7 @@ void FrameCache::request(std::span<const int64_t> indices) {
     }
 }
 
-const MolecularSystem::Frame* FrameCache::frame(int64_t index) {
+const md_system_state_t* FrameCache::frame(int64_t index) {
     ZoneScoped;
 
     const Slot& s = acquireSlot(index);

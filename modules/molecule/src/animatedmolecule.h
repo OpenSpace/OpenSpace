@@ -38,6 +38,16 @@ namespace openspace { class ThreadPool; }
 namespace molecule {
 
 /**
+ * Moves every molecule of the \p state such that its center is located inside of the
+ * periodic cell. Molecules that are split by the boundary of the cell are made whole.
+ * Nothing is changed if the \p state does not have a periodic cell.
+ *
+ * \param system The system to which the atoms belong
+ * \param state The positions of all atoms of the \p system and the cell
+ */
+void applyPeriodicBoundary(const md_system_t& system, md_system_state_t& state);
+
+/**
  * The atoms of a MolecularSystem at one point in time and the OpenGL buffers from which
  * they are drawn.
  */
@@ -66,8 +76,8 @@ public:
      * \param frame The frame, whose fractional part is the position between two frames
      * \param nextFrame The frame that is probably shown next, which is prepared in the
      *        background
-     * \param applyPbc Whether the periodic boundary is applied again to the interpolated
-     *        positions, see MolecularSystem::applyPeriodicBoundary()
+     * \param applyPbc Whether the periodic boundary is applied to the interpolated
+     *        positions, see applyPeriodicBoundary()
      *
      * \pre The molecule must be initialized and its system must have a trajectory
      */
@@ -100,7 +110,7 @@ public:
 
     /**
      * Returns the center of the periodic cell in ångström, or the origin if there is
-     * none or if it is the cell of a crystal.
+     * none or if the system does not have a trajectory.
      */
     glm::dvec3 cellCenter() const;
 

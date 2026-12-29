@@ -72,7 +72,7 @@ public:
      *
      * \pre \p index must be at least 0 and less than the number of frames
      */
-    const MolecularSystem::Frame* frame(int64_t index);
+    const md_system_state_t* frame(int64_t index);
 
 private:
     struct Slot;

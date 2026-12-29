@@ -27,8 +27,8 @@
 
 #ifdef OPENSPACE_MODULE_MOLECULE_ENABLED
 
+#include <modules/molecule/src/animatedmolecule.h>
 #include <modules/molecule/src/animation.h>
-#include <modules/molecule/src/coloring.h>
 #include <modules/molecule/src/framecache.h>
 #include <modules/molecule/src/lighting.h>
 #include <modules/molecule/src/molecularsystem.h>
@@ -130,7 +130,7 @@ END
     size_t numSelectedAtoms(const MolecularSystem& system, std::string_view filter) {
         const md_filter_context_t context = {
             .sys = &system.system(),
-            .state = &system.initialState(),
+            .state = &system.system().reference,
             .ir = nullptr,
             .atoms = nullptr
         };
@@ -198,46 +198,21 @@ TEST_CASE("Molecule: Upcoming time", "[molecule]") {
 TEST_CASE("Molecule: Load structure", "[molecule]") {
     const std::filesystem::path file = writeStructure(testFolder("structure"));
     const std::shared_ptr<MolecularSystem> system =
-        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+        MolecularSystem::load(file, std::nullopt);
 
     CHECK(system->system().atom.count == NumAtoms);
-    CHECK(system->initialState().num_atoms == NumAtoms);
-    CHECK(system->initialState().xyz[1].x == Catch::Approx(1.458f));
+    CHECK(system->system().reference.num_atoms == NumAtoms);
+    CHECK(system->system().reference.xyz[1].x == Catch::Approx(1.458f));
     CHECK(system->numFrames() == 0);
 
     // The same file is only loaded once as long as it is in use
-    CHECK(MolecularSystem::load(file, std::nullopt, ApplyPbc::No) == system);
-}
-
-TEST_CASE("Molecule: Crystal cell", "[molecule]") {
-    const std::filesystem::path folder = testFolder("crystal");
-    const std::filesystem::path file = folder / "crystal.pdb";
-    std::ofstream(file) <<
-        "CRYST1   62.650   82.430   53.530  90.00  90.00  90.00 P 1           1\n" <<
-        Structure;
-
-    const std::shared_ptr<MolecularSystem> crystal =
-        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
-    CHECK(crystal->initialState().unitcell.x == Catch::Approx(62.65));
-    CHECK(crystal->hasCrystalCell());
-
-    // With a trajectory, the cell is the one of the simulation
-    const std::shared_ptr<MolecularSystem> simulation = MolecularSystem::load(
-        file,
-        writeTrajectory(folder, NumAtoms),
-        ApplyPbc::No
-    );
-    CHECK(!simulation->hasCrystalCell());
-
-    const std::shared_ptr<MolecularSystem> noCell =
-        MolecularSystem::load(writeStructure(folder), std::nullopt, ApplyPbc::No);
-    CHECK(!noCell->hasCrystalCell());
+    CHECK(MolecularSystem::load(file, std::nullopt) == system);
 }
 
 TEST_CASE("Molecule: Periodic boundary", "[molecule]") {
     const std::filesystem::path file = writeStructure(testFolder("boundary"));
     const std::shared_ptr<MolecularSystem> system =
-        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+        MolecularSystem::load(file, std::nullopt);
 
     // The oxygen atom of the water molecule, whose center is at 20.24 along the x axis
     constexpr int Oxygen = 8;
@@ -245,39 +220,39 @@ TEST_CASE("Molecule: Periodic boundary", "[molecule]") {
     state.alloc = md_get_heap_allocator();
     REQUIRE(md_system_state_init(&state, NumAtoms));
     defer { md_system_state_free(&state); };
-    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
 
     // Without a cell nothing changes
-    system->applyPeriodicBoundary(state);
+    applyPeriodicBoundary(system->system(), state);
     CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
 
     // The molecule is split by the boundary, but its center is inside
     state.unitcell = md_unitcell_from_extent(20.5, 30.0, 30.0);
-    system->applyPeriodicBoundary(state);
+    applyPeriodicBoundary(system->system(), state);
     CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
     CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
     CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(19.76f));
 
     // The center is outside, so that the molecule is moved as a whole
     state.unitcell = md_unitcell_from_extent(20.1, 30.0, 30.0);
-    system->applyPeriodicBoundary(state);
+    applyPeriodicBoundary(system->system(), state);
     CHECK(state.xyz[Oxygen].x == Catch::Approx(-0.1f));
     CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(0.857f));
     CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(-0.34f));
     CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
 
     // The atoms of a molecule that is split are moved back together
-    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
     state.xyz[Oxygen + 1].x -= 22.f;
     state.unitcell = md_unitcell_from_extent(22.0, 30.0, 30.0);
-    system->applyPeriodicBoundary(state);
+    applyPeriodicBoundary(system->system(), state);
     CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
     CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
 
     // The third axis is tilted, so that moving along it also changes the x coordinate
-    std::copy_n(system->initialState().xyz, NumAtoms, state.xyz);
+    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
     state.unitcell = md_unitcell_from_basis_parameters(30.0, 30.0, 15.0, 0.0, 5.0, 0.0);
-    system->applyPeriodicBoundary(state);
+    applyPeriodicBoundary(system->system(), state);
     CHECK(state.xyz[Oxygen].x == Catch::Approx(15.f));
     CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
     CHECK(state.xyz[Oxygen].z == Catch::Approx(5.f));
@@ -288,7 +263,7 @@ TEST_CASE("Molecule: Load from non-ASCII path", "[molecule]") {
     std::filesystem::create_directories(folder);
     const std::filesystem::path file = writeStructure(folder);
     const std::shared_ptr<MolecularSystem> system =
-        MolecularSystem::load(file, std::nullopt, ApplyPbc::No);
+        MolecularSystem::load(file, std::nullopt);
     CHECK(system->system().atom.count == NumAtoms);
 }
 
@@ -296,8 +271,7 @@ TEST_CASE("Molecule: Load trajectory", "[molecule]") {
     const std::filesystem::path folder = testFolder("trajectory");
     const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
         writeStructure(folder),
-        writeTrajectory(folder, NumAtoms),
-        ApplyPbc::No
+        writeTrajectory(folder, NumAtoms)
     );
     REQUIRE(system->numFrames() == NumFrames);
 
@@ -308,11 +282,11 @@ TEST_CASE("Molecule: Load trajectory", "[molecule]") {
     // Twice, so that some of the frames have been replaced by others in the meantime
     for (int64_t i = 0; i < 2 * NumFrames; i++) {
         const int64_t index = i % NumFrames;
-        const MolecularSystem::Frame* frame = cache.frame(index);
+        const md_system_state_t* frame = cache.frame(index);
         REQUIRE(frame);
-        REQUIRE(frame->positions.size() >= NumAtoms);
-        CHECK(frame->positions[0].x == Catch::Approx(static_cast<float>(index)));
-        CHECK(frame->positions[10].y == Catch::Approx(15.f));
+        REQUIRE(frame->num_atoms == NumAtoms);
+        CHECK(frame->xyz[0].x == Catch::Approx(static_cast<float>(index)));
+        CHECK(frame->xyz[10].y == Catch::Approx(15.f));
     }
 }
 
@@ -320,8 +294,7 @@ TEST_CASE("Molecule: Frame cache", "[molecule]") {
     const std::filesystem::path folder = testFolder("framecache");
     std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
         writeStructure(folder),
-        writeTrajectory(folder, NumAtoms),
-        ApplyPbc::No
+        writeTrajectory(folder, NumAtoms)
     );
     constexpr int64_t NumSlots = static_cast<int64_t>(FrameCache::NumSlots);
     REQUIRE(system->numFrames() > NumSlots);
@@ -330,22 +303,22 @@ TEST_CASE("Molecule: Frame cache", "[molecule]") {
     std::optional<FrameCache> cache = FrameCache(system, pool);
 
     // A frame stays where it is until the same number of others as slots are requested
-    const MolecularSystem::Frame* first = cache->frame(0);
+    const md_system_state_t* first = cache->frame(0);
     REQUIRE(first);
     for (int64_t i = 1; i < NumSlots; i++) {
         CHECK(cache->frame(i) != first);
     }
-    CHECK(first->positions[0].x == Catch::Approx(0.f));
+    CHECK(first->xyz[0].x == Catch::Approx(0.f));
     CHECK(cache->frame(0) == first);
 
     // Frame 1 is now the one that has not been used for the longest time
-    const MolecularSystem::Frame* second = cache->frame(1);
+    const md_system_state_t* second = cache->frame(1);
     CHECK(cache->frame(0) == first);
     for (int64_t i = 2; i < NumSlots; i++) {
         cache->frame(i);
     }
     CHECK(cache->frame(NumSlots) == second);
-    CHECK(second->positions[0].x == Catch::Approx(static_cast<float>(NumSlots)));
+    CHECK(second->xyz[0].x == Catch::Approx(static_cast<float>(NumSlots)));
     CHECK(cache->frame(0) == first);
 
     // Everything can be released while frames are still being read
@@ -363,22 +336,21 @@ TEST_CASE("Molecule: Load errors", "[molecule]") {
     const std::filesystem::path structure = writeStructure(folder);
 
     CHECK_THROWS_AS(
-        MolecularSystem::load(folder / "missing.pdb", std::nullopt, ApplyPbc::No),
+        MolecularSystem::load(folder / "missing.pdb", std::nullopt),
         RuntimeError
     );
     CHECK_THROWS_AS(
-        MolecularSystem::load(folder / "missing.abc", std::nullopt, ApplyPbc::No),
+        MolecularSystem::load(folder / "missing.abc", std::nullopt),
         RuntimeError
     );
     CHECK_THROWS_AS(
-        MolecularSystem::load(structure, folder / "missing.xtc", ApplyPbc::No),
+        MolecularSystem::load(structure, folder / "missing.xtc"),
         RuntimeError
     );
     CHECK_THROWS_AS(
         MolecularSystem::load(
             structure,
-            writeTrajectory(folder, NumAtoms - 1),
-            ApplyPbc::No
+            writeTrajectory(folder, NumAtoms - 1)
         ),
         RuntimeError
     );
@@ -387,8 +359,7 @@ TEST_CASE("Molecule: Load errors", "[molecule]") {
 TEST_CASE("Molecule: Filters", "[molecule]") {
     const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
         writeStructure(testFolder("filters")),
-        std::nullopt,
-        ApplyPbc::No
+        std::nullopt
     );
     CHECK(numSelectedAtoms(*system, "") == NumAtoms);
     CHECK(numSelectedAtoms(*system, "all") == NumAtoms);
@@ -396,52 +367,6 @@ TEST_CASE("Molecule: Filters", "[molecule]") {
     CHECK(numSelectedAtoms(*system, "water") == 3);
     CHECK(numSelectedAtoms(*system, "not water") == 8);
     CHECK(numSelectedAtoms(*system, "element('O')") == 3);
-}
-
-TEST_CASE("Molecule: Colors", "[molecule]") {
-    const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
-        writeStructure(testFolder("colors")),
-        std::nullopt,
-        ApplyPbc::No
-    );
-    auto colors = [&system](rep::Color color) {
-        std::vector<uint32_t> result = std::vector<uint32_t>(NumAtoms);
-        colorAtoms(
-            result,
-            system->system(),
-            system->initialState(),
-            color,
-            glm::vec4(1.f, 0.f, 0.5f, 1.f)
-        );
-        return result;
-    };
-
-    const std::vector<uint32_t> uniform = colors(rep::Color::Uniform);
-    REQUIRE(uniform.size() == NumAtoms);
-    CHECK(uniform[0] == 0xFF8000FF);
-    CHECK(uniform[10] == 0xFF8000FF);
-
-    const std::vector<uint32_t> element = colors(rep::Color::Cpk);
-    CHECK(element[1] == element[2]);
-    CHECK(element[3] == element[8]);
-    CHECK(element[0] != element[1]);
-
-    const std::vector<uint32_t> atomIndex = colors(rep::Color::AtomIndex);
-    CHECK(atomIndex[0] != atomIndex[1]);
-
-    const std::vector<uint32_t> residueName = colors(rep::Color::ResId);
-    CHECK(residueName[0] == residueName[4]);
-    CHECK(residueName[0] != residueName[8]);
-
-    const std::vector<uint32_t> residueIndex = colors(rep::Color::ResIndex);
-    CHECK(residueIndex[0] == residueIndex[3]);
-    CHECK(residueIndex[0] != residueIndex[4]);
-
-    for (const rep::Color color : { rep::Color::ChainId, rep::Color::ChainIndex }) {
-        const std::vector<uint32_t> chain = colors(color);
-        CHECK(chain[0] == chain[7]);
-        CHECK(chain[0] != chain[8]);
-    }
 }
 
 TEST_CASE("Molecule: Opacity of a representation", "[molecule]") {

@@ -427,11 +427,7 @@ void RenderableSimulationBox::initializeGL() {
 
     for (Molecules& mol : _molecules) {
         mol.molecule.initialize(
-            molecule::MolecularSystem::load(
-                mol.moleculeFile,
-                mol.trajectoryFile,
-                molecule::ApplyPbc::No
-            ),
+            molecule::MolecularSystem::load(mol.moleculeFile, mol.trajectoryFile),
             global::moduleEngine->module<MoleculeModule>()->threadPool()
         );
     }

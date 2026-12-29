@@ -96,8 +96,7 @@ private:
     StringProperty _moleculeFile;
     StringProperty _trajectoryFile;
     StringProperty _lightSourceNode;
-    BoolProperty _applyPbcOnLoad;
-    BoolProperty _applyPbcPerFrame;
+    BoolProperty _applyPbc;
     DoubleProperty _animationBaseScale;
     DoubleProperty _animationSpeed;
     OptionProperty _animationRepeatMode;

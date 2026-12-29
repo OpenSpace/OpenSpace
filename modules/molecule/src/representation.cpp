@@ -25,14 +25,15 @@
 #include <modules/molecule/src/representation.h>
 
 #include <modules/molecule/src/animatedmolecule.h>
-#include <modules/molecule/src/coloring.h>
 #include <modules/molecule/src/molecularsystem.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/assert.h>
 #include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
 #include <core/md_allocator.h>
+#include <md_color.h>
 #include <md_filter.h>
+#include <md_system.h>
 #include <algorithm>
 #include <format>
 #include <span>
@@ -40,6 +41,8 @@
 #include <utility>
 
 namespace {
+    using namespace openspace;
+
     constexpr std::string_view _loggerCat = "MoleculeRepresentation";
 
     // The size of the shapes at a scale of 1, relative to what is common in mdlib. This
@@ -54,6 +57,68 @@ namespace {
     // The radius in ångström of the largest sphere that mdlib shows for the head of a
     // lipid in a cartoon
     constexpr float LipidHeadExtent = 7.f;
+
+    constexpr md_secondary_structure_colors_t SecondaryStructureColors = {
+        .coil = 0xFFDDDDDD,
+        .helix = 0xFF22DD22,
+        .sheet = 0xFFDD2222,
+        .other = 0xFFFFFFFF
+    };
+
+    uint32_t toColor(const glm::vec4& color) {
+        const glm::uvec4 c = glm::uvec4(glm::clamp(color, 0.f, 1.f) * 255.f + 0.5f);
+        return c.r | (c.g << 8) | (c.b << 16) | (c.a << 24);
+    }
+
+    // Writes one color per atom with 8 bits per channel, the red one in the lowest bits
+    void colorAtoms(std::span<uint32_t> colors, const md_system_t& system,
+                    const md_system_state_t& state, molecule::rep::Color color,
+                    const glm::vec4& uniformColor)
+    {
+        assert_msg(colors.size() == system.atom.count, "One color per atom is required");
+
+        auto colorBy = [&colors, &system](md_color_by_t value) {
+            md_system_atom_colors(colors.data(), colors.size(), &system, value);
+        };
+        // Many formats, such as GRO, do not store any chains. The strands of the
+        // polymers, which were found through the bonds, are what is closest to them
+        const bool hasChains = md_system_chain_count(&system) > 0;
+
+        switch (color) {
+            case molecule::rep::Color::Cpk:
+                colorBy(MD_COLOR_BY_PARTICLE_TYPE);
+                break;
+            case molecule::rep::Color::AtomIndex:
+                colorBy(MD_COLOR_BY_ATOM_INDEX);
+                break;
+            case molecule::rep::Color::ResId:
+                colorBy(MD_COLOR_BY_RESIDUE_NAME);
+                break;
+            case molecule::rep::Color::ResIndex:
+                colorBy(MD_COLOR_BY_RESIDUE_INDEX);
+                break;
+            case molecule::rep::Color::ChainId:
+                colorBy(hasChains ? MD_COLOR_BY_CHAIN_ID : MD_COLOR_BY_STRAND_INDEX);
+                break;
+            case molecule::rep::Color::ChainIndex:
+                colorBy(hasChains ? MD_COLOR_BY_CHAIN_INDEX : MD_COLOR_BY_STRAND_INDEX);
+                break;
+            case molecule::rep::Color::SecondaryStructure:
+                md_system_atom_colors_secondary_structure(
+                    colors.data(),
+                    colors.size(),
+                    &system,
+                    md_system_state_secondary_structure(&state, &system),
+                    &SecondaryStructureColors
+                );
+                break;
+            case molecule::rep::Color::Uniform:
+                std::fill(colors.begin(), colors.end(), toColor(uniformColor));
+                break;
+            default:
+                throw MissingCaseException();
+        }
+    }
 } // namespace
 
 namespace molecule {

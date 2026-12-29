@@ -86,26 +86,15 @@ namespace {
         .visibility = Visibility::AdvancedUser
     };
 
-    constexpr BoolPropertyInfo ApplyPbcOnLoadInfo = {
-        .identifier = "ApplyPbcOnLoad",
-        .name = "Apply PBC on load",
-        .description = "Applies the periodic boundary conditions upon loading "
-            "trajectory frames.",
+    constexpr BoolPropertyInfo ApplyPbcInfo = {
+        .identifier = "ApplyPbc",
+        .name = "Apply periodic boundary",
+        .description = "Applies the periodic boundary conditions to the interpolated "
+            "frames of the trajectory, which makes molecules whole that are split by the "
+            "boundary and keeps all of them inside of the periodic cell.",
         .visibility = Visibility::AdvancedUser,
-        .isReadOnly = IsReadOnly::Yes,
         .defaults = {
             .value = true
-        }
-    };
-
-    constexpr BoolPropertyInfo ApplyPbcPerFrameInfo = {
-        .identifier = "ApplyPbcPerFrame",
-        .name = "Apply PBC per frame",
-        .description = "Applies the periodic boundary conditions for each "
-            "interpolated frame (can be CPU-intensive).",
-        .visibility = Visibility::AdvancedUser,
-        .defaults = {
-            .value = false
         }
     };
 
@@ -268,9 +257,7 @@ namespace {
 
         std::optional<std::string> lightSourceNode [[codegen::Info(LightSourceNodeInfo)]];
 
-        std::optional<bool> applyPbcOnLoad [[codegen::Info(ApplyPbcOnLoadInfo)]];
-
-        std::optional<bool> applyPbcPerFrame [[codegen::Info(ApplyPbcPerFrameInfo)]];
+        std::optional<bool> applyPbc [[codegen::Info(ApplyPbcInfo)]];
 
         std::optional<double> animationBaseScale
             [[codegen::Info(AnimationBaseScaleInfo)]];
@@ -305,8 +292,7 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     , _moleculeFile(MoleculeFileInfo)
     , _trajectoryFile(TrajectoryFileInfo)
     , _lightSourceNode(LightSourceNodeInfo)
-    , _applyPbcOnLoad(ApplyPbcOnLoadInfo)
-    , _applyPbcPerFrame(ApplyPbcPerFrameInfo)
+    , _applyPbc(ApplyPbcInfo)
     , _animationBaseScale(AnimationBaseScaleInfo)
     , _animationSpeed(AnimationSpeedInfo)
     , _animationRepeatMode(AnimationRepeatModeInfo)
@@ -333,9 +319,6 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
     });
     _lightSourceNode = p.lightSourceNode.value_or(_lightSourceNode);
     addProperty(_lightSourceNode);
-
-    _applyPbcOnLoad = p.applyPbcOnLoad.value_or(_applyPbcOnLoad);
-    addProperty(_applyPbcOnLoad);
 
     if (!p.representations.has_value()) {
         // Add a default representation if none were supplied
@@ -372,8 +355,8 @@ RenderableMolecule::RenderableMolecule(const Dictionary& dictionary)
 
     addPropertySubOwner(_repProps);
 
-    _applyPbcPerFrame = p.applyPbcPerFrame.value_or(_applyPbcPerFrame);
-    addProperty(_applyPbcPerFrame);
+    _applyPbc = p.applyPbc.value_or(_applyPbc);
+    addProperty(_applyPbc);
 
     _animationSpeed = p.animationSpeed.value_or(_animationSpeed);
     _animationSpeed.setReadOnly(!p.trajectoryFile.has_value());
@@ -406,8 +389,7 @@ void RenderableMolecule::initializeGL() {
             _moleculeFile.value(),
             trajectoryFile.empty() ?
                 std::nullopt :
-                std::optional<std::filesystem::path>(trajectoryFile),
-            molecule::ApplyPbc(_applyPbcOnLoad)
+                std::optional<std::filesystem::path>(trajectoryFile)
         ),
         global::moduleEngine->module<MoleculeModule>()->threadPool()
     );
@@ -592,7 +574,7 @@ bool RenderableMolecule::updateTrajectoryFrame(const UpdateData& data) {
                 numFrames,
                 mode
             ),
-            molecule::ApplyPbc(_applyPbcPerFrame)
+            molecule::ApplyPbc(_applyPbc)
         );
     }
     return hasMoved;

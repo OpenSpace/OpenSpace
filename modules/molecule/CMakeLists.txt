@@ -28,7 +28,6 @@ set(HEADER_FILES
   moleculemodule.h
   src/animatedmolecule.h
   src/animation.h
-  src/coloring.h
   src/def.h
   src/framecache.h
   src/lighting.h
@@ -44,7 +43,6 @@ set(SOURCE_FILES
   moleculemodule.cpp
   src/animatedmolecule.cpp
   src/animation.cpp
-  src/coloring.cpp
   src/framecache.cpp
   src/lighting.cpp
   src/molecularsystem.cpp
