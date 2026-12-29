@@ -438,6 +438,18 @@ TEST_CASE("Molecule: Only compatible instances share the lighting", "[molecule]"
         remaining = remaining.subspan(1);
     }
     CHECK(MoleculeRenderer::gatherGroup(remaining) == 0);
+
+    // The lighting also differs if only the strength of the lights does
+    instances = { instance(1.0, 100.0, 1.0, light), instance(2.0, 100.0, 1.0, light) };
+    CHECK(MoleculeRenderer::gatherGroup(instances) == 2);
+    instances[1].placement.light.ambientIntensity = 0.5f;
+    CHECK(MoleculeRenderer::gatherGroup(instances) == 1);
+    instances[1].placement.light = instances[0].placement.light;
+    instances[1].placement.light.diffuseIntensity = 0.5f;
+    CHECK(MoleculeRenderer::gatherGroup(instances) == 1);
+    instances[1].placement.light = instances[0].placement.light;
+    instances[1].placement.light.performShading = false;
+    CHECK(MoleculeRenderer::gatherGroup(instances) == 1);
 }
 
 TEST_CASE("Molecule: Molecules next to the view are visible", "[molecule]") {

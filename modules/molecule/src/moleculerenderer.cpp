@@ -215,7 +215,11 @@ size_t MoleculeRenderer::gatherGroup(std::span<Instance> instances) {
             std::abs(scaleOf(placement.model.current) - scale) <=
             scale * MaxScaleDifference;
         const bool hasSameLight =
-            glm::dot(placement.light.direction, first.light.direction) >= MinLightCosine;
+            glm::dot(placement.light.direction, first.light.direction) >=
+                MinLightCosine &&
+            placement.light.ambientIntensity == first.light.ambientIntensity &&
+            placement.light.diffuseIntensity == first.light.diffuseIntensity &&
+            placement.light.performShading == first.light.performShading;
         if (hasSameScale && hasSameLight) {
             std::swap(instances[count], instances[i]);
             count++;
@@ -392,8 +396,9 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
             .mode = MD_GL_SHADING_PHYSICAL,
             .colors = MD_GL_COLORS_LINEAR,
             .lighting = lighting,
-            .light = settings.exposure,
-            .environment = settings.exposure
+            .light = settings.exposure * sceneLight.diffuseIntensity,
+            .environment = settings.exposure * sceneLight.ambientIntensity,
+            .unlit = !sceneLight.performShading
         };
         post.occlusion.temporal = history != nullptr;
         post.occlusion.view_height = viewport[3];
@@ -452,6 +457,9 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
     opengl::TextureUnit depthUnit;
     depthUnit.bind(_gBuffer.depth);
     _program->setUniform(_uniformCache.depthTexture, depthUnit);
+    opengl::TextureUnit normalUnit;
+    normalUnit.bind(_gBuffer.normal);
+    _program->setUniform(_uniformCache.normalTexture, normalUnit);
     _program->setUniform(
         _uniformCache.imageOrigin,
         glm::vec2(viewport[0] - margin, viewport[1] - margin)

@@ -171,8 +171,8 @@ private:
     uint64_t _frameNumber = 0;
 
     std::unique_ptr<openspace::opengl::ProgramObject> _program;
-    UniformCache(imageTexture, depthTexture, imageOrigin, imageSize, projection,
-        opacity) _uniformCache;
+    UniformCache(imageTexture, depthTexture, normalTexture, imageOrigin, imageSize,
+        projection, opacity) _uniformCache;
     GLuint _vao = 0;
 };
 

@@ -107,6 +107,9 @@ private:
     StringProperty _filter;
 
     StringProperty _lightSourceNode;
+    BoolProperty _performShading;
+    FloatProperty _ambientIntensity;
+    FloatProperty _diffuseIntensity;
     Vec4Property _circleColor;
     FloatProperty _circleWidth;
     FloatProperty _circleFalloff;

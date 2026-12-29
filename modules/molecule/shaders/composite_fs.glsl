@@ -29,6 +29,8 @@
 uniform sampler2D imageTexture;
 // Their depth, which is the same as that of the rest of the scene
 uniform sampler2D depthTexture;
+// Their normals in view space, in the spherical encoding of mdlib
+uniform sampler2D normalTexture;
 // The lower left corner of the image in the window and its size. The textures can be
 // larger than the image
 uniform vec2 imageOrigin;
@@ -37,6 +39,12 @@ uniform vec2 imageSize;
 uniform mat4 projection;
 uniform float opacity;
 
+
+vec3 decodeNormal(vec2 encoded) {
+  vec2 v = encoded * 4.0 - 2.0;
+  float f = dot(v, v);
+  return vec3(v * sqrt(max(1.0 - f / 4.0, 0.0)), 1.0 - f / 2.0);
+}
 
 Fragment getFragment() {
   vec2 pixel = gl_FragCoord.xy - imageOrigin;
@@ -55,8 +63,7 @@ Fragment getFragment() {
   frag.color = texelFetch(imageTexture, ivec2(pixel), 0) * opacity;
   frag.depth = depth;
   frag.gPosition = vec4(position * depthNear / depth, 1.0);
-  // The molecules are already lit
-  frag.gNormal = vec4(0.0, 0.0, 0.0, 1.0);
+  frag.gNormal = vec4(decodeNormal(texelFetch(normalTexture, ivec2(pixel), 0).xy), 0.0);
   frag.disableLDR2HDR = true;
   frag.disableDepthNormalization = true;
   return frag;

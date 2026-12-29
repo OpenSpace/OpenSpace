@@ -150,6 +150,43 @@ namespace {
         .visibility = Visibility::AdvancedUser
     };
 
+    constexpr BoolPropertyInfo PerformShadingInfo = {
+        .identifier = "PerformShading",
+        .name = "Perform shading",
+        .description = "Determines whether the light is applied to the molecules. If "
+            "this is disabled, only the ambient occlusion and the shadows are applied "
+            "to the colors. This is meant for the inside of an atmosphere, which "
+            "applies its own light. In that case, the light source should be the Sun.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = true
+        }
+    };
+
+    constexpr FloatPropertyInfo AmbientIntensityInfo = {
+        .identifier = "AmbientIntensity",
+        .name = "Ambient intensity",
+        .description = "A multiplier for the light from the surroundings, which is "
+            "reduced by the ambient occlusion.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 5.f }
+        }
+    };
+
+    constexpr FloatPropertyInfo DiffuseIntensityInfo = {
+        .identifier = "DiffuseIntensity",
+        .name = "Diffuse intensity",
+        .description = "A multiplier for the light from the light source, which is "
+            "reduced by the shadows.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 5.f }
+        }
+    };
+
     constexpr Vec4PropertyInfo CircleColorInfo = {
         .identifier = "CircleColor",
         .name = "Circle color",
@@ -255,6 +292,12 @@ namespace {
 
         std::optional<std::string> lightSourceNode [[codegen::Info(LightSourceNodeInfo)]];
 
+        std::optional<bool> performShading [[codegen::Info(PerformShadingInfo)]];
+
+        std::optional<float> ambientIntensity [[codegen::Info(AmbientIntensityInfo)]];
+
+        std::optional<float> diffuseIntensity [[codegen::Info(DiffuseIntensityInfo)]];
+
         std::optional<glm::vec4> circleColor [[codegen::Info(CircleColorInfo)]];
 
         std::optional<float> circleWidth [[codegen::Info(CircleWidthInfo)]];
@@ -286,6 +329,9 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     , _collisionRadius(CollisionRadiusInfo)
     , _filter(FilterInfo)
     , _lightSourceNode(LightSourceNodeInfo)
+    , _performShading(PerformShadingInfo)
+    , _ambientIntensity(AmbientIntensityInfo)
+    , _diffuseIntensity(DiffuseIntensityInfo)
     , _circleColor(CircleColorInfo)
     , _circleWidth(CircleWidthInfo)
     , _circleFalloff(CircleFalloffInfo)
@@ -363,6 +409,15 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     });
     _lightSourceNode = p.lightSourceNode.value_or(_lightSourceNode);
     addProperty(_lightSourceNode);
+
+    _performShading = p.performShading.value_or(_performShading);
+    addProperty(_performShading);
+
+    _ambientIntensity = p.ambientIntensity.value_or(_ambientIntensity);
+    addProperty(_ambientIntensity);
+
+    _diffuseIntensity = p.diffuseIntensity.value_or(_diffuseIntensity);
+    addProperty(_diffuseIntensity);
 
     _circleColor = p.circleColor.value_or(_circleColor);
     _circleColor.setViewOption(Property::ViewOptions::Color);
@@ -505,15 +560,19 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
         glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
         glm::dmat4(data.modelTransform.rotation) *
         glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0);
+    molecule::Light light = molecule::lightInWorldSpace(
+        camera,
+        data.modelTransform.translation,
+        _lightSourceNode.value()
+    );
+    light.ambientIntensity = _ambientIntensity;
+    light.diffuseIntensity = _diffuseIntensity;
+    light.performShading = _performShading;
     const molecule::MoleculeRenderer::Placement placement = {
         .model = _model,
         .center = _simulationBox.value() / 2.0,
         .radius = glm::length(_simulationBox.value()) / 2.0 + extent,
-        .light = molecule::lightInWorldSpace(
-            camera,
-            data.modelTransform.translation,
-            _lightSourceNode.value()
-        )
+        .light = light
     };
     if (!molecule::MoleculeRenderer::isVisible(view, placement)) {
         return;

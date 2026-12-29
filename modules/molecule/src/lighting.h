@@ -37,6 +37,12 @@ struct Light {
     glm::dvec3 direction = glm::dvec3(0.0, 0.0, 1.0);
     /// The direction from which the light of the surroundings is the brightest
     glm::dvec3 up = glm::dvec3(0.0, 1.0, 0.0);
+    /// Multipliers for the light from the surroundings and from the light source
+    float ambientIntensity = 1.f;
+    float diffuseIntensity = 1.f;
+    /// If this is false, the two lights only determine how much the ambient occlusion and
+    /// the shadows darken the colors
+    bool performShading = true;
 };
 
 /**

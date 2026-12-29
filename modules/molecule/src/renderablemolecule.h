@@ -97,6 +97,9 @@ private:
     StringProperty _moleculeFile;
     StringProperty _trajectoryFile;
     StringProperty _lightSourceNode;
+    BoolProperty _performShading;
+    FloatProperty _ambientIntensity;
+    FloatProperty _diffuseIntensity;
     BoolProperty _applyPbc;
     DoubleProperty _animationBaseScale;
     DoubleProperty _animationSpeed;
