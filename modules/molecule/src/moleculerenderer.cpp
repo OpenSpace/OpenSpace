@@ -238,15 +238,6 @@ void MoleculeRenderer::renderShared(std::span<const Instance> instances, const V
             while (!remaining.empty()) {
                 const std::span<Instance> group =
                     remaining.first(gatherGroup(remaining));
-                // Drawing the closest molecules first is faster, as they hide the others.
-                // The first one stays, as its space is the world space of the image
-                std::ranges::sort(
-                    group.subspan(1),
-                    {},
-                    [&view](const Instance& i) {
-                        return depthRange(i.placement, view).nearPlane;
-                    }
-                );
                 render(group, view, 1.f, settings);
                 remaining = remaining.subspan(group.size());
             }
@@ -255,7 +246,7 @@ void MoleculeRenderer::renderShared(std::span<const Instance> instances, const V
     _sharedInstances.insert(_sharedInstances.end(), instances.begin(), instances.end());
 }
 
-void MoleculeRenderer::render(std::span<const Instance> instances, const View& view,
+void MoleculeRenderer::render(std::span<Instance> instances, const View& view,
                               float opacity, const RenderSettings& settings)
 {
     ZoneScoped;
@@ -265,7 +256,19 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
         return;
     }
 
-    const ModelMatrix& world = instances[0].placement.model;
+    // The space of the first molecule is used as the world space, which is precise no
+    // matter where in the universe the molecules are. This is independent of the order in
+    // which they are drawn, as it should be the same molecule in every frame
+    const ModelMatrix world = instances[0].placement.model;
+    const Light sceneLight = instances[0].placement.light;
+
+    // Drawing the closest molecules first is faster, as they hide the others. The
+    // representations of the same molecule keep their order
+    std::ranges::stable_sort(
+        instances,
+        {},
+        [&view](const Instance& i) { return depthRange(i.placement, view).nearPlane; }
+    );
 
     GLint sceneFramebuffer = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &sceneFramebuffer);
@@ -316,13 +319,10 @@ void MoleculeRenderer::render(std::span<const Instance> instances, const View& v
             glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, i, &uniformBuffers[i]);
         }
 
-        // The space of the first molecule is used as the world space, which is precise no
-        // matter where in the universe the molecules are
         const glm::mat4 worldToView = inAngstrom(view.view * world.current);
         const glm::mat4 previousWorldToView = inAngstrom(previous.view * world.previous);
         const glm::dmat3 sceneToWorld =
             glm::transpose(glm::dmat3(worldToView)) * glm::dmat3(view.view);
-        const Light& sceneLight = instances[0].placement.light;
         const md_float3_t lightDirection = toFloat3(
             glm::normalize(sceneToWorld * sceneLight.direction)
         );

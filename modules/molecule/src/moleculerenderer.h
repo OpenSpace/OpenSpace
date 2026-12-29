@@ -102,12 +102,13 @@ public:
     /**
      * Draws the \p instances into the current viewport of the bound framebuffer.
      *
-     * \param instances What is drawn. All of it has to have the same scale and light
+     * \param instances What is drawn, which is sorted by the distance to the camera. All
+     *        of it has to have the same scale and light
      * \param view How it is seen
      * \param opacity The opacity of the whole image
      * \param settings The settings for the lighting
      */
-    void render(std::span<const Instance> instances, const View& view, float opacity,
+    void render(std::span<Instance> instances, const View& view, float opacity,
         const RenderSettings& settings);
 
     /**

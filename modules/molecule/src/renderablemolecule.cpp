@@ -593,7 +593,7 @@ void RenderableMolecule::render(const RenderData& data, RendererTasks& tasks) {
     const bool isPrimary = matchesRenderBinMask(data.renderBinMask);
     const bool isSecondary = matchesSecondaryRenderBin(data.renderBinMask);
     if (isPrimary) {
-        const std::span<const Instance> instances = std::span(opaqueInstances, numOpaque);
+        const std::span<Instance> instances = std::span(opaqueInstances, numOpaque);
         const bool isOpaque = opacity() >= 1.f &&
             data.renderBinMask == static_cast<int8_t>(RenderBin::Opaque);
         if (isOpaque) {

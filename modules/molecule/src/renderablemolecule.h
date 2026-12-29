@@ -38,6 +38,7 @@
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/vector/vec4property.h>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace openspace {
