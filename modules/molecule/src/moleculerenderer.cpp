@@ -75,6 +75,10 @@ namespace {
         };
     }
 
+    md_float3_t scaled(const md_float3_t& v, float scale) {
+        return { v.x * scale, v.y * scale, v.z * scale };
+    }
+
     double scaleOf(const glm::dmat4& modelView) {
         return glm::length(glm::dvec3(modelView[0]));
     }
@@ -379,41 +383,43 @@ void MoleculeRenderer::render(std::span<Instance> instances, const View& view,
             .prev_proj = glm::value_ptr(previous.projection)
         };
 
-        // The brightness of the lights is that of mdlib, only their directions are not
+        // The brightness of the lights is relative to that of mdlib, their directions are
+        // those of the scene
         md_directional_light_t light = {};
-        md_lighting_t lighting =
-            md_gl_lighting(&light, MD_GL_SHADING_PHYSICAL, camera.view);
+        md_lighting_t lighting = md_gl_lighting(&light, camera.view);
         light.direction = lightDirection;
+        const float diffuse = settings.exposure * sceneLight.diffuseIntensity;
+        light.irradiance = scaled(light.irradiance, diffuse);
         light.radius = settings.shadowSoftness;
-        lighting.environment.up = toFloat3(
-            glm::normalize(sceneToWorld * sceneLight.up)
-        );
+        md_environment_light_t& environment = lighting.environment;
+        const float ambient = settings.exposure * sceneLight.ambientIntensity;
+        environment.up = toFloat3(glm::normalize(sceneToWorld * sceneLight.up));
+        environment.sky_radiance = scaled(environment.sky_radiance, ambient);
+        environment.ground_radiance = scaled(environment.ground_radiance, ambient);
 
-        // The anti-aliasing is done by the RenderEngine after the image was blended into
-        // the scene
+        // The tone mapping and the anti-aliasing are done by the RenderEngine after the
+        // image was blended into the scene
         md_gl_post_settings_t post = {};
+        post.flags = settings.useShadows ?
+            MD_GL_POST_FLAG_SHADOWS :
+            MD_GL_POST_FLAG_NONE;
+        post.output = MD_GL_OUTPUT_LINEAR;
         post.shading = {
-            .mode = MD_GL_SHADING_PHYSICAL,
+            .mode = sceneLight.performShading ?
+                MD_GL_SHADING_PHYSICAL :
+                MD_GL_SHADING_NONE,
             .colors = MD_GL_COLORS_LINEAR,
-            .lighting = lighting,
-            .light = settings.exposure * sceneLight.diffuseIntensity,
-            .environment = settings.exposure * sceneLight.ambientIntensity,
-            .unlit = !sceneLight.performShading
+            .lighting = lighting
         };
-        post.occlusion.temporal = history != nullptr;
-        post.occlusion.view_height = viewport[3];
-        post.occlusion.shadow.enabled = settings.useShadows;
-        post.occlusion.ao = {
-            .enabled = settings.useAmbientOcclusion,
-            .mode = MD_GL_AO_QUALITY,
+        post.ao = {
+            .mode = settings.useAmbientOcclusion ? MD_GL_AO_QUALITY : MD_GL_AO_NONE,
             .intensity = settings.ambientOcclusionIntensity
         };
-        // The tone mapping is done by the RenderEngine as well
-        post.linear = true;
 
         md_gl_post_input_t input = {};
         input.gbuffer = &gBuffer;
         input.camera = camera;
+        input.view_height = viewport[3];
         input.history = history ? history->accumulated : nullptr;
         input.region = {
             .x = region.begin.x,
