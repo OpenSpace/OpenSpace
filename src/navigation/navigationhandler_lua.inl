@@ -833,8 +833,7 @@ void flyToGeoInternal(std::string node, double latitude, double longitude,
  *        value of 5 means "fly to this position over a duration of 5 seconds"
  * \param shouldUseUpVector If true, try to use the up-direction when computing the
  *        target position for the camera. For globes, this means that North should be up,
- *        in relation to the camera's view direction. Note that for this to take effect,
- *        rolling motions must be enabled in the Path Navigator settings
+ *        in relation to the camera's view direction, even when Include Roll is off
  */
 [[codegen::luawrap]] void flyToGeo2(std::string node, double latitude, double longitude,
                                     std::optional<bool> useCurrentDistance,
@@ -874,8 +873,7 @@ void flyToGeoInternal(std::string node, double latitude, double longitude,
   *        a value of 5 means "fly to this position over a duration of 5 seconds"
   * \param shouldUseUpVector If true, try to use the up-direction when computing the
   *        target position for the camera. For globes, this means that North should be up,
-  *        in relation to the camera's view direction. Note that for this to take effect,
-  *        rolling motions must be enabled in the Path Navigator settings
+  *        in relation to the camera's view direction, even when Include Roll is off
   */
 [[codegen::luawrap]] void flyToGeo(std::string node, double latitude,
                                    double longitude, double altitude,
@@ -1041,9 +1039,8 @@ localPositionFromGeo(std::string nodeIdentifier, double latitude, double longitu
 }
 
 /**
- * Create a path to the navigation state described by the input table. Note that roll must
- * be included for the target up direction in the navigation state to be taken into
- * account.
+ * Create a path to the navigation state described by the input table. An explicit
+ * `Up` vector takes precedence over the Include Roll setting.
  *
  * \param navigationState A [NavigationState](#core_navigationstate) to fly to
  * \param duration An optional duration for the motion to take, in seconds. For example, a

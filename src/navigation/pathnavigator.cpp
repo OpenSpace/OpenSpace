@@ -67,8 +67,8 @@ namespace {
     constexpr BoolPropertyInfo IncludeRollInfo = {
         .identifier = "IncludeRoll",
         .name = "Include roll",
-        .description = "If disabled, roll is removed from the interpolation of camera "
-            "orientation.",
+        .description = "If disabled, camera paths remove roll unless the target "
+            "specifies an up direction.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = false
@@ -274,7 +274,8 @@ void PathNavigator::updateCamera(double deltaTime) {
         return;
     }
 
-    if (!_currentPath->startPoint().node() || !_currentPath->endPoint().node()) {
+    const Waypoint endPoint = _currentPath->endPoint();
+    if (!_currentPath->startPoint().node() || !endPoint.node()) {
         LERROR(
             "One of the scene graph nodes used in an active camera path was removed. "
             "Aborting path"
@@ -288,7 +289,6 @@ void PathNavigator::updateCamera(double deltaTime) {
         LDEBUG("Skipped to end of camera path");
         _currentPath->quitPath();
 
-        const Waypoint endPoint = _currentPath->endPoint();
         camera()->setPose(endPoint.pose());
         global::navigationHandler->orbitalNavigator().setFocusNode(
             endPoint.nodeIdentifier(),
@@ -323,7 +323,7 @@ void PathNavigator::updateCamera(double deltaTime) {
         global::navigationHandler->orbitalNavigator().setFocusNode(newAnchor, false);
     }
 
-    if (!_includeRoll) {
+    if (!_includeRoll && !endPoint.hasExplicitUp()) {
         removeRollRotation(newPose);
     }
 
@@ -333,9 +333,9 @@ void PathNavigator::updateCamera(double deltaTime) {
         LINFO("Reached target");
 
         // Also set the aim once the path is finished, if one should be set
-        if (_currentPath->endPoint().aimIdentifier().has_value()) {
+        if (endPoint.aimIdentifier().has_value()) {
             global::navigationHandler->orbitalNavigator().setAimNode(
-                *_currentPath->endPoint().aimIdentifier()
+                *endPoint.aimIdentifier()
             );
         }
 
