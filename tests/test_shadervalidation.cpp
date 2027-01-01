@@ -177,10 +177,6 @@ namespace {
         // CefWebGui: GuiRenderHandler
         dict.setValue("useAcceleratedRendering", true);
 
-        // Molecule: PostProcessing
-        dict.setValue("UseMotionBlur", 1);
-        dict.setValue("TileSize", 8);
-
         // Globebrowsing: RenderableGlobe::recompileShaders and RingsComponent, with one
         // active layer in each layer group
         constexpr std::array<std::string_view, 5> LayerGroups = {

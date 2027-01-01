@@ -27,61 +27,64 @@
 
 #include <openspace/rendering/renderable.h>
 
+#include <modules/molecule/src/animatedmolecule.h>
 #include <modules/molecule/src/def.h>
-#include <openspace/properties/propertyowner.h>
-#include <openspace/properties/misc/stringproperty.h>
+#include <modules/molecule/src/moleculerenderer.h>
+#include <modules/molecule/src/representation.h>
 #include <openspace/properties/misc/optionproperty.h>
+#include <openspace/properties/misc/stringproperty.h>
+#include <openspace/properties/propertyowner.h>
 #include <openspace/properties/scalar/boolproperty.h>
+#include <openspace/properties/scalar/doubleproperty.h>
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/vector/vec4property.h>
-#include <core/md_bitfield.h>
-#include <md_gl.h>
-#include <md_molecule.h>
-#include <md_trajectory.h>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace openspace {
 
 class RenderableMolecule : public Renderable {
 public:
     explicit RenderableMolecule(const Dictionary& dictionary);
-    ~RenderableMolecule() override;
+    ~RenderableMolecule() override = default;
 
     void initializeGL() override;
     void deinitializeGL() override;
 
     void render(const RenderData& data, RendererTasks& tasks) override;
+    void renderSecondary(const RenderData& data, RendererTasks& tasks) override;
     void update(const UpdateData& data) override;
 
     static openspace::Documentation Documentation();
 
 private:
-    void updateTrajectoryFrame(const UpdateData& data);
+    /**
+     * Moves the atoms to the current time of the animation.
+     *
+     * \return Whether the atoms have moved
+     */
+    bool updateTrajectoryFrame(const UpdateData& data);
 
-    void initMolecule(std::string_view molFile, std::string_view trajFile);
+    void renderMolecule(const RenderData& data,
+        const molecule::MoleculeRenderer::View& view);
 
-    // Indicates whether the molecule is in view in any camera's viewpoint
-    bool _renderableInView = true;
+    /**
+     * Returns whether this molecule is rendered in the `Opaque` render bin and lit
+     * together with all others for which this is the case.
+     */
+    bool isLitTogether() const;
 
-    // This represents the epoch which we derive our local frame time from
-    double _localEpoch = 0.0;
-    // This is the current frame of the trajectory
-    double _frame = 0.0;
-
-    md_molecule_t _molecule = {};
-    const md_trajectory_i* _trajectory = nullptr;
-    md_gl_molecule_t _glMolecule = {};
-    double _radius = 0.0;
+    /**
+     * Returns whether this is the last molecule in the scene that is lit together with
+     * others.
+     */
+    bool isLastLitTogether() const;
 
     struct Representation : public PropertyOwner {
-        explicit Representation(size_t number, const md_molecule_t& molecule_,
-            bool enabled_, molecule::rep::Type type_, molecule::rep::Color color_,
-            std::string filter_, float scale_, glm::vec4 uniformColor_);
-        ~Representation() override;
-
-        md_gl_representation_t glRep = {};
-        md_bitfield_t mask;
-        const md_molecule_t& molecule;
-        bool isDynamic = false;
+        Representation(size_t number, bool enabled_, molecule::rep::Type type_,
+            molecule::rep::Color color_, std::string filter_, float scale_,
+            glm::vec4 uniformColor_);
 
         BoolProperty enabled;
         OptionProperty type;
@@ -89,16 +92,33 @@ private:
         StringProperty filter;
         FloatProperty scale;
         Vec4Property uniformColor;
+
+        molecule::Representation data;
     };
+
+    bool _isInitialized = false;
+    /// Whether the molecule was visible in any viewport since the last update
+    bool _renderableInView = true;
+    molecule::ModelMatrix _model;
+    /// The time at which the animation started
+    double _localEpoch = 0.0;
+    /// The frame of the trajectory that is currently shown
+    double _frame = -1.0;
+    /// Whether the atoms were moved by the last update
+    bool _isMoving = false;
+
+    molecule::AnimatedMolecule _molecule;
 
     std::vector<std::unique_ptr<Representation>> _repData;
     PropertyOwner _repProps;
 
     StringProperty _moleculeFile;
     StringProperty _trajectoryFile;
-    BoolProperty _coarseGrained;
-    BoolProperty _applyPbcOnLoad;
-    BoolProperty _applyPbcPerFrame;
+    StringProperty _lightSourceNode;
+    BoolProperty _performShading;
+    FloatProperty _ambientIntensity;
+    FloatProperty _diffuseIntensity;
+    BoolProperty _applyPbc;
     DoubleProperty _animationBaseScale;
     DoubleProperty _animationSpeed;
     OptionProperty _animationRepeatMode;

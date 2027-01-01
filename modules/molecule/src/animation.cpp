@@ -22,13 +22,43 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#include <modules/molecule/src/animation.h>
 
-out vec4 out_color;
+#include <openspace/misc/assert.h>
+#include <algorithm>
+#include <cmath>
 
-uniform sampler2D tex;
+namespace molecule {
 
+double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode) {
+    if (numFrames <= 1) {
+        return 0.0;
+    }
 
-void main() {
-  out_color = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
+    const double lastFrame = static_cast<double>(numFrames - 1);
+    switch (mode) {
+        case AnimationRepeatMode::PingPong:
+        {
+            const double frame = std::fmod(std::abs(time), 2.0 * lastFrame);
+            return frame > lastFrame ? 2.0 * lastFrame - frame : frame;
+        }
+        case AnimationRepeatMode::Wrap:
+        {
+            const double length = static_cast<double>(numFrames);
+            const double frame = std::fmod(time, length);
+            // There is nothing between the last frame and the first one, so the last one
+            // is shown until the animation starts over
+            return std::min(frame < 0.0 ? frame + length : frame, lastFrame);
+        }
+        case AnimationRepeatMode::Clamp:
+            return std::clamp(time, 0.0, lastFrame);
+        default:
+            throw openspace::MissingCaseException();
+    }
 }
+
+double upcomingTime(double time, double timeStep) {
+    return time + std::copysign(std::max(std::abs(timeStep), 1.0), timeStep);
+}
+
+} // namespace molecule

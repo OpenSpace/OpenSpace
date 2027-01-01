@@ -24,22 +24,13 @@
 
 #version 460 core
 
-out vec4 out_color;
-
-uniform sampler2D texColor;
-uniform sampler2D texDepth;
-// The textures contain the image at their origin, while the target viewport might be
-// offset, for example for the right eye of a side-by-side stereo window
-uniform ivec2 viewportOffset;
+const vec2 Positions[3] = vec2[](
+  vec2(-1.0, -1.0),
+  vec2(3.0, -1.0),
+  vec2(-1.0, 3.0)
+);
 
 
 void main() {
-  ivec2 coord = ivec2(gl_FragCoord.xy) - viewportOffset;
-  float depth = texelFetch(texDepth, coord, 0).x;
-  if (depth == 1.0) {
-    out_color = vec4(0.0, 0.0, 0.0, 0.0);
-  }
-  else {
-    out_color = texelFetch(texColor, coord, 0);
-  }
+  gl_Position = vec4(Positions[gl_VertexID], 0.0, 1.0);
 }

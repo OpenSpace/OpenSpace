@@ -25,40 +25,47 @@
 #include <modules/molecule/src/renderablesimulationbox.h>
 
 #include <modules/molecule/moleculemodule.h>
-#include <modules/molecule/src/cache.h>
-#include <modules/molecule/src/coloring.h>
-#include <modules/molecule/src/loader.h>
-#include <modules/molecule/src/postprocessing.h>
-#include <modules/molecule/src/util.h>
+#include <modules/molecule/src/animation.h>
+#include <modules/molecule/src/lighting.h>
+#include <modules/molecule/src/molecularsystem.h>
+#include <modules/molecule/src/moleculerenderer.h>
 #include <openspace/documentation/documentation.h>
 #include <openspace/engine/globals.h>
 #include <openspace/engine/moduleengine.h>
-#include <openspace/engine/windowdelegate.h>
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/logging/logmanager.h>
+#include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
 #include <openspace/opengl/gl.h>
 #include <openspace/opengl/openglstatecache.h>
-#include <openspace/opengl/textureunit.h>
-#include <openspace/rendering/renderable.h>
+#include <openspace/query/query.h>
 #include <openspace/rendering/renderengine.h>
-#include <openspace/util/httprequest.h>
 #include <openspace/util/updatestructures.h>
 #include <glm/gtc/random.hpp>
 #include <core/md_allocator.h>
-#include <core/md_array.h>
-#include <core/md_bitfield.h>
-#include <md_util.h>
-#include <md_script.h>
-#include <md_filter.h>
+#include <algorithm>
 #include <cmath>
-#include <string_view>
-#include <type_traits>
+#include <format>
+#include <limits>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace {
     using namespace openspace;
 
     constexpr std::string_view _loggerCat = "RenderableSimulationBox";
+
+    // The simulation is not shown if it is further away than this
+    constexpr double MaxDistance = 10000.0;
+
+    // The size of an ångström is chosen such that the simulation has the same size on the
+    // screen as if it was at this distance, regardless of how far away it is
+    constexpr double ApparentDistance = 100.0;
+
+    // The scale of the view space in which the molecules are rendered. This only has an
+    // influence on the separation of the eyes in stereoscopic rendering
+    constexpr float ViewScale = 0.1f;
 
     constexpr OptionPropertyInfo RepresentationInfo = {
         .identifier = "Representation",
@@ -134,6 +141,52 @@ namespace {
         .description = "The filter used to remove parts of the dataset."
     };
 
+    constexpr StringPropertyInfo LightSourceNodeInfo = {
+        .identifier = "LightSourceNode",
+        .name = "Light source",
+        .description = "The identifier of the scene graph node, for example the Sun, "
+            "that illuminates the molecules. If not specified, the light is attached to "
+            "the camera and comes from its upper right.",
+        .visibility = Visibility::AdvancedUser
+    };
+
+    constexpr BoolPropertyInfo PerformShadingInfo = {
+        .identifier = "PerformShading",
+        .name = "Perform shading",
+        .description = "Determines whether the light is applied to the molecules. If "
+            "this is disabled, only the ambient occlusion and the shadows are applied "
+            "to the colors. This is meant for the inside of an atmosphere, which "
+            "applies its own light. In that case, the light source should be the Sun.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = true
+        }
+    };
+
+    constexpr FloatPropertyInfo AmbientIntensityInfo = {
+        .identifier = "AmbientIntensity",
+        .name = "Ambient intensity",
+        .description = "A multiplier for the light from the surroundings, which is "
+            "reduced by the ambient occlusion.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 5.f }
+        }
+    };
+
+    constexpr FloatPropertyInfo DiffuseIntensityInfo = {
+        .identifier = "DiffuseIntensity",
+        .name = "Diffuse intensity",
+        .description = "A multiplier for the light from the light source, which is "
+            "reduced by the shadows.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 5.f }
+        }
+    };
+
     constexpr Vec4PropertyInfo CircleColorInfo = {
         .identifier = "CircleColor",
         .name = "Circle color",
@@ -163,7 +216,6 @@ namespace {
             .minMax = { 0.f, 1.f }
         }
     };
-
 
     // Renders a molecular dynamics simulation with multiple molecule types in a periodic
     // boundary box. This can for example be used to show the distribution of different
@@ -195,6 +247,7 @@ namespace {
         enum class [[codegen::map(molecule::rep::Type)]] Representation {
             SpaceFill,
             Licorice,
+            BallAndStick,
             Ribbons,
             Cartoon
         };
@@ -203,14 +256,20 @@ namespace {
             [[codegen::Info(RepresentationInfo)]];
 
         enum class [[codegen::map(molecule::rep::Color)]] Coloring {
-            // Uniform,
-            Cpk,
-            AtomIndex,
-            ResId,
+            ParticleType,
+            ParticleIndex,
+            ResType,
+            ResName,
+            ResSeqId,
             ResIndex,
             ChainId,
             ChainIndex,
-            SecondaryStructure
+            PartIndex,
+            SecondaryStructure,
+            // The former names of `ParticleType`, `ParticleIndex`, and `ResName`
+            Cpk,
+            AtomIndex,
+            ResId
         };
 
         std::optional<Coloring> coloring [[codegen::Info(ColoringInfo)]];
@@ -230,6 +289,14 @@ namespace {
         float collisionRadius [[codegen::Info(CollisionRadiusInfo)]];
 
         std::optional<std::string> filter [[codegen::Info(FilterInfo)]];
+
+        std::optional<std::string> lightSourceNode [[codegen::Info(LightSourceNodeInfo)]];
+
+        std::optional<bool> performShading [[codegen::Info(PerformShadingInfo)]];
+
+        std::optional<float> ambientIntensity [[codegen::Info(AmbientIntensityInfo)]];
+
+        std::optional<float> diffuseIntensity [[codegen::Info(DiffuseIntensityInfo)]];
 
         std::optional<glm::vec4> circleColor [[codegen::Info(CircleColorInfo)]];
 
@@ -261,6 +328,10 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     , _simulationBox(SimulationBoxInfo)
     , _collisionRadius(CollisionRadiusInfo)
     , _filter(FilterInfo)
+    , _lightSourceNode(LightSourceNodeInfo)
+    , _performShading(PerformShadingInfo)
+    , _ambientIntensity(AmbientIntensityInfo)
+    , _diffuseIntensity(DiffuseIntensityInfo)
     , _circleColor(CircleColorInfo)
     , _circleWidth(CircleWidthInfo)
     , _circleFalloff(CircleFalloffInfo)
@@ -269,81 +340,39 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
 
     auto onUpdateRep = [this]() {
         for (Molecules& mol : _molecules) {
-            const molecule::rep::Type t =
-                static_cast<molecule::rep::Type>(_representation.value());
-            molecule::updateRepType(mol.data.drawRep, t, _repScale);
+            mol.representation.setType(
+                static_cast<molecule::rep::Type>(_representation.value()),
+                _repScale
+            );
         }
     };
 
     auto onUpdateCol = [this]() {
         for (Molecules& mol : _molecules) {
-            md_bitfield_t mask = md_bitfield_create(default_allocator);
+            mol.representation.setColor(
+                static_cast<molecule::rep::Color>(_coloring.value())
+            );
+        }
+    };
 
-            const std::string& filter = _filter;
-            if (!filter.empty() && filter != "" && filter != "all") {
-                str_t str = { filter.data(), static_cast<int64_t>(filter.length()) };
-                std::array<char, 1024> buf = { '\0' };
-
-                const bool success = md_filter(
-                    &mask,
-                    str,
-                    &mol.data.molecule,
-                    nullptr,
-                    nullptr,
-                    buf.data(),
-                    static_cast<int>(buf.size())
-                );
-                if (!success) {
-                    LERROR(std::format("Invalid filter expression: {}", buf.data()));
-                    md_bitfield_clear(&mask);
-                    md_bitfield_set_range(&mask, 0, mol.data.molecule.atom.count);
-                }
-            }
-            else {
-                md_bitfield_set_range(&mask, 0, mol.data.molecule.atom.count);
-            }
-
-            const molecule::rep::Type t =
-                static_cast<molecule::rep::Type>(_representation.value());
-            molecule::updateRepType(mol.data.drawRep, t, _repScale);
-            const molecule::rep::Color c =
-                static_cast<molecule::rep::Color>(_coloring.value());
-            molecule::updateRepColor(mol.data.drawRep, mol.data.molecule, c, mask);
+    auto onUpdateFilter = [this]() {
+        for (Molecules& mol : _molecules) {
+            mol.representation.setFilter(_filter);
         }
     };
 
     const Parameters p = codegen::bake<Parameters>(dictionary);
 
-    for (const Parameters::MoleculeData& mod : p.molecules) {
-        _molecules.emplace_back(mod.moleculeFile, mod.trajectoryFile, mod.count);
-    }
-
-    _representation.addOptions({
-        { std::to_underlying(molecule::rep::Type::SpaceFill), "Space Fill" },
-        { std::to_underlying(molecule::rep::Type::Ribbons), "Ribbons" },
-        { std::to_underlying(molecule::rep::Type::Cartoon), "Cartoon" },
-        { std::to_underlying(molecule::rep::Type::Licorice), "Licorice" }
-    });
+    molecule::addTypeOptions(_representation);
     _representation = static_cast<int>(codegen::map<molecule::rep::Type>(
         p.representation.value_or(Parameters::Representation::SpaceFill)
     ));
     _representation.onChange(onUpdateRep);
     addProperty(_representation);
 
-    _coloring.addOptions({
-        { std::to_underlying(molecule::rep::Color::Cpk), "CPK" },
-        { std::to_underlying(molecule::rep::Color::AtomIndex), "Atom Index" },
-        { std::to_underlying(molecule::rep::Color::ResId), "Residue ID" },
-        { std::to_underlying(molecule::rep::Color::ResIndex), "Residue Index" },
-        { std::to_underlying(molecule::rep::Color::ChainId), "Chain ID" },
-        { std::to_underlying(molecule::rep::Color::ChainIndex), "Chain Index" },
-        {
-            std::to_underlying(molecule::rep::Color::SecondaryStructure),
-            "Secondary Structure"
-        }
-    });
+    molecule::addColorOptions(_coloring);
     _coloring = static_cast<int>(codegen::map<molecule::rep::Color>(
-        p.coloring.value_or(Parameters::Coloring::Cpk)
+        p.coloring.value_or(Parameters::Coloring::ParticleType)
     ));
     _coloring.onChange(onUpdateCol);
     addProperty(_coloring);
@@ -367,8 +396,28 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     _collisionRadius = p.collisionRadius;
 
     _filter = p.filter.value_or(_filter);
-    _filter.onChange(onUpdateCol);
+    _filter.onChange(onUpdateFilter);
     addProperty(_filter);
+
+    _lightSourceNode.onChange([this]() {
+        const std::string& node = _lightSourceNode;
+        if (!node.empty() && !sceneGraphNode(node)) {
+            LWARNING(std::format(
+                "Could not find node '{}' as illumination for '{}'", node, identifier()
+            ));
+        }
+    });
+    _lightSourceNode = p.lightSourceNode.value_or(_lightSourceNode);
+    addProperty(_lightSourceNode);
+
+    _performShading = p.performShading.value_or(_performShading);
+    addProperty(_performShading);
+
+    _ambientIntensity = p.ambientIntensity.value_or(_ambientIntensity);
+    addProperty(_ambientIntensity);
+
+    _diffuseIntensity = p.diffuseIntensity.value_or(_diffuseIntensity);
+    addProperty(_diffuseIntensity);
 
     _circleColor = p.circleColor.value_or(_circleColor);
     _circleColor.setViewOption(Property::ViewOptions::Color);
@@ -380,35 +429,40 @@ RenderableSimulationBox::RenderableSimulationBox(const Dictionary& dictionary)
     _circleFalloff = p.circleFalloff.value_or(_circleFalloff);
     addProperty(_circleFalloff);
 
-    for (Molecules& molecule : _molecules) {
-        Molecules::Data mol;
-        for (int i = 0; i < molecule.count; i++) {
-            mol.states.emplace_back(
-                i == 0 ? _simulationBox.value() / 2.0 :
-                glm::linearRand(glm::dvec3(0.0), _simulationBox.value()),
-                glm::linearRand(0.0, glm::two_pi<double>()),
-                glm::sphericalRand(_linearVelocity.value()),
-                glm::sphericalRand(_angularVelocity.value())
-            );
+    for (const Parameters::MoleculeData& mod : p.molecules) {
+        Molecules mol;
+        mol.moleculeFile = mod.moleculeFile;
+        mol.trajectoryFile = mod.trajectoryFile;
+        for (int i = 0; i < mod.count; i++) {
+            mol.states.push_back({
+                .position = i == 0 ?
+                    _simulationBox.value() / 2.0 :
+                    glm::linearRand(glm::dvec3(0.0), _simulationBox.value()),
+                .angle = glm::linearRand(0.0, glm::two_pi<double>()),
+                .direction = glm::sphericalRand<double>(_linearVelocity),
+                .rotationAxis = glm::sphericalRand<double>(_angularVelocity)
+            });
         }
-        molecule.data = std::move(mol);
+        _molecules.push_back(std::move(mol));
     }
+    onUpdateRep();
+    onUpdateCol();
+    onUpdateFilter();
 
-    setRenderBin(RenderBin::Overlay);
-}
+    setBoundingSphere(glm::compMax(_simulationBox.value()) / 2.0);
 
-RenderableSimulationBox::~RenderableSimulationBox() {
-    for (Molecules& mol : _molecules) {
-        freeMolecule(mol.data);
-    }
+    // The circle is transparent. Rendering after the deferred casters prevents the
+    // atmosphere of a planet from being drawn on top of the molecules
+    setRenderBin(RenderBin::PostDeferredTransparent);
 }
 
 void RenderableSimulationBox::initializeGL() {
     ZoneScoped;
 
-    global::moduleEngine->module<MoleculeModule>()->initializeShaders();
+    // mdlib loads its OpenGL functions when the renderer is created, which has to happen
+    // before the molecule creates any buffers
+    global::moduleEngine->module<MoleculeModule>()->renderer();
 
-    // Initialize billboard
     _billboard.program = opengl::ProgramObject::Build(
         "Simulationbox Billboard",
         absPath("${MODULE_MOLECULE}/shaders/billboard_vs.glsl"),
@@ -416,235 +470,183 @@ void RenderableSimulationBox::initializeGL() {
     );
     opengl::updateUniformLocations(*_billboard.program, _billboard.uniforms);
 
-    glGenVertexArrays(1, &_billboard.vao);
+    glCreateVertexArrays(1, &_billboard.vao);
 
     for (Molecules& mol : _molecules) {
-        initMolecule(mol.data, mol.moleculeFile, mol.trajectoryFile.value_or(""));
-        const std::string& filter = _filter;
-
-        md_bitfield_t mask = md_bitfield_create(default_allocator);
-        if (!filter.empty() && filter != "all") {
-            str_t str = { filter.data(), static_cast<int64_t>(filter.length()) };
-            char errBuf[1024];
-
-            const bool success = md_filter(
-                &mask,
-                str,
-                &mol.data.molecule,
-                nullptr,
-                nullptr,
-                errBuf,
-                sizeof(errBuf)
-            );
-            if (!success) {
-                LERROR(std::format("Invalid filter expression: {}", errBuf));
-                md_bitfield_clear(&mask);
-                md_bitfield_set_range(&mask, 0, mol.data.molecule.atom.count);
-            }
-        }
-        else {
-            md_bitfield_set_range(&mask, 0, mol.data.molecule.atom.count);
-        }
-
-        const molecule::rep::Type t =
-            static_cast<molecule::rep::Type>(_representation.value());
-        molecule::updateRepType(mol.data.drawRep, t, _repScale);
-        const molecule::rep::Color c =
-            static_cast<molecule::rep::Color>(_coloring.value());
-        molecule::updateRepColor(mol.data.drawRep, mol.data.molecule, c, mask);
+        mol.molecule.initialize(
+            molecule::MolecularSystem::load(mol.moleculeFile, mol.trajectoryFile)
+        );
     }
 }
 
 void RenderableSimulationBox::deinitializeGL() {
-    global::moduleEngine->module<MoleculeModule>()->deinitializeShaders();
+    for (Molecules& mol : _molecules) {
+        mol.representation.deinitialize();
+        mol.molecule.deinitialize();
+    }
 
-    glDeleteBuffers(1, &_billboard.vao);
+    glDeleteVertexArrays(1, &_billboard.vao);
+    _billboard.vao = 0;
     _billboard.program = nullptr;
 }
 
 void RenderableSimulationBox::update(const UpdateData& data) {
+    ZoneScoped;
+
+    _model.previous = _model.current;
+
     // Avoid updating if not in view, as it can be quite expensive
     if (!_renderableInView) {
         return;
     }
-
     _renderableInView = false;
 
-    double tCur = data.time.j2000Seconds();
-    double dt = tCur - data.previousFrameTime.j2000Seconds();
+    const double time = data.time.j2000Seconds();
+    const double dt = time - data.previousFrameTime.j2000Seconds();
 
+    ThreadPool& pool = global::moduleEngine->module<MoleculeModule>()->threadPool();
     for (Molecules& mol : _molecules) {
-        // Update animation
-        if (mol.data.trajectory) {
-            // Emulate PingPong animation by manipulating the local time t_local per
-            // trajectory
-            const int64_t numFrames = md_trajectory_num_frames(mol.data.trajectory);
-            double frame = std::fmod(tCur * _animationSpeed, 2.0 * numFrames);
-            if (frame > numFrames) {
-                frame = 2.0 * numFrames - frame;
-            }
-
-            molecule::interpolateFrame(
-                mol.data.molecule,
-                mol.data.trajectory,
-                molecule::InterpolationType::Cubic,
-                frame
+        const int64_t numFrames = mol.molecule.system().numFrames();
+        if (numFrames > 0) {
+            constexpr molecule::AnimationRepeatMode Mode =
+                molecule::AnimationRepeatMode::PingPong;
+            const double t = time * _animationSpeed;
+            const double nextT = molecule::upcomingTime(t, dt * _animationSpeed);
+            mol.molecule.setFrame(
+                molecule::timeToFrame(t, numFrames, Mode),
+                molecule::ApplyPbc::No,
+                pool
             );
-            md_gl_molecule_set_atom_position(
-                &mol.data.drawMol,
-                0,
-                static_cast<uint32_t>(mol.data.molecule.atom.count),
-                mol.data.molecule.atom.x,
-                mol.data.molecule.atom.y,
-                mol.data.molecule.atom.z,
-                0
-            );
+            mol.molecule.prefetch(molecule::timeToFrame(nextT, numFrames, Mode), pool);
         }
+        mol.representation.update(mol.molecule, molecule::HasMoved(numFrames > 0));
 
-        // Update simulation
-        updateSimulation(mol.data, dt * _simulationSpeed);
+        updateSimulation(mol, dt * _simulationSpeed);
     }
 }
 
 void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
-    global::renderEngine->openglStateCache().loadCurrentGLState();
+    ZoneScoped;
 
-    // Compute distance from camera to molecule
-    glm::vec3 forward = data.modelTransform.translation - data.camera.position();
-    glm::vec3 dir = data.camera.viewDirectionWorldSpace();
-
-    // "Signed" distance from camera to object
-    const float distance = length(forward) * sign(glm::dot(dir, forward));
-    // We apply artificial scaling to everything to cheat a bit with the unit system
-    const float fakeScaling = 100.f / distance;
-
-    // Distance < 0 means behind the camera, 1E4 is arbitrary
-    if (distance < 0.f || distance > 1E4) {
+    const double distance = glm::distance(
+        data.modelTransform.translation,
+        data.camera.position()
+    );
+    if (distance == 0.0 || distance > MaxDistance) {
         return;
     }
 
-    _renderableInView = true;
+    Camera camera = data.camera;
+    camera.setScaling(ViewScale);
 
-    // Because the molecule is small, a scaling of the view matrix causes the molecule to
-    // be moved out of view in clip space. Resetting the scaling for the molecule is fine
-    // for now. This will have an impact on stereoscopic depth though
-    Camera camCopy = data.camera;
-    camCopy.setScaling(0.1f);
-
-    const glm::mat4 viewMatrix =
-        camCopy.combinedViewMatrix() *
-        glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
-        glm::scale(glm::dmat4(1.0), data.modelTransform.scale) *
-        glm::dmat4(data.modelTransform.rotation) *
-        glm::scale(glm::dmat4(1.0), glm::dvec3(fakeScaling)) *
-        glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0);
-
-    const glm::mat4 projMatrix = glm::dmat4(camCopy.sgctInternal.projectionMatrix());
-
-    // We want to preallocate this to avoid reallocations
-    size_t count = 0;
+    // The parts of the molecules that reach out of the simulation box
+    double extent = 0.0;
     for (const Molecules& mol : _molecules) {
-        count += mol.data.states.size();
+        extent = std::max(
+            extent,
+            glm::length(mol.molecule.center()) + mol.molecule.radius() +
+                mol.representation.extent(mol.molecule)
+        );
     }
 
-    std::vector<md_gl_draw_op_t> drawOps;
-    drawOps.reserve(count);
+    // The scale of the simulation has to be the same along all axes
+    const double scale =
+        glm::compMax(data.modelTransform.scale) * ApparentDistance / distance;
+    const molecule::MoleculeRenderer::View view = {
+        .view = camera.combinedViewMatrix(),
+        .projection = glm::dmat4(camera.sgctInternal.projectionMatrix())
+    };
+    _model.current =
+        glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
+        glm::scale(glm::dmat4(1.0), glm::dvec3(scale)) *
+        glm::dmat4(data.modelTransform.rotation) *
+        glm::translate(glm::dmat4(1.0), -_simulationBox.value() / 2.0);
+    molecule::Light light = molecule::lightInWorldSpace(
+        camera,
+        data.modelTransform.translation,
+        _lightSourceNode.value()
+    );
+    light.ambientIntensity = _ambientIntensity;
+    light.diffuseIntensity = _diffuseIntensity;
+    light.performShading = _performShading;
+    const molecule::MoleculeRenderer::Placement placement = {
+        .model = _model,
+        .center = _simulationBox.value() / 2.0,
+        .radius = glm::length(_simulationBox.value()) / 2.0 + extent,
+        .light = light
+    };
+    if (!molecule::MoleculeRenderer::isVisible(view, placement)) {
+        return;
+    }
+    _renderableInView = true;
 
-    std::vector<glm::mat4> transforms;
-    transforms.reserve(count);
+    const md_temp_scope_t memory = md_temp_begin();
+    defer { md_temp_end(memory); };
 
-    for (const Molecules& mol : _molecules) {
-        for (const Molecules::Data::State& state : mol.data.states) {
-            glm::dmat4 transform =
-                glm::translate(glm::dmat4(1.0), state.position) *
-                glm::rotate(glm::dmat4(1.0), state.angle, state.rotationAxis);
+    using Instance = molecule::MoleculeRenderer::Instance;
+    Instance* instances = md_temp_alloc_array(memory, Instance, _molecules.size());
+    size_t numInstances = 0;
+    for (Molecules& mol : _molecules) {
+        if (mol.transforms.empty()) {
+            // mdlib draws a single molecule if there are no copies
+            continue;
+        }
 
-            transforms.emplace_back(transform);
-            drawOps.emplace_back(&mol.data.drawRep, glm::value_ptr(transforms.back()));
+        const md_gl_copies_t copies = {
+            .transforms = glm::value_ptr(mol.transforms.front()),
+            .prev_transforms = mol.previousTransforms.empty() ?
+                nullptr :
+                glm::value_ptr(mol.previousTransforms.front()),
+            .count = static_cast<uint32_t>(mol.transforms.size())
+        };
+        const std::optional<md_gl_rep_t> representation =
+            mol.representation.glRep(copies);
+        if (representation) {
+            instances[numInstances] = {
+                &mol.molecule.glMolecule(),
+                *representation,
+                placement
+            };
+            numInstances++;
         }
     }
 
     MoleculeModule* mod = global::moduleEngine->module<MoleculeModule>();
+    mod->renderer().render(
+        std::span(instances, numInstances),
+        view,
+        opacity(),
+        mod->renderSettings()
+    );
 
-    md_gl_draw_args_t args = {
-        .shaders = &mod->shaders(),
-        .draw_operations = { static_cast<uint32_t>(drawOps.size()), drawOps.data() },
-        .view_transform = {
-            .view_matrix = glm::value_ptr(viewMatrix),
-            .projection_matrix = glm::value_ptr(projMatrix),
-            .prev_view_matrix = nullptr,
-            .prev_projection_matrix = nullptr
-        },
-        .options = 0
-    };
+    renderCircle(data, camera, scale, distance);
+}
 
-    // Draw molecule offscreen
-    GLint defaultFbo;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &defaultFbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, mod->fbo());
-    // Shading rendering of mold
-    const GLenum bufs[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
-    glDrawBuffers(2, bufs);
-
-    // The post-processing expects the image at the origin of the molecule framebuffer,
-    // but the current viewport might be offset, for example for the right eye of a
-    // side-by-side stereo window
-    std::array<GLint, 4> viewport;
-    glGetIntegerv(GL_VIEWPORT, viewport.data());
-    glViewport(0, 0, viewport[2], viewport[3]);
-
-    // The molecule framebuffer uses the standard depth, not the reversed one of the
-    // scene. The scope limits the standard convention to this block
-    {
-        const opengl::DepthConventionScope standardDepth = opengl::DepthConventionScope(
-            opengl::DepthConvention::Standard
-        );
-
-        glClearColor(0.f, 0.f, 0.f, 0.f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glEnable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
-
-        glEnable(GL_CULL_FACE);
-        glCullFace(GL_BACK);
-
-        glEnablei(GL_BLEND, 0);
-        glDisablei(GL_BLEND, 1);
-        glBlendColor(0.f, 0.f, 0.f, opacity());
-        glBlendEquationi(0, GL_FUNC_ADD);
-        glBlendFuncSeparatei(
-            0,
-            GL_SRC_ALPHA,
-            GL_ONE_MINUS_SRC_ALPHA,
-            GL_CONSTANT_ALPHA,
-            GL_ONE_MINUS_CONSTANT_ALPHA
-        );
-
-        molecule::draw(args);
-
-        glBindFramebuffer(GL_FRAMEBUFFER, defaultFbo);
-    }
-    global::renderEngine->openglStateCache().resetViewportState();
-
-    // Draw billboard pre-rendered with molecule inside
-    const glm::dmat4 billboardModel =
-        camCopy.combinedViewMatrix() *
+void RenderableSimulationBox::renderCircle(const RenderData& data, const Camera& camera,
+                                           double scale, double distance)
+{
+    const glm::dmat4 model =
+        camera.combinedViewMatrix() *
         glm::translate(glm::dmat4(1.0), data.modelTransform.translation) *
-        glm::scale(
-            glm::dmat4(1.0),
-            data.modelTransform.scale * _simulationBox.value() * glm::dvec3(fakeScaling)
-        );
-    const glm::mat4 faceCamera = inverse(camCopy.viewRotationMatrix());
-    const glm::mat4 transform = projMatrix * glm::mat4(billboardModel) * faceCamera;
+        glm::scale(glm::dmat4(1.0), _simulationBox.value() * scale);
+    const glm::dmat4 faceCamera = glm::inverse(camera.viewRotationMatrix());
+    const glm::dmat4 projection = glm::dmat4(camera.sgctInternal.projectionMatrix());
     const double width =
         distance / glm::compMax(_simulationBox.value() * data.modelTransform.scale) *
         0.01 * _circleWidth;
+    // The distance along the view axis in the view space of the scene
+    const double depth =
+        -(model * glm::dvec4(0.0, 0.0, 0.0, 1.0)).z * data.camera.scaling() / ViewScale;
 
-    const glm::dvec4 depthVec = glm::dmat4(data.camera.sgctInternal.projectionMatrix()) *
-        billboardModel * glm::dvec4(0.0, 0.0, 0.0, 1.0);
-
+    if (_billboard.program->isDirty()) [[unlikely]] {
+        _billboard.program->rebuildFromFile();
+        opengl::updateUniformLocations(*_billboard.program, _billboard.uniforms);
+    }
     _billboard.program->activate();
-    _billboard.program->setUniform(_billboard.uniforms.transform, transform);
+    _billboard.program->setUniform(
+        _billboard.uniforms.transform,
+        glm::mat4(projection * model * faceCamera)
+    );
     _billboard.program->setUniform(
         _billboard.uniforms.strokeWidth,
         static_cast<float>(width)
@@ -655,11 +657,13 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     );
     _billboard.program->setUniform(
         _billboard.uniforms.fragDepth,
-        static_cast<float>(depthVec.w)
+        static_cast<float>(depth)
     );
     _billboard.program->setUniform(_billboard.uniforms.strokeColor, _circleColor);
     _billboard.program->setUniform(_billboard.uniforms.opacity, opacity());
 
+    // The inside of the circle is transparent and must not hide what is behind it
+    glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_CULL_FACE);
@@ -667,15 +671,14 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
     glBindVertexArray(_billboard.vao);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
+    _billboard.program->deactivate();
 
-    glEnable(GL_CULL_FACE);
-
-    global::renderEngine->openglStateCache().resetBlendState();
+    global::renderEngine->openglStateCache().resetCachedStates();
 }
 
-void RenderableSimulationBox::updateSimulation(Molecules::Data& mol, double dt) {
+void RenderableSimulationBox::updateSimulation(Molecules& mol, double dt) {
     // Update positions / rotations
-    for (Molecules::Data::State& molecule : mol.states) {
+    for (Molecules::State& molecule : mol.states) {
         molecule.position += molecule.direction * dt;
         molecule.position = glm::mod(molecule.position, _simulationBox.value());
         molecule.angle += glm::length(molecule.rotationAxis) * dt;
@@ -688,8 +691,8 @@ void RenderableSimulationBox::updateSimulation(Molecules::Data& mol, double dt) 
     // mass, and are order-dependent
     for (auto it1 = mol.states.begin(); it1 != mol.states.end(); it1++) {
         for (auto it2 = std::next(it1); it2 != mol.states.end(); it2++) {
-            Molecules::Data::State& m1 = *it1;
-            Molecules::Data::State& m2 = *it2;
+            Molecules::State& m1 = *it1;
+            Molecules::State& m2 = *it2;
 
             glm::dvec3 distVec = m2.position - m1.position;
             double distSquared = glm::dot(distVec, distVec);
@@ -716,50 +719,16 @@ void RenderableSimulationBox::updateSimulation(Molecules::Data& mol, double dt) 
             m2.position += dir * intersection;
         }
     }
-}
 
-void RenderableSimulationBox::initMolecule(Molecules::Data& mol,
-                                           std::filesystem::path molFile,
-                                           std::filesystem::path trajFile)
-{
-    LDEBUG(std::format("Loading molecule file '{}'", molFile));
-
-    // Free previously loaded molecule
-    freeMolecule(mol);
-
-    const md_molecule_t* molecule = molecule::loadMolecule(molFile);
-    if (!molecule) {
-        return;
-    }
-
-    md_molecule_copy(&mol.molecule, molecule, default_allocator);
-
-    if (!trajFile.empty()) {
-        LDEBUG(std::format("Loading trajectory file '{}'", trajFile));
-        mol.trajectory = molecule::loadTrajectory(trajFile);
-
-        if (!mol.trajectory) {
-            LERROR("Failed to initialize trajectory: failed to load file");
-            return;
+    std::swap(mol.transforms, mol.previousTransforms);
+    mol.transforms.clear();
+    for (const Molecules::State& state : mol.states) {
+        glm::dmat4 transform = glm::translate(glm::dmat4(1.0), state.position);
+        if (state.rotationAxis != glm::dvec3(0.0)) {
+            transform = glm::rotate(transform, state.angle, state.rotationAxis);
         }
+        mol.transforms.emplace_back(transform);
     }
-
-    double sphere = glm::compMax(_simulationBox.value()) / 2.0;
-    setBoundingSphere(sphere);
-
-    md_gl_molecule_init(&mol.drawMol, &mol.molecule);
-    md_gl_representation_init(&mol.drawRep, &mol.drawMol);
-}
-
-void RenderableSimulationBox::freeMolecule(Molecules::Data& mol) {
-    md_gl_representation_free(&mol.drawRep);
-    md_gl_molecule_free(&mol.drawMol);
-    md_molecule_free(&mol.molecule, default_allocator);
-
-    mol.molecule = {};
-    mol.trajectory = nullptr;
-    mol.drawMol = {};
-    mol.drawRep = {};
 }
 
 } // namespace openspace

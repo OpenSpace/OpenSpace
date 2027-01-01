@@ -22,50 +22,49 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_MODULE_MOLECULE___CACHE___H__
-#define __OPENSPACE_MODULE_MOLECULE___CACHE___H__
+#include "depth.glsl"
+#include "fragment.glsl"
 
-#include <md_types.h>
-#include <filesystem>
-#include <span>
-#include <string_view>
+// The light from the molecules, multiplied with their coverage, which is the alpha value
+uniform sampler2D imageTexture;
+// Their depth, which is the same as that of the rest of the scene
+uniform sampler2D depthTexture;
+// Their normals in view space, in the spherical encoding of mdlib
+uniform sampler2D normalTexture;
+// The lower left corner of the image in the window and its size. The textures can be
+// larger than the image
+uniform vec2 imageOrigin;
+uniform vec2 imageSize;
+// The projection with which the molecules were rendered
+uniform mat4 projection;
+uniform float opacity;
 
-struct md_molecule_t;
-struct md_trajectory_i;
-struct md_trajectory_frame_header_t;
-struct md_frame_cache_lock_t;
 
-// @NOTE(Robin) If you want to go full blown cplusplus bananas mode, you can use smart
-// pointers (shared external + weak internal) to keep some type of reference counting
-// going and free resources when they are not held by any external pointers anymore. I'm
-// not going to care about that right now.
+vec3 decodeNormal(vec2 encoded) {
+  vec2 v = encoded * 4.0 - 2.0;
+  float f = dot(v, v);
+  return vec3(v * sqrt(max(1.0 - f / 4.0, 0.0)), 1.0 - f / 2.0);
+}
 
-struct FrameData {
-    ~FrameData();
+Fragment getFragment() {
+  vec2 pixel = gl_FragCoord.xy - imageOrigin;
+  float depth = texelFetch(depthTexture, ivec2(pixel), 0).r;
+  if (depth == 0.0) {
+    discard;
+  }
 
-    const md_trajectory_frame_header_t* header;
-    std::span<float> x;
-    std::span<float> y;
-    std::span<float> z;
-    std::span<const md_secondary_structure_t> ss;
-    md_frame_cache_lock_t* lock = nullptr;
-};
+  // The position at a distance of 1
+  vec2 ndc = pixel / imageSize * 2.0 - 1.0;
+  vec2 offset = vec2(projection[2][0], projection[2][1]);
+  vec2 scale = vec2(projection[0][0], projection[1][1]);
+  vec3 position = vec3((ndc + offset) / scale, -1.0);
 
-namespace molecule {
-
-const md_molecule_t* loadMolecule(std::filesystem::path file,
-    bool isCoarseGrained = false);
-const md_trajectory_i* loadTrajectory(std::filesystem::path file,
-    const md_molecule_t* mol = nullptr, bool deperiodizeOnLoad = false);
-
-// This will kick of work into worker threads and thus not stall the calling thread
-void prefetchFrames(const md_trajectory_i* traj, std::span<int64_t> frames);
-
-// FrameCoords also holds an optional lock for the frame if it is a cached trajectory.
-// This is released upon destruction of the object. So don't attempt to store and
-// access its x,y,z data after the object has been destroyed
-FrameData frameData(const md_trajectory_i* traj, int64_t frame);
-
-} // namespace molecule
-
-#endif // __OPENSPACE_MODULE_MOLECULE___CACHE___H__
+  Fragment frag;
+  frag.color = texelFetch(imageTexture, ivec2(pixel), 0) * opacity;
+  frag.depth = depth;
+  frag.gPosition = vec4(position * depthNear / depth, 1.0);
+  frag.gNormal = vec4(decodeNormal(texelFetch(normalTexture, ivec2(pixel), 0).xy), 0.0);
+  frag.disableLDR2HDR = true;
+  frag.disableDepthNormalization = true;
+  return frag;
+}

@@ -22,13 +22,42 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#ifndef __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__
+#define __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__
 
-out vec4 out_color;
+#include <cstdint>
 
-uniform sampler2D tex;
+namespace molecule {
 
+/// What happens when the animation reaches the last frame of a trajectory
+enum class AnimationRepeatMode {
+    PingPong,
+    Wrap,
+    Clamp
+};
 
-void main() {
-  out_color = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
-}
+/**
+ * Converts the time of an animation into a frame of the trajectory. The fractional part
+ * of the result is how far the animation has advanced towards the next frame.
+ *
+ * \param time The time of the animation in frames, which can be negative
+ * \param numFrames The number of frames in the trajectory
+ * \param mode What happens outside of the trajectory
+ * \return The frame, which is at least 0 and at most the index of the last frame
+ */
+double timeToFrame(double time, int64_t numFrames, AnimationRepeatMode mode);
+
+/**
+ * Returns the time of the animation for which the frames should be read next, if it
+ * continues at its current speed.
+ *
+ * \param time The current time of the animation in frames
+ * \param timeStep How much the time changes between two rendered images
+ * \return The time of the next image, but at least one frame away from the current one.
+ *         Slower animations would otherwise only find the frames that are already in use
+ */
+double upcomingTime(double time, double timeStep);
+
+} // namespace molecule
+
+#endif // __OPENSPACE_MODULE_MOLECULE___ANIMATION___H__

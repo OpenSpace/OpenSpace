@@ -22,29 +22,42 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#ifndef __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__
+#define __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__
 
-in Data {
-  vec2 texCoords;
-} in_data;
+#include <openspace/glm.h>
+#include <string_view>
 
-out vec4 out_color;
+namespace openspace { class Camera; }
 
-uniform sampler2D texDepth; // Linear depth
-uniform sampler2D texColor;
-uniform float focusPoint;
-uniform float focusScale;
+namespace molecule {
 
+struct Light {
+    /// The direction towards the light source
+    glm::dvec3 direction = glm::dvec3(0.0, 0.0, 1.0);
+    /// The direction from which the light of the surroundings is the brightest
+    glm::dvec3 up = glm::dvec3(0.0, 1.0, 0.0);
+    /// Multipliers for the light from the surroundings and from the light source
+    float ambientIntensity = 1.f;
+    float diffuseIntensity = 1.f;
+    /// If this is false, the two lights only determine how much the ambient occlusion and
+    /// the shadows darken the colors
+    bool performShading = true;
+};
 
-float blurSize(float d, float fp, float fs) {
-  float coc = clamp((1.0 / fp - 1.0 / d) * fs, -1.0, 1.0);
-  return abs(coc);
-}
+/**
+ * Returns the light for a molecule in world space. It does not depend on the current
+ * viewport, so that both eyes of a stereoscopic image and all parts of a dome show the
+ * same surface with the same illumination.
+ *
+ * \param camera The camera
+ * \param position The position of the molecule in world space
+ * \param lightSource The identifier of the scene graph node that is the light source. If
+ *        it is empty or does not exist, the light is attached to the camera
+ */
+Light lightInWorldSpace(const openspace::Camera& camera, const glm::dvec3& position,
+    std::string_view lightSource);
 
+} // namespace molecule
 
-void main() {
-  float depth = textureLod(texDepth, in_data.texCoords, 1).r;
-  vec3 color = textureLod(texColor, in_data.texCoords, 1).rgb;
-  float coc = blurSize(depth, focusPoint, focusScale);
-  out_color = vec4(color, coc);
-}
+#endif // __OPENSPACE_MODULE_MOLECULE___LIGHTING___H__

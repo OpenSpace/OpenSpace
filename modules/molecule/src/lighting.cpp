@@ -22,87 +22,41 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#ifndef __OPENSPACE_MODULE_MOLECULE___POSTPROCESSING___H__
-#define __OPENSPACE_MODULE_MOLECULE___POSTPROCESSING___H__
+#include <modules/molecule/src/lighting.h>
 
-struct mat4_t;
+#include <openspace/camera/camera.h>
+#include <openspace/query/query.h>
+#include <openspace/scene/scenegraphnode.h>
 
-namespace openspace::opengl { class Texture; }
+namespace {
+    using namespace openspace;
 
-namespace openspace::postprocessing {
+    // The direction towards the light that is attached to the camera, which is to the
+    // upper right of it. This models the shapes better than a light from the front
+    constexpr glm::dvec3 CameraLightDirection = glm::dvec3(1.0, 1.0, 1.0);
+} // namespace
 
-void initialize(int width, int height);
-void resize(int width, int height);
-void shutdown();
+namespace molecule {
 
-enum class Tonemapping {
-    Passthrough,
-    ExposureGamma,
-    Filmic,
-    ACES
-};
+Light lightInWorldSpace(const Camera& camera, const glm::dvec3& position,
+                        std::string_view lightSource)
+{
+    // This is the orientation of the camera itself. The offsets of the eyes and the
+    // orientations of the viewports are only part of the `combinedViewMatrix`
+    const glm::dmat3 cameraToWorld =
+        glm::transpose(glm::dmat3(camera.viewRotationMatrix()));
 
-struct Settings {
-    struct {
-        bool enabled = true;
-        float r = 20.f;
-        float g = 20.f;
-        float b = 20.f;
-    } background;
+    glm::dvec3 direction = cameraToWorld * CameraLightDirection;
+    // The node is not stored as it can be removed from the scene at any time
+    const SceneGraphNode* node =
+        lightSource.empty() ? nullptr : sceneGraphNode(lightSource);
+    if (node && node->worldPosition() != position) {
+        direction = node->worldPosition() - position;
+    }
+    return {
+        .direction = glm::normalize(direction),
+        .up = glm::normalize(cameraToWorld * glm::dvec3(0.0, 1.0, 0.0))
+    };
+}
 
-    struct {
-        bool enabled = true;
-        float clipPoint = 1.f;
-    } bloom;
-
-    struct {
-        bool enabled = true;
-        Tonemapping mode = Tonemapping::Filmic;
-        float exposure = 1.f;
-        float gamma = 2.2f;
-    } tonemapping;
-
-    struct {
-        bool enabled = true;
-        float radius = 6.f;
-        float intensity = 3.f;
-        float horizonBias = 0.1f;
-        float normalBias = 1.f;
-    } ambientOcclusion[2];
-
-    struct {
-        bool enabled = true;
-        float focusDepth = 0.5f;
-        float focusScale = 10.f;
-    } depthOfField;
-
-    struct {
-        bool enabled = true;
-        float feedbackMin = 0.88f;
-        float feedbackMax = 0.97f;
-        struct {
-            bool enabled = true;
-            float motionScale = 1.f;
-        } motionBlur;
-    } temporalReprojection;
-
-    struct {
-        bool enabled = true;
-    } fxaa;
-
-    struct {
-        opengl::Texture* color = nullptr;
-        opengl::Texture* depth = nullptr;
-        opengl::Texture* normal = nullptr;
-        opengl::Texture* velocity = nullptr;
-        opengl::Texture* emissive = nullptr;
-        opengl::Texture* postTonemap = nullptr;
-    } inputTextures;
-};
-
-void postprocess(const Settings& settings, const glm::mat4& viewMat,
-    const glm::mat4& projMat);
-
-} // namespace openspace::postprocessing
-
-#endif // __OPENSPACE_MODULE_MOLECULE___POSTPROCESSING___H__
+} // namespace molecule

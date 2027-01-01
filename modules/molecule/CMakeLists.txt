@@ -26,50 +26,38 @@ include(${PROJECT_SOURCE_DIR}/support/cmake/module_definition.cmake)
 
 set(HEADER_FILES
   moleculemodule.h
+  src/animatedmolecule.h
+  src/animation.h
+  src/def.h
+  src/framecache.h
+  src/lighting.h
+  src/molecularsystem.h
+  src/moleculerenderer.h
   src/renderablemolecule.h
   src/renderablesimulationbox.h
-  src/cache.h
-  src/coloring.h
-  src/def.h
-  src/loader.h
-  src/postprocessing.h
-  src/util.h
+  src/representation.h
 )
 source_group("Header Files" FILES ${HEADER_FILES})
 
 set(SOURCE_FILES
   moleculemodule.cpp
+  src/animatedmolecule.cpp
+  src/animation.cpp
+  src/framecache.cpp
+  src/lighting.cpp
+  src/molecularsystem.cpp
+  src/moleculerenderer.cpp
   src/renderablemolecule.cpp
   src/renderablesimulationbox.cpp
-  src/cache.cpp
-  src/coloring.cpp
-  src/loader.cpp
-  src/postprocessing.cpp
-  src/util.cpp
+  src/representation.cpp
 )
 source_group("Source Files" FILES ${SOURCE_FILES})
 
 set(SHADER_FILES
-  shaders/billboard_vs.glsl
   shaders/billboard_fs.glsl
-  shaders/blit_fs.glsl
-  shaders/blit_depth_fs.glsl
-  shaders/deferred_shading_fs.glsl
-  shaders/dof_fs.glsl
-  shaders/dof_halfres_prepass_fs.glsl
-  shaders/fxaa_fs.glsl
-  shaders/linearize_depth_fs.glsl
-  shaders/quad_vs.glsl
-  shaders/sharpen_fs.glsl
-  shaders/ssao_blur_fs.glsl
-  shaders/ssao_fs.glsl
-  shaders/temporal_aa_fs.glsl
-  shaders/tonemap_aces_fs.glsl
-  shaders/tonemap_exposure_gamma_fs.glsl
-  shaders/tonemap_filmic_fs.glsl
-  shaders/tonemap_passthrough_fs.glsl
-  shaders/vel_neighbormax_fs.glsl
-  shaders/vel_tilemax_fs.glsl
+  shaders/billboard_vs.glsl
+  shaders/composite_fs.glsl
+  shaders/composite_vs.glsl
 )
 source_group("Shader Files" FILES ${SHADER_FILES})
 
@@ -80,13 +68,6 @@ create_new_module(
 )
 
 begin_dependency("mold")
-find_package(mold CONFIG REQUIRED)
-target_link_libraries(${molecule_module} PRIVATE mold::mdlib)
-
-# mold's OpenGL backend compiles its GLSL at runtime and, per the overlay port's
-# runtime-shader-path.patch, looks for it at <exe_dir>/../modules/molecule/shaders/mold
-# (or one level further up for a Windows multi-config build tree). The shaders ship inside
-# the vcpkg package, so copy them into that location. This is a configure-time copy rather
-# than a build step because the source is an immutable installed package.
-file(COPY "${MOLD_SHADER_DIR}/" DESTINATION "${CMAKE_CURRENT_SOURCE_DIR}/shaders/mold")
+find_package(mdlib CONFIG REQUIRED)
+target_link_libraries(${molecule_module} PRIVATE mdlib::mdlib)
 end_dependency("mold")

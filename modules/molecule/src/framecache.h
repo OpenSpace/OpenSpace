@@ -22,19 +22,64 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                                         *
  ****************************************************************************************/
 
-#version 460 core
+#ifndef __OPENSPACE_MODULE_MOLECULE___FRAMECACHE___H__
+#define __OPENSPACE_MODULE_MOLECULE___FRAMECACHE___H__
 
-const float ExposureBias = 0.5;
+#include <modules/molecule/src/molecularsystem.h>
+#include <core/md_common.h>
+#include <core/md_lru_cache.inl>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <span>
 
-out vec4 out_color;
+namespace openspace { class ThreadPool; }
 
-uniform sampler2D tex;
-uniform float exposure = 1.0;
-uniform float gamma = 2.2;
+namespace molecule {
 
+/**
+ * Reads the frames of a trajectory in the background and keeps the ones that were used
+ * most recently in memory. All functions have to be called from the same thread.
+ */
+class FrameCache {
+public:
+    /// Drawing a molecule requires four frames. The other half is for the next image
+    static constexpr size_t NumSlots = 8;
 
-void main() {
-  vec4 color = texelFetch(tex, ivec2(gl_FragCoord.xy), 0);
-  color.rgb = ExposureBias * exposure * pow(color.rgb, 1.0 / vec3(gamma));
-  out_color = color;
-}
+    /**
+     * \param system The system that contains the trajectory
+     */
+    explicit FrameCache(std::shared_ptr<const MolecularSystem> system);
+
+    /**
+     * Starts to read those of the frames that are not in memory yet. These replace the
+     * ones that have not been used for the longest time.
+     *
+     * \param indices The indices of the frames
+     * \param pool The thread pool that reads the frames
+     *
+     * \pre All \p indices must be at least 0 and less than the number of frames
+     */
+    void request(std::span<const int64_t> indices, openspace::ThreadPool& pool);
+
+    /**
+     * Returns a frame that was requested before and waits until it has been read if
+     * necessary. It can be used until #NumSlots other frames have been requested.
+     *
+     * \param index The index of the frame
+     * \return The frame, or `nullptr` if it could not be read, was not requested, or was
+     *         replaced by others since then
+     */
+    const md_system_state_t* frame(int64_t index) const;
+
+private:
+    struct Slot;
+
+    /// The thread pool also owns a slot while it is reading a frame into it
+    std::array<std::shared_ptr<Slot>, NumSlots> _slots;
+    md_lru_cache8_t _usage = 0;
+};
+
+} // namespace molecule
+
+#endif // __OPENSPACE_MODULE_MOLECULE___FRAMECACHE___H__
