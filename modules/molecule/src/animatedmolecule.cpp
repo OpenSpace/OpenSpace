@@ -43,7 +43,6 @@ namespace {
     using namespace openspace;
 
     using FramePtr = const md_system_state_t*;
-    using SecondaryStructurePtr = const md_secondary_structure_t*;
 
     // Returns the frames that are needed to interpolate at the position of the frame
     std::array<int64_t, 4> interpolatedFrames(double frame, int64_t numFrames) {
@@ -55,67 +54,6 @@ namespace {
             std::clamp<int64_t>(index + 1, 0, last),
             std::clamp<int64_t>(index + 2, 0, last)
         };
-    }
-
-    bool isSame(const md_gl_secondary_structure_t& a,
-                const md_gl_secondary_structure_t& b)
-    {
-        return a.helix == b.helix && a.sheet == b.sheet;
-    }
-
-    // Single segments without a structure in the middle of a helix or a sheet are noise
-    // in the classification and would cause the cartoon to flicker
-    void fillIsolatedCoils(std::span<md_gl_secondary_structure_t> weights,
-                           const md_protein_backbone_data_t& backbone)
-    {
-        const md_gl_secondary_structure_t coil = {};
-        for (size_t i = 0; i < backbone.range.count; i++) {
-            const size_t end = backbone.range.offset[i + 1];
-            for (size_t j = backbone.range.offset[i] + 1; j + 1 < end; j++) {
-                if (isSame(weights[j], coil) && isSame(weights[j - 1], weights[j + 1])) {
-                    weights[j] = weights[j - 1];
-                }
-            }
-        }
-    }
-
-    // Blends the secondary structure between the two frames in the middle. The outer ones
-    // are used to remove changes that only last for a single frame
-    void blendSecondaryStructure(std::span<md_gl_secondary_structure_t> weights,
-                                 const std::array<SecondaryStructurePtr, 4>& f, float t)
-    {
-        // Eases in and out of the change
-        const float blend = t * t * t * (t * (t * 6.f - 15.f) + 10.f);
-
-        for (size_t i = 0; i < weights.size(); i++) {
-            std::array<md_gl_secondary_structure_t, 4> w;
-            for (size_t j = 0; j < w.size(); j++) {
-                w[j] = md_gl_secondary_structure_convert(f[j][i]);
-            }
-
-            const md_gl_secondary_structure_t a = isSame(w[0], w[2]) ? w[0] : w[1];
-            const md_gl_secondary_structure_t b = isSame(a, w[3]) ? a : w[2];
-            weights[i] = {
-                .helix = std::lerp(a.helix, b.helix, blend),
-                .sheet = std::lerp(a.sheet, b.sheet, blend)
-            };
-        }
-    }
-
-    md_unitcell_t interpolateCell(const std::array<FramePtr, 4>& f,
-                                  const std::array<float, 4>& w)
-    {
-        std::array<double, 6> p = {};
-        for (size_t i = 0; i < f.size(); i++) {
-            const md_unitcell_t& cell = f[i]->unitcell;
-            const std::array<double, 6> v = {
-                cell.x, cell.y, cell.z, cell.xy, cell.xz, cell.yz
-            };
-            for (size_t j = 0; j < p.size(); j++) {
-                p[j] += static_cast<double>(w[i]) * v[j];
-            }
-        }
-        return md_unitcell_from_basis_parameters(p[0], p[1], p[2], p[3], p[4], p[5]);
     }
 
     struct Bounds {
@@ -214,19 +152,20 @@ void AnimatedMolecule::initialize(std::shared_ptr<const MolecularSystem> system)
         const md_temp_scope_t memory = md_temp_begin();
         defer { md_temp_end(memory); };
 
-        const size_t numSegments = sys.protein_backbone.segment.count;
-        const std::span<md_gl_secondary_structure_t> weights = std::span(
-            md_temp_alloc_array(memory, md_gl_secondary_structure_t, numSegments),
-            numSegments
+        md_gl_secondary_structure_t* weights = md_temp_alloc_array(
+            memory,
+            md_gl_secondary_structure_t,
+            sys.protein_backbone.segment.count
         );
-        std::transform(
-            structure,
-            structure + numSegments,
-            weights.begin(),
-            md_gl_secondary_structure_convert
+        md_gl_secondary_structure_weights(
+            weights,
+            &structure,
+            1,
+            0.f,
+            &sys.protein_backbone,
+            nullptr
         );
-        fillIsolatedCoils(weights, sys.protein_backbone);
-        md_gl_spline_set_cartoon(&_glMolecule.backbone, weights.data());
+        md_gl_spline_set_cartoon(&_glMolecule.backbone, weights);
     }
 }
 
@@ -270,26 +209,13 @@ void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& poo
     std::array<float, 4> weights;
     md_geom_cubic_spline_weights(weights.data(), t, TangentScale);
 
-    const std::array<const md_float3_t*, 4> positions = {
-        frames[0]->xyz,
-        frames[1]->xyz,
-        frames[2]->xyz,
-        frames[3]->xyz
-    };
     const md_system_t& sys = _system->system();
     if (_state.num_atoms == 0) {
         _state.alloc = md_get_heap_allocator();
         md_system_state_init(&_state, sys.atom.count);
     }
-    _state.unitcell = interpolateCell(frames, weights);
+    md_system_state_interpolate(&_state, frames.data(), weights.data(), nullptr);
     _state.frame = frame;
-    md_geom_interpolate_cubic_weighted(
-        _state.xyz,
-        positions.data(),
-        _state.num_atoms,
-        &_state.unitcell,
-        weights.data()
-    );
 
     if (applyPbc) {
         applyPeriodicBoundary(sys, _state);
@@ -300,7 +226,7 @@ void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& poo
     md_secondary_structure_t* structure =
         md_system_state_secondary_structure_write(&_state, &sys);
     if (structure && _glMolecule.backbone.count > 0) {
-        std::array<SecondaryStructurePtr, 4> structures;
+        std::array<const md_secondary_structure_t*, 4> structures;
         for (size_t i = 0; i < frames.size(); i++) {
             structures[i] = md_system_state_secondary_structure(frames[i], &sys);
         }
@@ -310,13 +236,17 @@ void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& poo
         const md_temp_scope_t memory = md_temp_begin();
         defer { md_temp_end(memory); };
 
-        const std::span<md_gl_secondary_structure_t> cartoon = std::span(
-            md_temp_alloc_array(memory, md_gl_secondary_structure_t, numSegments),
-            numSegments
+        md_gl_secondary_structure_t* cartoon =
+            md_temp_alloc_array(memory, md_gl_secondary_structure_t, numSegments);
+        md_gl_secondary_structure_weights(
+            cartoon,
+            structures.data(),
+            structures.size(),
+            t,
+            &sys.protein_backbone,
+            nullptr
         );
-        blendSecondaryStructure(cartoon, structures, t);
-        fillIsolatedCoils(cartoon, sys.protein_backbone);
-        md_gl_spline_set_cartoon(&_glMolecule.backbone, cartoon.data());
+        md_gl_spline_set_cartoon(&_glMolecule.backbone, cartoon);
     }
 }
 

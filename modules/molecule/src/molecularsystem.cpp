@@ -145,11 +145,31 @@ MolecularSystem::MolecularSystem(const std::filesystem::path& structureFile,
         );
     }
 
+    if (structure.flags & MD_IO_FLAG_NEEDS_COORDINATES) {
+        // A topology, such as PSF, whose atoms start where they are in the first frame
+        const bool hasPositions =
+            trajectoryFile.has_value() &&
+            md_io_state_init_from_file(
+                &state,
+                toMdString(toUtf8(*trajectoryFile)),
+                _system.atom.count,
+                &description
+            );
+        if (!hasPositions) {
+            throw RuntimeError(
+                std::format(
+                    "The molecule file '{}' has no positions and requires a trajectory "
+                    "with the same number of atoms",
+                    structureFile
+                ),
+                "MolecularSystem"
+            );
+        }
+    }
+
     // Bonds, molecules, chains, and backbones are in general not part of the file. The
     // state becomes the reference of the system
-    if (!md_system_infer(&_system, &state, nullptr)) {
-        LWARNING(std::format("Could not find any bonds in '{}'", structureFile));
-    }
+    md_system_infer(&_system, &state, nullptr);
     md_system_infer_type_colors(&_system);
 
     computeSecondaryStructure(_system, _system.reference);

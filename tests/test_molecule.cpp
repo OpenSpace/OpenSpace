@@ -293,6 +293,33 @@ TEST_CASE("Molecule: Load trajectory", "[molecule]") {
     }
 }
 
+TEST_CASE("Molecule: Load topology without positions", "[molecule]") {
+    const std::filesystem::path folder = testFolder("topology");
+    const std::filesystem::path topology = folder / "topology.psf";
+    std::ofstream file = std::ofstream(topology);
+    file << std::format("PSF\n\n       1 !NTITLE\n REMARKS\n\n{:8} !NATOM\n", NumAtoms);
+    for (int i = 1; i <= NumAtoms; i++) {
+        file << std::format(
+            "{:8} A    {:<4} GLY  CA   CT     0.000000       12.0110           0\n", i, i
+        );
+    }
+    file << "\n       0 !NBOND: bonds\n\n";
+    file.close();
+
+    // The atoms start where they are in the first frame
+    const std::shared_ptr<MolecularSystem> system = MolecularSystem::load(
+        topology,
+        writeTrajectory(folder, NumAtoms)
+    );
+    CHECK(system->numFrames() == NumFrames);
+    const md_system_state_t& reference = system->system().reference;
+    REQUIRE(reference.num_atoms == NumAtoms);
+    CHECK(reference.xyz[0].x == Catch::Approx(0.f));
+    CHECK(reference.xyz[10].y == Catch::Approx(15.f));
+
+    CHECK_THROWS_AS(MolecularSystem::load(topology, std::nullopt), RuntimeError);
+}
+
 TEST_CASE("Molecule: Frame cache", "[molecule]") {
     const std::filesystem::path folder = testFolder("framecache");
     std::shared_ptr<MolecularSystem> system = MolecularSystem::load(

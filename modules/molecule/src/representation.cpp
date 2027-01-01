@@ -255,10 +255,7 @@ std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecul
     // Bonds that are longer than half of the periodic cell cross its boundary
     const md_unitcell_t& cell = molecule.state().unitcell;
     if (cell.flags != 0) {
-        constexpr double MinBondLength = 3.0;
-        const double size = std::min({ cell.x, cell.y, cell.z });
-        representation.max_bond_length =
-            static_cast<float>(std::max(size * 0.5, MinBondLength));
+        representation.max_bond_length = md_gl_max_bond_length(nullptr, nullptr, &cell);
     }
 
     switch (_type) {
