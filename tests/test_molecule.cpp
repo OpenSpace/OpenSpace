@@ -27,7 +27,6 @@
 
 #ifdef OPENSPACE_MODULE_MOLECULE_ENABLED
 
-#include <modules/molecule/src/animatedmolecule.h>
 #include <modules/molecule/src/animation.h>
 #include <modules/molecule/src/framecache.h>
 #include <modules/molecule/src/lighting.h>
@@ -36,10 +35,8 @@
 #include <modules/molecule/src/representation.h>
 #include <openspace/camera/camera.h>
 #include <openspace/filesystem/filesystem.h>
-#include <openspace/misc/defer.h>
 #include <openspace/misc/exception.h>
 #include <openspace/util/threadpool.h>
-#include <core/md_allocator.h>
 #include <core/md_bitset.h>
 #include <md_filter.h>
 #include <algorithm>
@@ -209,55 +206,6 @@ TEST_CASE("Molecule: Load structure", "[molecule]") {
 
     // The same file is only loaded once as long as it is in use
     CHECK(MolecularSystem::load(file, std::nullopt) == system);
-}
-
-TEST_CASE("Molecule: Periodic boundary", "[molecule]") {
-    const std::filesystem::path file = writeStructure(testFolder("boundary"));
-    const std::shared_ptr<MolecularSystem> system =
-        MolecularSystem::load(file, std::nullopt);
-
-    // The oxygen atom of the water molecule, whose center is at 20.24 along the x axis
-    constexpr int Oxygen = 8;
-    md_system_state_t state = {};
-    state.alloc = md_get_heap_allocator();
-    REQUIRE(md_system_state_init(&state, NumAtoms));
-    defer { md_system_state_free(&state); };
-    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
-
-    // Without a cell nothing changes
-    applyPeriodicBoundary(system->system(), state);
-    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
-
-    // The molecule is split by the boundary, but its center is inside
-    state.unitcell = md_unitcell_from_extent(20.5, 30.0, 30.0);
-    applyPeriodicBoundary(system->system(), state);
-    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
-    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
-    CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(19.76f));
-
-    // The center is outside, so that the molecule is moved as a whole
-    state.unitcell = md_unitcell_from_extent(20.1, 30.0, 30.0);
-    applyPeriodicBoundary(system->system(), state);
-    CHECK(state.xyz[Oxygen].x == Catch::Approx(-0.1f));
-    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(0.857f));
-    CHECK(state.xyz[Oxygen + 2].x == Catch::Approx(-0.34f));
-    CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
-
-    // The atoms of a molecule that is split are moved back together
-    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
-    state.xyz[Oxygen + 1].x -= 22.f;
-    state.unitcell = md_unitcell_from_extent(22.0, 30.0, 30.0);
-    applyPeriodicBoundary(system->system(), state);
-    CHECK(state.xyz[Oxygen].x == Catch::Approx(20.f));
-    CHECK(state.xyz[Oxygen + 1].x == Catch::Approx(20.957f));
-
-    // The third axis is tilted, so that moving along it also changes the x coordinate
-    std::copy_n(system->system().reference.xyz, NumAtoms, state.xyz);
-    state.unitcell = md_unitcell_from_basis_parameters(30.0, 30.0, 15.0, 0.0, 5.0, 0.0);
-    applyPeriodicBoundary(system->system(), state);
-    CHECK(state.xyz[Oxygen].x == Catch::Approx(15.f));
-    CHECK(state.xyz[Oxygen].y == Catch::Approx(20.f));
-    CHECK(state.xyz[Oxygen].z == Catch::Approx(5.f));
 }
 
 TEST_CASE("Molecule: Load from non-ASCII path", "[molecule]") {

@@ -2,19 +2,10 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO scanberg/mdlib
-    REF 399065bcfe0dfd0ece4599c4142b925f4a0e6a58
-    SHA512 439fb234d9b702a4476379a407a189e28ca0f45aee61f2d5967fa8d526617b390ab7595350d6d2f10d1b63c32539f7cf7e6f64b3f7779ebf55e4e0044754f948
+    REF 8d8b9e09641f5fb28e683ad438eb7eca1eb13636
+    SHA512 688b8f023cfcf1857aa4ea254f0770d8f1c2da1430728cdb705ace005768f5fb5e14ff771b92b44f87dfee30b3fbfce77caff3765024f24f44421a39bc36512d
     HEAD_REF master
 )
-
-# MD_LINK_STDLIB_STATIC defaults to ON, which forces mdlib's MSVC_RUNTIME_LIBRARY to the
-# static CRT and adds -static-libgcc/-static-libstdc++ on GCC, regardless of what the
-# triplet asked for. Drive it from the triplet's CRT linkage instead.
-if (VCPKG_CRT_LINKAGE STREQUAL "static")
-    set(LINK_STDLIB_STATIC ON)
-else ()
-    set(LINK_STDLIB_STATIC OFF)
-endif ()
 
 # The same instruction set as for the rest of OpenSpace, see support/cmake/platforms. mdlib
 # would otherwise use what the build machine has, which includes AVX-512
@@ -24,11 +15,8 @@ else ()
     set(ENABLE_AVX2 OFF)
 endif ()
 
-# mdlib writes the shaders it embeds into its source directory when it is configured, which
-# the debug and the release configuration share, so these cannot be configured in parallel.
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
-    DISABLE_PARALLEL_CONFIGURE
     OPTIONS
         -DMD_UNITTEST=OFF
         -DMD_BENCHMARK=OFF
@@ -38,7 +26,6 @@ vcpkg_cmake_configure(
         -DMD_ENABLE_HDF5=OFF
         -DMD_ENABLE_AVX2=${ENABLE_AVX2}
         -DMD_ENABLE_AVX512=OFF
-        -DMD_LINK_STDLIB_STATIC=${LINK_STDLIB_STATIC}
 )
 
 vcpkg_cmake_install()
@@ -50,7 +37,11 @@ file(REMOVE_RECURSE
     "${CURRENT_PACKAGES_DIR}/debug/share"
 )
 
-vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")
+vcpkg_install_copyright(
+    FILE_LIST
+        "${SOURCE_PATH}/LICENSE"
+        "${SOURCE_PATH}/THIRD_PARTY_NOTICES.md"
+)
 file(
     INSTALL "${CMAKE_CURRENT_LIST_DIR}/usage"
     DESTINATION "${CURRENT_PACKAGES_DIR}/share/${PORT}"

@@ -85,13 +85,10 @@ public:
      * Returns how mdlib has to draw this representation, or `std::nullopt` if #update has
      * not been called yet.
      *
-     * \param molecule The molecule that is shown. This has to be the same that was used
-     *        in the last call to #update
      * \param copies The transformations with which the molecule is drawn. They have to
      *        stay valid until it was drawn
      */
-    std::optional<md_gl_rep_t> glRep(const AnimatedMolecule& molecule,
-        const md_gl_copies_t& copies) const;
+    std::optional<md_gl_rep_t> glRep(const md_gl_copies_t& copies) const;
 
     /**
      * Returns the opacity with which the image of the whole representation has to be

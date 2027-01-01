@@ -38,16 +38,6 @@ namespace openspace { class ThreadPool; }
 namespace molecule {
 
 /**
- * Moves every molecule of the \p state such that its center is located inside of the
- * periodic cell. Molecules that are split by the boundary of the cell are made whole.
- * Nothing is changed if the \p state does not have a periodic cell.
- *
- * \param system The system to which the atoms belong
- * \param state The positions of all atoms of the \p system and the cell
- */
-void applyPeriodicBoundary(const md_system_t& system, md_system_state_t& state);
-
-/**
  * The atoms of a MolecularSystem at one point in time and the OpenGL buffers from which
  * they are drawn.
  */
@@ -71,8 +61,8 @@ public:
      * from where they were before. Requires an active OpenGL context.
      *
      * \param frame The frame, whose fractional part is the position between two frames
-     * \param applyPbc Whether the periodic boundary is applied to the interpolated
-     *        positions, see applyPeriodicBoundary()
+     * \param applyPbc Whether every molecule is moved, as a whole, to where its center is
+     *        inside of the periodic cell
      * \param pool The thread pool that reads what was not prefetched
      *
      * \pre The molecule must be initialized and its system must have a trajectory

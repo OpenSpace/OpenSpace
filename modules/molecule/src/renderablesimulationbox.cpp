@@ -600,7 +600,7 @@ void RenderableSimulationBox::render(const RenderData& data, RendererTasks&) {
             .count = static_cast<uint32_t>(mol.transforms.size())
         };
         const std::optional<md_gl_rep_t> representation =
-            mol.representation.glRep(mol.molecule, copies);
+            mol.representation.glRep(copies);
         if (representation) {
             instances[numInstances] = {
                 &mol.molecule.glMolecule(),

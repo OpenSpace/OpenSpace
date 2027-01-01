@@ -27,7 +27,6 @@
 #include <modules/molecule/src/molecularsystem.h>
 #include <openspace/glm.h>
 #include <openspace/misc/assert.h>
-#include <openspace/misc/defer.h>
 #include <openspace/misc/profiling.h>
 #include <core/md_allocator.h>
 #include <core/md_geom.h>
@@ -35,8 +34,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
-#include <span>
 #include <utility>
 
 namespace {
@@ -55,118 +52,17 @@ namespace {
             std::clamp<int64_t>(index + 2, 0, last)
         };
     }
-
-    struct Bounds {
-        glm::vec3 min = glm::vec3(std::numeric_limits<float>::max());
-        glm::vec3 max = glm::vec3(std::numeric_limits<float>::lowest());
-        glm::dvec3 center = glm::dvec3(0.0);
-    };
-
-    Bounds calculateBounds(const glm::vec3* positions,
-                           std::span<const md_atom_idx_t> atoms)
-    {
-        Bounds result;
-        for (const md_atom_idx_t atom : atoms) {
-            const glm::vec3& position = positions[atom];
-            result.min = glm::min(result.min, position);
-            result.max = glm::max(result.max, position);
-            result.center += glm::dvec3(position);
-        }
-        result.center /= static_cast<double>(atoms.size());
-        return result;
-    }
-
-    bool isLargerThanHalf(const Bounds& bounds, const glm::dmat3& cell) {
-        const glm::dvec3 size = glm::dvec3(bounds.max - bounds.min);
-        for (int i = 0; i < 3; i++) {
-            if (cell[i][i] > 0.0 && size[i] >= 0.5 * cell[i][i]) {
-                return true;
-            }
-        }
-        return false;
-    }
 } // namespace
 
 namespace molecule {
-
-void applyPeriodicBoundary(const md_system_t& system, md_system_state_t& state) {
-    ZoneScoped;
-
-    // The columns are the axes of the cell. The ones that are not periodic have no size
-    glm::dmat3 cell = glm::dmat3(0.0);
-    md_unitcell_A_extract_double(reinterpret_cast<double(*)[3]>(&cell), &state.unitcell);
-
-    const size_t numMolecules = md_system_molecule_count(&system);
-    for (size_t i = 0; i < numMolecules; i++) {
-        const md_molecule_t molecule = md_system_molecule(&system, i);
-        const std::span<const md_atom_idx_t> atoms = std::span(
-            molecule.atom,
-            molecule.count
-        );
-        glm::vec3* positions = reinterpret_cast<glm::vec3*>(state.xyz + molecule.base);
-
-        Bounds bounds = calculateBounds(positions, atoms);
-        if (isLargerThanHalf(bounds, cell)) {
-            // Only these can be split by the boundary of the cell. Almost all molecules
-            // are smaller, so checking this first is a lot faster than unwrapping them
-            md_geom_unwrap(
-                glm::value_ptr(*positions),
-                sizeof(glm::vec3),
-                molecule.atom,
-                molecule.parent,
-                molecule.count,
-                &state.unitcell
-            );
-            bounds = calculateBounds(positions, atoms);
-        }
-
-        // An axis can also have components along the previous ones, so the last is first
-        glm::dvec3 offset = glm::dvec3(0.0);
-        for (int j = 2; j >= 0; j--) {
-            if (cell[j][j] > 0.0) {
-                const double center = bounds.center[j] + offset[j];
-                offset -= std::floor(center / cell[j][j]) * cell[j];
-            }
-        }
-        if (offset != glm::dvec3(0.0)) {
-            for (const md_atom_idx_t atom : atoms) {
-                positions[atom] += glm::vec3(offset);
-            }
-        }
-    }
-}
 
 void AnimatedMolecule::initialize(std::shared_ptr<const MolecularSystem> system) {
     _system = std::move(system);
     if (_system->numFrames() > 0) {
         _frames.emplace(_system);
     }
-    const md_system_t& sys = _system->system();
-
     // This also moves the atoms to the reference state of the system
-    md_gl_mol_init(&_glMolecule, &sys, md_get_heap_allocator());
-
-    const md_secondary_structure_t* structure =
-        md_system_state_secondary_structure(&sys.reference, &sys);
-    if (structure && _glMolecule.backbone.count > 0) {
-        const md_temp_scope_t memory = md_temp_begin();
-        defer { md_temp_end(memory); };
-
-        md_gl_secondary_structure_t* weights = md_temp_alloc_array(
-            memory,
-            md_gl_secondary_structure_t,
-            sys.protein_backbone.segment.count
-        );
-        md_gl_secondary_structure_weights(
-            weights,
-            &structure,
-            1,
-            0.f,
-            &sys.protein_backbone,
-            nullptr
-        );
-        md_gl_spline_set_cartoon(&_glMolecule.backbone, weights);
-    }
+    md_gl_mol_init(&_glMolecule, &_system->system(), md_get_heap_allocator());
 }
 
 void AnimatedMolecule::deinitialize() {
@@ -218,14 +114,14 @@ void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& poo
     _state.frame = frame;
 
     if (applyPbc) {
-        applyPeriodicBoundary(sys, _state);
+        md_system_pbc(&_state, &sys, nullptr);
     }
 
     md_gl_mol_set_xyz(&_glMolecule, _state.xyz, &_state.unitcell, true);
 
     md_secondary_structure_t* structure =
         md_system_state_secondary_structure_write(&_state, &sys);
-    if (structure && _glMolecule.backbone.count > 0) {
+    if (structure) {
         std::array<const md_secondary_structure_t*, 4> structures;
         for (size_t i = 0; i < frames.size(); i++) {
             structures[i] = md_system_state_secondary_structure(frames[i], &sys);
@@ -233,20 +129,14 @@ void AnimatedMolecule::setFrame(double frame, ApplyPbc applyPbc, ThreadPool& poo
         const size_t numSegments = sys.protein_backbone.segment.count;
         std::copy_n(t < 0.5f ? structures[1] : structures[2], numSegments, structure);
 
-        const md_temp_scope_t memory = md_temp_begin();
-        defer { md_temp_end(memory); };
-
-        md_gl_secondary_structure_t* cartoon =
-            md_temp_alloc_array(memory, md_gl_secondary_structure_t, numSegments);
-        md_gl_secondary_structure_weights(
-            cartoon,
+        md_gl_mol_set_secondary_structure(
+            &_glMolecule,
+            &sys,
             structures.data(),
             structures.size(),
             t,
-            &sys.protein_backbone,
             nullptr
         );
-        md_gl_spline_set_cartoon(&_glMolecule.backbone, cartoon);
     }
 }
 

@@ -30,7 +30,6 @@
 #include <openspace/misc/exception.h>
 #include <openspace/misc/profiling.h>
 #include <core/md_allocator.h>
-#include <md_attributes.h>
 #include <md_dssp.h>
 #include <md_infer.h>
 #include <md_io.h>
@@ -187,36 +186,23 @@ MolecularSystem::MolecularSystem(const std::filesystem::path& structureFile,
             );
         }
 
-        const bool hasRun = trajectory.publish_run(
-            &_system,
-            toMdString(trajectoryPath),
-            toMdString(RunName),
-            MD_RUN_FLAG_NONE
-        );
-        const md_attribute_t* positions = md_attributes_find_in(
-            &_system.attributes,
-            toMdString(RunName),
-            MD_STR_LIT("atom/position")
-        );
-        if (!hasRun || !positions || positions->format.rank < 2) {
+        md_run_info_t run = {};
+        const bool hasRun =
+            trajectory.publish_run(
+                &_system,
+                toMdString(trajectoryPath),
+                toMdString(RunName),
+                &description
+            ) &&
+            md_run_info(&run, &_system, toMdString(RunName));
+        if (!hasRun) {
+            // Also if it has another number of atoms, which mdlib logs
             throw RuntimeError(
                 std::format("Failed to load trajectory file '{}'", *trajectoryFile),
                 "MolecularSystem"
             );
         }
-
-        const size_t numAtoms = positions->format.shape[1];
-        if (numAtoms != _system.atom.count) {
-            throw RuntimeError(
-                std::format(
-                    "The trajectory '{}' has {} atoms, but the molecule '{}' has {}",
-                    *trajectoryFile, numAtoms, structureFile, _system.atom.count
-                ),
-                "MolecularSystem"
-            );
-        }
-
-        _numFrames = positions->format.shape[0];
+        _numFrames = run.num_frames;
     }
 
     isSuccess = true;

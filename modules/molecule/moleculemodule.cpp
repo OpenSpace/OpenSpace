@@ -173,13 +173,13 @@ void MoleculeModule::internalInitialize(const Dictionary&) {
     fRenderable->registerClass<RenderableMolecule>("RenderableMolecule");
     fRenderable->registerClass<RenderableSimulationBox>("RenderableSimulationBox");
 
-    md_log_unregister(default_logger);
+    md_log_unregister(md_default_logger);
     md_log_register(&Logger);
 }
 
 void MoleculeModule::internalDeinitialize() {
     md_log_unregister(&Logger);
-    md_log_register(default_logger);
+    md_log_register(md_default_logger);
 }
 
 void MoleculeModule::internalDeinitializeGL() {

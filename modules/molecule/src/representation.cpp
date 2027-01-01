@@ -238,9 +238,7 @@ void Representation::deinitialize() {
     _colorIsDirty = true;
 }
 
-std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecule,
-                                                 const md_gl_copies_t& copies) const
-{
+std::optional<md_gl_rep_t> Representation::glRep(const md_gl_copies_t& copies) const {
     if (_colorBuffer.count == 0) {
         // The representation was enabled after the last update
         return std::nullopt;
@@ -251,12 +249,6 @@ std::optional<md_gl_rep_t> Representation::glRep(const AnimatedMolecule& molecul
     representation.coloring = { .mode = MD_GL_COLOR_NEAREST };
     representation.bond_orders = false;
     representation.copies = copies;
-
-    // Bonds that are longer than half of the periodic cell cross its boundary
-    const md_unitcell_t& cell = molecule.state().unitcell;
-    if (cell.flags != 0) {
-        representation.max_bond_length = md_gl_max_bond_length(nullptr, nullptr, &cell);
-    }
 
     switch (_type) {
         case rep::Type::SpaceFill:

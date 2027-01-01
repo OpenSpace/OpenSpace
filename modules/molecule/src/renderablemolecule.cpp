@@ -589,8 +589,7 @@ void RenderableMolecule::renderMolecule(const RenderData& data,
         if (!rep->enabled) {
             continue;
         }
-        const std::optional<md_gl_rep_t> representation =
-            rep->data.glRep(_molecule, {});
+        const std::optional<md_gl_rep_t> representation = rep->data.glRep({});
         if (!representation) {
             continue;
         }
