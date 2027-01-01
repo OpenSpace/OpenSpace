@@ -27,6 +27,7 @@
 
 #include <openspace/camera/camerapose.h>
 #include <openspace/glm.h>
+#include <openspace/misc/boolean.h>
 #include <optional>
 #include <string>
 
@@ -37,13 +38,17 @@ class SceneGraphNode;
 
 class Waypoint {
 public:
+    BooleanType(UseTargetUp);
+
     Waypoint() = default;
-    Waypoint(const glm::dvec3& pos, const glm::dquat& rot, std::string ref);
+    Waypoint(const glm::dvec3& pos, const glm::dquat& rot, std::string ref,
+        UseTargetUp useTargetUp = UseTargetUp::No);
     explicit Waypoint(const NavigationState& ns);
 
     CameraPose pose() const;
     glm::dvec3 position() const;
     glm::dquat rotation() const;
+    bool hasExplicitUp() const;
     SceneGraphNode* node() const;
     std::string nodeIdentifier() const;
     std::optional<std::string> aimIdentifier() const;
@@ -51,6 +56,7 @@ public:
 
 private:
     CameraPose _pose;
+    bool _hasExplicitUp = false;
     std::string _nodeIdentifier;
     /// To be able to handle nodes with faulty bounding spheres
     double _validBoundingSphere = 0.0;

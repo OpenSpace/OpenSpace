@@ -104,8 +104,10 @@ namespace {
 
 namespace openspace {
 
-Waypoint::Waypoint(const glm::dvec3& pos, const glm::dquat& rot, std::string ref)
-    : _nodeIdentifier(std::move(ref))
+Waypoint::Waypoint(const glm::dvec3& pos, const glm::dquat& rot, std::string ref,
+                   UseTargetUp useTargetUp)
+    : _hasExplicitUp(useTargetUp)
+    , _nodeIdentifier(std::move(ref))
 {
     _pose = { .position = pos, .rotation = rot };
 
@@ -119,7 +121,9 @@ Waypoint::Waypoint(const glm::dvec3& pos, const glm::dquat& rot, std::string ref
     _validBoundingSphere = navigator.findValidBoundingSphere(node);
 }
 
-Waypoint::Waypoint(const NavigationState& ns) {
+Waypoint::Waypoint(const NavigationState& ns)
+    : _hasExplicitUp(ns.up.has_value())
+{
     const SceneGraphNode* anchorNode = sceneGraphNode(ns.anchor);
 
     if (!anchorNode) {
@@ -153,6 +157,10 @@ glm::dvec3 Waypoint::position() const {
 
 glm::dquat Waypoint::rotation() const {
     return _pose.rotation;
+}
+
+bool Waypoint::hasExplicitUp() const {
+    return _hasExplicitUp;
 }
 
 SceneGraphNode* Waypoint::node() const {
@@ -245,7 +253,12 @@ Waypoint computeWaypointFromNodeInfo(const NodeCameraStateSpec& spec,
 
     const glm::dquat targetRot = lookAtQuaternion(cameraPos, lookAtPos, up);
 
-    return Waypoint(cameraPos, targetRot, spec.identifier);
+    return Waypoint(
+        cameraPos,
+        targetRot,
+        spec.identifier,
+        Waypoint::UseTargetUp(spec.useTargetUpDirection)
+    );
 }
 
 } // namespace openspace
