@@ -42,7 +42,7 @@ python support/coding/check_style_guide.py        # style check; add `strict` fo
 
 
 ## Mechanical rules (enforced by `check_style_guide.py`)
-- **Copyright header:** every C++, GLSL and CMake file starts with the boxed MIT header, `Copyright (c) 2014-2026`, using the current year. Copy it verbatim from a neighboring file. C++ and GLSL use the `/****...*/` box; CMake uses the `####...#` box. The box is exactly 90 columns wide.
+- **Copyright header:** every C++, GLSL and CMake file starts with the boxed MIT header, `Copyright (c) 2014-2027`, using the current year. Copy it verbatim from a neighboring file. C++ and GLSL use the `/****...*/` box; CMake uses the `####...#` box. The box is exactly 90 columns wide.
 - **Include guards:** no `#pragma once`. Line 24 is blank, the guard starts at line 25, and the file ends with a matching comment:
   - Core: `__OPENSPACE_CORE___<FILENAME>___H__`
   - Module: `__OPENSPACE_MODULE_<MODULE>___<FILENAME>___H__`
