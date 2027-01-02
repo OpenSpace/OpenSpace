@@ -81,11 +81,6 @@
       "value": "false"
     },
     {
-      "name": "Scene.GanymedeMagnetosphere.Renderable.Domain.DomainEnabled",
-      "type": "setPropertyValueSingle",
-      "value": "false"
-    },
-    {
       "name": "Scene.JuiceTrail.Renderable.Enabled",
       "type": "setPropertyValueSingle",
       "value": "false"
@@ -96,22 +91,22 @@
       "value": "2.0"
     },
     {
-      "name": "Scene.GanymedeMagnetosphere.Renderable.Flow.ParticleSize",
+      "name": "Scene.GanymedeMagnetosphere.Renderable.AnimatedFlow.ParticleSize",
       "type": "setPropertyValueSingle",
       "value": "25.000000"
     },
     {
-      "name": "Scene.GanymedeMagnetosphere.Renderable.Flow.ParticleSpacing",
+      "name": "Scene.GanymedeMagnetosphere.Renderable.AnimatedFlow.ParticleSpacing",
       "type": "setPropertyValueSingle",
       "value": "40"
     },
     {
-      "name": "Scene.GanymedeMagnetosphere.Renderable.Flow.FlowSpeed",
+      "name": "Scene.GanymedeMagnetosphere.Renderable.AnimatedFlow.Speed",
       "type": "setPropertyValueSingle",
       "value": "150.000000"
     },
     {
-      "name": "Scene.GanymedeMagnetosphere.Renderable.Flow.FlowEnabled",
+      "name": "Scene.GanymedeMagnetosphere.Renderable.AnimatedFlow.Enabled",
       "type": "setPropertyValueSingle",
       "value": "true"
     },

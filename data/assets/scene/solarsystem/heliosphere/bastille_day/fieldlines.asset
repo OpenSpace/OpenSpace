@@ -31,11 +31,16 @@ local Fieldlines = {
     InputFileType = "Osfls",
     LineWidth = 1.0,
     ShowAtAllTimes = false,
-    ColorQuantity = 0,
-    ColorTablePaths = {
-      asset.resource("transferfunctions/density-fieldlines.txt")
-    },
-    ColorMinMaxRange = { 0, 1000000 }
+    Color = {
+      Quantity = 0,
+      QuantityColorMappings = {
+        {
+          Key = 0,
+          Path = asset.resource("transferfunctions/density-fieldlines.txt")
+        }
+      },
+      MinMaxRange = { 0.0, 1000000.0 }
+    }
   },
   GUI = {
     Path = "/Solar System/Heliosphere/Bastille Day 2000",

@@ -136,7 +136,7 @@
       "value": "false"
     },
     {
-      "name": "Scene.WSA_62_Fieldlines_PFSS_IO.Renderable.ABlendingEnabled",
+      "name": "Scene.WSA_62_Fieldlines_PFSS_IO.Renderable.UseAdditiveBlending",
       "type": "setPropertyValueSingle",
       "value": "false"
     },

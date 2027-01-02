@@ -35,36 +35,39 @@ layout(location = 2) in float in_masking;
 
 out Data {
   vec4 color;
+  float visibility;
+  flat int isParticle;
   float depth;
 } out_data;
 
-// General Uniforms that's always needed
-uniform vec4 lineColor;
 uniform mat4 modelViewProjection;
+uniform float lineOpacity;
 
-// Uniforms needed to color by quantity
+// Uniform color
+uniform vec3 uniformColor;
+
+// Color by quantity
 uniform int colorMethod;
 uniform sampler1D transferFunction;
 uniform vec2 selectedColorRange;
 
-// Uniforms needed for Particle Flow
-uniform vec4 flowColor;
+// Animated Flow
+uniform bool showParticles;
 uniform int particleSize;
 uniform int particleSpeed;
 uniform int particleSpacing;
 uniform double time;
-uniform bool usingParticles;
 
-// Masking Uniforms
-uniform bool usingMasking;
+// Masking / Filter by value
+uniform bool useMasking;
 uniform vec2 maskingRange;
 
-// Domain Uniforms
-uniform bool usingDomain;
-uniform vec2 domainLimX;
-uniform vec2 domainLimY;
-uniform vec2 domainLimZ;
-uniform vec2 domainLimR;
+// Spatial filter
+uniform bool useBounds;
+uniform vec2 limitsX;
+uniform vec2 limitsY;
+uniform vec2 limitsZ;
+uniform vec2 limitsR;
 
 // These should correspond to the enum 'ColorMethod' in renderablefieldlinesequence.cpp
 const int ColorMethodUniformColor = 0;
@@ -81,7 +84,12 @@ vec4 transferFunctionColor() {
 bool isPartOfParticle(double time, int vertexId, int particleSize, int particleSpeed,
                       int particleSpacing)
 {
-  int modulusResult = int(double(particleSpeed) * time + vertexId) % particleSpacing;
+  if (particleSpacing == 0) {
+    // No spacing => all vertices part of a particle
+    return true;
+  }
+
+  int modulusResult = int(double(particleSpeed) * time + vertexId) % (particleSpacing + 1);
   return modulusResult > 0 && modulusResult <= particleSize;
 }
 
@@ -89,33 +97,37 @@ bool isPartOfParticle(double time, int vertexId, int particleSize, int particleS
 void main() {
   bool hasColor = true;
 
-  if (usingMasking && (in_masking < maskingRange.x || in_masking > maskingRange.y)) {
+  if (useMasking && (in_masking < maskingRange.x || in_masking > maskingRange.y)) {
     hasColor = false;
   }
 
-  if (usingDomain && hasColor) {
+  if (useBounds && hasColor) {
     float radius = length(in_position);
-    vec3 lowerLimit = vec3(domainLimX.x, domainLimY.x, domainLimZ.x);
-    vec3 upperLimit = vec3(domainLimX.y, domainLimY.y, domainLimZ.y);
+    vec3 lowerLimit = vec3(limitsX.x, limitsY.x, limitsZ.x);
+    vec3 upperLimit = vec3(limitsX.y, limitsY.y, limitsZ.y);
     // If position is outside of domain
     if (any(lessThan(in_position, lowerLimit)) ||
-        any(lessThan(in_position, upperLimit)) ||
-        radius < domainLimR.x || radius > domainLimR.y)
+        any(greaterThan(in_position, upperLimit)) ||
+        radius < limitsR.x || radius > limitsR.y)
     {
       hasColor = false;
     }
   }
 
-  if (hasColor) {
-    bool isParticle = usingParticles &&
-      isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing);
+  out_data.isParticle = int(showParticles &&
+    isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing));
 
-    out_data.color = isParticle ? flowColor : lineColor;
+  out_data.visibility = hasColor ? 1.0 : 0.0;
+
+  if (hasColor) {
+    vec4 lineColor = vec4(uniformColor, lineOpacity);
 
     if (colorMethod == ColorMethodColorByQuantity) {
       vec4 quantityColor = transferFunctionColor();
-      out_data.color = vec4(quantityColor.xyz, out_data.color.a * quantityColor.a);
+      lineColor = vec4(quantityColor.rgb, lineOpacity * quantityColor.a);
     }
+
+    out_data.color = lineColor;
   }
   else {
     out_data.color = vec4(0.0);

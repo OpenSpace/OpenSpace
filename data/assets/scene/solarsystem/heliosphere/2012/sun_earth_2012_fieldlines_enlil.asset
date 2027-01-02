@@ -34,8 +34,8 @@ local LoopEnlil = {
   IsLocal = false
 }
 
-local enlilDensityColorTable = transferFunctions .. "enlil_density.txt"
-local enlilVelocityColorTable = transferFunctions .. "kroyw.txt"
+local enlilDensityColormap = transferFunctions .. "enlil_density.txt"
+local enlilVelocityColormap = transferFunctions .. "kroyw.txt"
 
 local unzippedDataDestination = {
   EqPlane011AU1 = fieldlineData .. "011AU_eq_plane_1/",
@@ -46,9 +46,9 @@ local unzippedDataDestination = {
   StereoA = fieldlineData .. "stereoa/"
 }
 
-local colorRanges = {
-  { 0, 1000000 },
-  { 100, 2000 }
+local colorMappings = {
+  { Key = 0, Path = enlilDensityColormap, Range = { 0.0, 1000000.0 } },
+  { Key = 1, Path = enlilVelocityColormap, Range = { 100.0, 2000.0 } }
 }
 
 local InteractionSphere = 695700000
@@ -62,14 +62,18 @@ local ENLILSliceEqPlane11AU1 = {
     SourceFolder = unzippedDataDestination.EqPlane011AU1,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Equatorial Plane 0.11 AU 1",
@@ -86,14 +90,18 @@ local ENLILSliceEqPlane11AU2 = {
     SourceFolder = unzippedDataDestination.EqPlane011AU2,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Equatorial Plane 0.11 AU 2",
@@ -110,14 +118,18 @@ local ENLILSliceLat411AU1 = {
     SourceFolder = unzippedDataDestination.Lat4011AU1,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Latitude 4 0.11 AU 1",
@@ -134,14 +146,18 @@ local ENLILSliceLat411AU2 = {
     SourceFolder = unzippedDataDestination.Lat4011AU2,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 0.4, 0.15, 0.4, 0.6 },
-    ColorMethod = "By Quantity",
-    ColorQuantity = 1, -- Velocity
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      Method = "By Quantity",
+      Quantity = 1, -- Velocity
+      UniformColor = { 0.4, 0.15, 0.4 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Slice Latitude 4 0.11 AU 2",
@@ -158,12 +174,19 @@ local ENLILEarth = {
     SourceFolder = unzippedDataDestination.Earth,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 1.0, 1.0, 1.0, 0.6 },
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      UniformColor = { 1.0, 1.0, 1.0 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2,
+      ParticleSize = 5,
+      ParticleSpacing = 25,
+      Speed = 25
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL Earth",
@@ -180,17 +203,19 @@ local ENLILStereoA = {
     SourceFolder = unzippedDataDestination.StereoA,
     InputFileType = "Osfls",
     ShowAtAllTimes = false,
-    Color = { 1.0, 1.0, 1.0, 0.6 },
-    ColorTablePaths = {
-      enlilDensityColorTable,
-      enlilVelocityColorTable
+    Color = {
+      UniformColor = { 1.0, 1.0, 1.0 },
+      Opacity = 0.6,
+      QuantityColorMappings = colorMappings
     },
-    ColorTableRanges = colorRanges,
-    FlowEnabled = true,
-    ReversedFlow = true,
-    ParticleSize = 5,
-    ParticleSpacing = 25,
-    FlowSpeed = 25
+    AnimatedFlow = {
+      Enabled = false,
+      Reversed = true,
+      Opacity = 0.2,
+      ParticleSize = 5,
+      ParticleSpacing = 25,
+      Speed = 25
+    }
   },
   GUI = {
     Name = "Fieldlines ENLIL STEREO A",

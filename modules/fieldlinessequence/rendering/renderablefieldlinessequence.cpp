@@ -44,9 +44,10 @@
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iterator>
-#include <type_traits>
+#include <limits>
 #include <unordered_map>
 #include <utility>
 
@@ -68,6 +69,14 @@ namespace {
         fileName.replace(19, 1, ".");
         return Time::convertTime(fileName);
     }
+
+    const PropertyOwner::PropertyOwnerInfo ColorInfo = {
+        .identifier = "Color",
+        .name = "Color",
+        .description = "Settings for how to color the field lines. Can either be done "
+            "with a fixed uniform color, or by color mapping based on a quantity in the "
+            "data."
+    };
 
     constexpr OptionPropertyInfo ColorMethodInfo = {
         .identifier = "ColorMethod",
@@ -104,148 +113,139 @@ namespace {
         .visibility = Visibility::AdvancedUser
     };
 
-    constexpr Vec4PropertyInfo ColorUniformInfo = {
-        .identifier = "Color",
+    constexpr Vec3PropertyInfo ColorUniformInfo = {
+        .identifier = "UniformColor",
         .name = "Uniform line color",
         .description = "The uniform color of lines shown when 'Color Method' is set to "
             "'Uniform'.",
         .visibility = Visibility::NoviceUser,
         .defaults = {
-            .value = glm::vec4(0.3f, 0.57f, 0.75f, 0.5f),
-            .minMax = { glm::vec4(0.f), glm::vec4(1.f) }
+            .value = glm::vec3(0.3f, 0.57f, 0.75f),
+            .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
         }
     };
 
-    constexpr BoolPropertyInfo ColorUseABlendingInfo = {
-        .identifier = "ABlendingEnabled",
-        .name = "Additive blending",
-        .description = "Activate/deactivate additive blending.",
+    constexpr FloatPropertyInfo ColorOpacityInfo = {
+        .identifier = "Opacity",
+        .name = "Line opacity",
+        .description = "The opacity of the field lines, affecting both the uniform "
+            "color and the color by quantity.",
+        .visibility = Visibility::NoviceUser,
+        .defaults = {
+            .value = 1.f,
+            .minMax = { 0.f, 1.f }
+        }
+    };
+
+    constexpr BoolPropertyInfo UseAdditiveBlendingInfo = {
+        .identifier = "UseAdditiveBlending",
+        .name = "Use additive blending",
+        .description = "Enable or disable additive blending.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = true
         }
     };
 
-    constexpr BoolPropertyInfo DomainEnabledInfo = {
-        .identifier = "DomainEnabled",
-        .name = "Domain limits",
-        .description = "Enable/Disable domain limits.",
+    const PropertyOwner::PropertyOwnerInfo FilterInfo = {
+        .identifier = "Filter",
+        .name = "Filter",
+        .description = "Settings controlling filtering by spatial bounds and quantity "
+            "values."
+    };
+
+    const PropertyOwner::PropertyOwnerInfo BoundsFilterInfo = {
+        .identifier = "SpatialBounds",
+        .name = "Spatial Bounds",
+        .description = "Settings for filtering the field lines based on spatial bounds "
+            "(XYZ or radial). Units depend on the simulation model: Earth radii for "
+            "BATSRUS, astronomical units for ENLIL, and solar radii for PFSS. For other "
+            "models, units depend on the configured distance scale."
+    };
+
+    constexpr BoolPropertyInfo UseBoundsFilterInfo = {
+        .identifier = "Enabled",
+        .name = "Use bounds filter",
+        .description = "Enable filtering of the field lines based on the specified "
+            "spatial bounds.",
         .visibility = Visibility::User,
         .defaults = {
             .value = false
         }
     };
 
-    constexpr Vec2PropertyInfo DomainXInfo = {
+    constexpr Vec2PropertyInfo BoundsXInfo = {
         .identifier = "LimitsX",
         .name = "X-limits",
-        .description = "Valid range along the X-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .description = "Valid range along the X-axis [Min, Max].",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
-    constexpr Vec2PropertyInfo DomainYInfo = {
+    constexpr Vec2PropertyInfo BoundsYInfo = {
         .identifier = "LimitsY",
         .name = "Y-limits",
-        .description = "Valid range along the Y-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .description = "Valid range along the Y-axis [Min, Max].",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
-    constexpr Vec2PropertyInfo DomainZInfo = {
+    constexpr Vec2PropertyInfo BoundsZInfo = {
         .identifier = "LimitsZ",
         .name = "Z-limits",
-        .description = "Valid range along the Z-axis. [Min, Max].",
-        .visibility = Visibility::AdvancedUser
+        .description = "Valid range along the Z-axis [Min, Max].",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(-1.f, 1.f),
+            .minMax = { glm::vec2(-1.f), glm::vec2(1.f) }
+        }
     };
 
-    constexpr Vec2PropertyInfo DomainRInfo = {
+    constexpr Vec2PropertyInfo BoundsRInfo = {
         .identifier = "LimitsR",
         .name = "Radial limits",
-        .description = "Valid radial range. [Min, Max].",
+        .description = "Valid radial range [Min, Max].",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::vec2(0.f, 1.f),
+            .minMax = { glm::vec2(0.f), glm::vec2(1.f) }
+        }
+    };
+
+    constexpr TriggerPropertyInfo ResetBoundsInfo = {
+        .identifier = "Reset",
+        .name = "Reset",
+        .description = "Reset the bounds to the full extent of the dataset.",
         .visibility = Visibility::AdvancedUser
     };
 
-    constexpr BoolPropertyInfo FlowEnabledInfo = {
-        .identifier = "FlowEnabled",
-        .name = "Flow enabled",
-        .description = "Toggles the rendering of moving particles along the lines. Can, "
-            "for example, illustrate magnetic flow.",
-        .visibility = Visibility::NoviceUser,
-        .defaults = {
-            .value = false
-        }
+    const PropertyOwner::PropertyOwnerInfo ValueFilterInfo = {
+        .identifier = "ValueFilter",
+        .name = "Value Filter",
+        .description = "Settings for filtering the field lines based on a quantity value."
     };
 
-    constexpr Vec4PropertyInfo FlowColorInfo = {
-        .identifier = "FlowColor",
-        .name = "Flow color",
-        .description = "Color of particles flow direction indication.",
-        .visibility = Visibility::NoviceUser,
-        .defaults = {
-            .value = glm::vec4(0.96f, 0.88f, 0.8f, 1.f),
-            .minMax = { glm::vec4(0.f), glm::vec4(1.f) }
-        }
-    };
-
-    constexpr BoolPropertyInfo FlowReversedInfo = {
-        .identifier = "ReversedFlow",
-        .name = "Reversed flow",
-        .description = "Toggle to make the flow move in the opposite direction.",
+    constexpr BoolPropertyInfo UseValueFilterInfo = {
+        .identifier = "Enabled",
+        .name = "Use value filter",
+        .description = "Enable/disable filter by a quantity value.",
         .visibility = Visibility::User,
         .defaults = {
             .value = false
         }
     };
 
-    constexpr IntPropertyInfo FlowParticleSizeInfo = {
-        .identifier = "ParticleSize",
-        .name = "Particle size",
-        .description = "Size of the particles.",
-        .visibility = Visibility::User,
-        .defaults = {
-            .value = 5,
-            .minMax = { 0, 500 }
-        }
-    };
-
-    constexpr IntPropertyInfo FlowParticleSpacingInfo = {
-        .identifier = "ParticleSpacing",
-        .name = "Particle spacing",
-        .description = "Spacing in between particles.",
-        .visibility = Visibility::User,
-        .defaults = {
-            .value = 60,
-            .minMax = { 0, 500 }
-        }
-    };
-
-    constexpr IntPropertyInfo FlowSpeedInfo = {
-        .identifier = "FlowSpeed",
-        .name = "Speed",
-        .description = "Speed of the flow.",
-        .visibility = Visibility::User,
-        .defaults = {
-            .value = 20,
-            .minMax = { 0, 1000 }
-        }
-    };
-
-    constexpr BoolPropertyInfo MaskingEnabledInfo = {
-        .identifier = "MaskingEnabled",
-        .name = "Masking enabled",
-        .description = "Enable/disable masking. Use masking to show lines where a given "
-            "quantity is within a given range, for example, if you only want to see "
-            "where the temperature is between 10 and 20 degrees. Also used for masking "
-            "out line topologies like solar wind & closed lines.",
-        .visibility = Visibility::User,
-        .defaults = {
-            .value = false
-        }
-    };
-
-    constexpr Vec2PropertyInfo MaskingMinMaxInfo = {
-        .identifier = "MaskingMinLimit",
-        .name = "Lower limit",
-        .description = "Lower and upper limit of the valid masking range.",
+    constexpr Vec2PropertyInfo ValueRangeInfo = {
+        .identifier = "Range",
+        .name = "Value range",
+        .description = "Lower and upper limit of the valid value range. The available "
+            "range is based on the loaded data for the selected quantity.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::vec2(0.f, 100.f),
@@ -253,11 +253,99 @@ namespace {
         }
     };
 
-    constexpr OptionPropertyInfo MaskingQuantityInfo = {
-        .identifier = "MaskingQuantity",
-        .name = "Quantity used for masking",
-        .description = "Quantity used for masking.",
+    constexpr OptionPropertyInfo ValueQuantityInfo = {
+        .identifier = "Quantity",
+        .name = "Quantity",
+        .description = "Quantity in the dataset that is used for the value filter.",
         .visibility = Visibility::AdvancedUser
+    };
+
+    const PropertyOwner::PropertyOwnerInfo AnimatedFlowInfo = {
+        .identifier = "AnimatedFlow",
+        .name = "Animated Flow",
+        .description = "Settings for animated flow along the field lines, which shows "
+            "the direction of the flow. If the flow is not visible, try changing its "
+            "color, or change the opacity of the flow lines."
+    };
+
+    constexpr BoolPropertyInfo AnimatedFlowEnabledInfo = {
+        .identifier = "Enabled",
+        .name = "Animated flow enabled",
+        .description = "Enable/disable the animated simulated flow along the lines.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = false
+        }
+    };
+
+    constexpr Vec3PropertyInfo AnimatedFlowColorInfo = {
+        .identifier = "Color",
+        .name = "Color",
+        .description = "Color of the particles indicating flow direction. If not "
+            "enabled, the particles will have the same color as the line.",
+        .visibility = Visibility::User,
+        .isEnablable = IsEnablable::Yes,
+        .defaults = {
+            .value = glm::vec3(1.f),
+            .minMax = { glm::vec3(0.f), glm::vec3(1.f) }
+        }
+    };
+
+    constexpr FloatPropertyInfo AnimatedFlowOpacityInfo = {
+        .identifier = "Opacity",
+        .name = "Opacity",
+        .description = "Opacity of the part of the line representing the animated flow.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 0.2f,
+            .minMax = { 0.f, 1.f }
+        }
+    };
+
+    constexpr BoolPropertyInfo AnimatedFlowReversedInfo = {
+        .identifier = "Reversed",
+        .name = "Reversed",
+        .description = "Toggle to make the animated flow move in the opposite direction.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = false
+        }
+    };
+
+    constexpr IntPropertyInfo AnimatedFlowParticleSizeInfo = {
+        .identifier = "ParticleSize",
+        .name = "Particle size",
+        .description = "Size of the moving particles, given as number of samples along "
+            "the fieldline.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 5,
+            .minMax = { 0, 500 }
+        }
+    };
+
+    constexpr IntPropertyInfo AnimatedFlowParticleSpacingInfo = {
+        .identifier = "ParticleSpacing",
+        .name = "Particle spacing",
+        .description = "Spacing between particles, given as number of samples along "
+            "the fieldline.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 60,
+            .minMax = { 0, 500 }
+        }
+    };
+
+    constexpr IntPropertyInfo AnimatedFlowSpeedInfo = {
+        .identifier = "Speed",
+        .name = "Speed",
+        .description = "Speed of the animated flow, given as number of fieldline samples "
+            "per second.",
+        .visibility = Visibility::User,
+        .defaults = {
+            .value = 20,
+            .minMax = { 0, 1000 }
+        }
     };
 
     constexpr FloatPropertyInfo LineWidthInfo = {
@@ -312,59 +400,100 @@ namespace {
     // directly in this `Renderable` is not recommended. Rather use the
     // `KameleonVolumeToFieldlinesTask` task first, to save the data to .osfls or .json.
     struct [[codegen::Dictionary(RenderableFieldlinesSequence)]] Parameters {
-        enum class [[codegen::map(openspace::RenderableFieldlinesSequence::ColorMethod)]]
-        ColorMethod {
-            Uniform,
-            ByQuantity [[codegen::key("By Quantity")]]
+        struct Color {
+            enum class [[codegen::map(
+                openspace::RenderableFieldlinesSequence::ColorMethod)]] ColorMethod
+            {
+                Uniform,
+                ByQuantity [[codegen::key("By Quantity")]]
+            };
+            std::optional<ColorMethod> method [[codegen::Info(ColorMethodInfo)]];
+
+            std::optional<glm::vec3> uniformColor
+                [[codegen::Info(ColorUniformInfo), codegen::color()]];
+
+            std::optional<float> opacity
+                [[codegen::Info(ColorOpacityInfo), codegen::inrange(0.f, 1.f)]];
+
+            std::optional<int> quantity [[codegen::Info(ColorQuantityInfo)]];
+
+            struct QuantityColorMapping {
+                // Exact quantity name or zero-based index of the quantity to color.
+                std::variant<std::string, int> key;
+                // Path to the transfer function for this quantity.
+                std::optional<std::filesystem::path> path;
+                // Optional color range; defaults to the range observed in the data.
+                std::optional<glm::vec2> range;
+            };
+            // Transfer functions and optional ranges for individual quantities.
+            std::optional<std::vector<QuantityColorMapping>> quantityColorMappings;
+
+            std::optional<glm::vec2> minMaxRange [[codegen::Info(ColorMinMaxInfo)]];
         };
+        std::optional<Color> color [[codegen::Info(ColorInfo)]];
 
-        std::optional<ColorMethod> colorMethod [[codegen::Info(ColorMethodInfo)]];
+        struct AnimatedFlow {
+            std::optional<bool> enabled
+                [[codegen::Info(AnimatedFlowEnabledInfo)]];
 
-        std::optional<int> colorQuantity [[codegen::Info(ColorQuantityInfo)]];
+            std::optional<glm::vec3> color
+                [[codegen::Info(AnimatedFlowColorInfo), codegen::color()]];
 
-        std::optional<glm::vec4> color
-            [[codegen::Info(ColorUniformInfo), codegen::color()]];
+            std::optional<float> opacity
+                [[codegen::Info(AnimatedFlowOpacityInfo), codegen::inrange(0.f, 1.f)]];
 
-        // A list of paths to transferfunction .txt files containing color tables
-        // used for colorizing the fieldlines according to different parameters.
-        std::optional<std::vector<std::filesystem::path>> colorTablePaths;
+            std::optional<int> particleSize
+                [[codegen::Info(AnimatedFlowParticleSizeInfo)]];
 
-        // Ranges for which their corresponding parameters values will be colorized by.
-        // Should be entered as min value, max value.
-        std::optional<std::vector<glm::vec2>> colorTableRanges;
+            std::optional<int> particleSpacing
+                [[codegen::Info(AnimatedFlowParticleSpacingInfo)]];
 
-        std::optional<glm::vec2> colorMinMaxRange [[codegen::Info(ColorMinMaxInfo)]];
+            std::optional<bool> reversed
+                [[codegen::Info(AnimatedFlowReversedInfo)]];
 
-        std::optional<bool> flowEnabled [[codegen::Info(FlowEnabledInfo)]];
+            std::optional<int> speed [[codegen::Info(AnimatedFlowSpeedInfo)]];
+        };
+        std::optional<AnimatedFlow> animatedFlow [[codegen::Info(AnimatedFlowInfo)]];
 
-        std::optional<glm::vec4> flowColor
-            [[codegen::Info(FlowColorInfo), codegen::color()]];
+        struct Filter {
+            struct Bounds {
+                std::optional<bool> enabled [[codegen::Info(UseBoundsFilterInfo)]];
+                std::optional<glm::vec2> x [[codegen::Info(BoundsXInfo)]];
+                std::optional<glm::vec2> y [[codegen::Info(BoundsYInfo)]];
+                std::optional<glm::vec2> z [[codegen::Info(BoundsZInfo)]];
+                std::optional<glm::vec2> r [[codegen::Info(BoundsRInfo)]];
+            };
+            std::optional<Bounds> spatialBounds [[codegen::Info(BoundsFilterInfo)]];
 
-        std::optional<bool> reversedFlow [[codegen::Info(FlowReversedInfo)]];
+            struct ValueFilter {
+                std::optional<bool> enabled [[codegen::Info(UseValueFilterInfo)]];
 
-        std::optional<int> particleSize [[codegen::Info(FlowParticleSizeInfo)]];
+                // Key of the quantity to select by default.
+                std::optional<std::string> quantity [[codegen::Info(ValueQuantityInfo)]];
 
-        std::optional<int> particleSpacing [[codegen::Info(FlowParticleSpacingInfo)]];
+                // Initial range for the selected quantity, overridden by a keyed entry.
+                std::optional<glm::vec2> range;
 
-        std::optional<int> flowSpeed [[codegen::Info(FlowSpeedInfo)]];
+                struct QuantityRange {
+                    // Exact quantity name or zero-based index of the quantity to filter.
+                    std::variant<std::string, int> key;
 
-        std::optional<bool> maskingEnabled [[codegen::Info(MaskingEnabledInfo)]];
-
-        std::optional<int> maskingQuantity [[codegen::Info(MaskingQuantityInfo)]];
-
-        // Ranges for which their corresponding quantity parameter value will be masked
-        // by. Should be entered as a list of min value, max value pairs.
-        std::optional<std::vector<glm::vec2>> maskingRanges;
-
-        // Ranges for which their corresponding parameters values will be masked by.
-        // Should be entered as a min value, max value pair.
-        std::optional<glm::vec2> maskingMinMaxRange;
-
-        std::optional<bool> domainEnabled [[codegen::Info(DomainEnabledInfo)]];
+                    // An optional value range to use when this quantity is selected.
+                    std::optional<glm::vec2> range;
+                };
+                // Optional ranges for quantities that will be set if the quantity is
+                // selected in the UI. The default quantity and range is automatically
+                // stored in this list.
+                std::optional<std::vector<QuantityRange>> mappedRanges;
+            };
+            std::optional<ValueFilter> valueFilter [[codegen::Info(ValueFilterInfo)]];
+        };
+        std::optional<Filter> filter [[codegen::Info(FilterInfo)]];
 
         std::optional<float> lineWidth [[codegen::Info(LineWidthInfo)]];
 
-        std::optional<bool> alphaBlendingEnabled [[codegen::Info(ColorUseABlendingInfo)]];
+        std::optional<bool> useAdditiveBlending
+            [[codegen::Info(UseAdditiveBlendingInfo)]];
 
         // Set if first/last file should render when time is outside of the sequence
         // interval. This can be used regardless of LoadingType. If this value is not
@@ -461,32 +590,474 @@ Documentation RenderableFieldlinesSequence::Documentation() {
     );
 }
 
+RenderableFieldlinesSequence::Color::Color(const Dictionary& dictionary,
+                                           const std::vector<DataRange>& dataRanges)
+    : PropertyOwner(ColorInfo)
+    , method(ColorMethodInfo)
+    , quantity(ColorQuantityInfo)
+    , selectedRange(ColorMinMaxInfo)
+    , colormapPath(ColorTablePathInfo)
+    , uniformColor(ColorUniformInfo)
+    , opacity(ColorOpacityInfo)
+    , _dataRanges(dataRanges)
+{
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    if (p.color.has_value()) {
+        const Parameters::Color& c = *p.color;
+        uniformColor = c.uniformColor.value_or(uniformColor);
+        opacity = c.opacity.value_or(opacity);
+        quantityTemp = c.quantity.value_or(quantityTemp);
+        _minMaxRange = c.minMaxRange;
+        if (c.quantityColorMappings.has_value()) {
+            for (const Parameters::Color::QuantityColorMapping& mapping :
+                 *c.quantityColorMappings)
+            {
+                const bool isDuplicate = std::ranges::contains(
+                    _configuredColorMappings,
+                    mapping.key,
+                    &QuantityColorMapping::key
+                );
+                if (isDuplicate) {
+                    throw RuntimeError("Duplicate color mappings for the same quantity");
+                }
+
+                if (mapping.path.has_value() && !std::filesystem::exists(*mapping.path)) {
+                    throw RuntimeError(std::format(
+                        "Color table path '{}' is not a valid file", *mapping.path
+                    ));
+                }
+
+                _configuredColorMappings.push_back({
+                    .key = mapping.key,
+                    .path = mapping.path,
+                    .range = mapping.range
+                });
+            }
+        }
+    }
+
+    addProperty(opacity);
+
+    uniformColor.setViewOption(Property::ViewOptions::Color);
+    addProperty(uniformColor);
+
+    method.addOption(std::to_underlying(ColorMethod::Uniform), "Uniform");
+    method.addOption(std::to_underlying(ColorMethod::ByQuantity), "By Quantity");
+    if (p.color.has_value() && p.color->method.has_value()) {
+        method = std::to_underlying(codegen::map<ColorMethod>(*p.color->method));
+    }
+    addProperty(method);
+
+    quantity.onChange([this]() { updateSelection(); });
+    addProperty(quantity);
+
+    selectedRange = glm::vec2(0.f, 1.f);
+    selectedRange.onChange([this]() {
+        const int index = quantity;
+        // Save changes done in the UI so they stay when switching back to this option
+        if (!_isUpdatingRangeInternally && index >= 0 &&
+            static_cast<size_t>(index) < _storedRanges.size())
+        {
+            _storedRanges[index] = selectedRange.value();
+            updateRange();
+        }
+    });
+
+    selectedRange.setViewOption(Property::ViewOptions::MinMaxRange);
+    addProperty(selectedRange);
+
+    colormapPath.onChange([this]() {
+        if (std::filesystem::exists(colormapPath.value())) {
+            transferFunction = std::make_unique<TransferFunction>(colormapPath.value());
+        }
+        else {
+            LERROR(std::format(
+                "Invalid path '{}' to transfer function. Please enter new path",
+                colormapPath.value()
+            ));
+        }
+    });
+    colormapPath = FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
+    addProperty(colormapPath);
+}
+
+void RenderableFieldlinesSequence::Color::initializeColorMappings(
+                                            const std::vector<std::string>& quantityNames)
+{
+    _colorTablePaths.assign(
+        quantityNames.size(),
+        FieldlinesSequenceModule::DefaultTransferFunctionFile
+    );
+    _storedRanges.assign(quantityNames.size(), std::nullopt);
+    std::vector<bool> hasMapping(quantityNames.size(), false);
+
+    for (const QuantityColorMapping& mapping : _configuredColorMappings) {
+        size_t index = 0;
+        if (const std::string* name = std::get_if<std::string>(&mapping.key)) {
+            const auto it = std::ranges::find(quantityNames, *name);
+            if (it == quantityNames.end()) {
+                LWARNING(std::format(
+                    "Could not find quantity '{}' for a configured color mapping", *name
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(std::distance(quantityNames.begin(), it));
+        }
+        else {
+            const int configuredIndex = std::get<int>(mapping.key);
+            if (configuredIndex < 0 ||
+                static_cast<size_t>(configuredIndex) >= quantityNames.size())
+            {
+                LWARNING(std::format(
+                    "Invalid quantity index {} for a configured color mapping",
+                    configuredIndex
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(configuredIndex);
+        }
+        if (hasMapping[index]) {
+            throw RuntimeError(std::format(
+                "Duplicate color mappings for quantity '{}'", quantityNames[index]
+            ));
+        }
+        hasMapping[index] = true;
+        if (mapping.path.has_value()) {
+            _colorTablePaths[index] = *mapping.path;
+        }
+        _storedRanges[index] = mapping.range;
+    }
+}
+
+void RenderableFieldlinesSequence::Color::updateRange() {
+    const int index = quantity;
+    if (index < 0 || static_cast<size_t>(index) >= _storedRanges.size()) {
+        return;
+    }
+    const size_t i = static_cast<size_t>(index);
+    const DataRange dataRange =
+        i < _dataRanges.size() ? _dataRanges[i] : std::nullopt;
+    const glm::vec2 value = _storedRanges[i].value_or(
+        dataRange.value_or(glm::vec2(0.f, 1.f))
+    );
+    glm::vec2 bounds = _minMaxRange.value_or(
+        dataRange.value_or(glm::vec2(-5000.f, 5000.f))
+    );
+    if (dataRange.has_value()) {
+        bounds.x = std::min(bounds.x, dataRange->x);
+        bounds.y = std::max(bounds.y, dataRange->y);
+    }
+    selectedRange.setMinValue(glm::vec2(std::min({ bounds.x, value.x, value.y })));
+    selectedRange.setMaxValue(glm::vec2(std::max({ bounds.y, value.x, value.y })));
+    _isUpdatingRangeInternally = true;
+    selectedRange = value;
+    _isUpdatingRangeInternally = false;
+}
+
+void RenderableFieldlinesSequence::Color::updateSelection() {
+    const int index = quantity;
+    if (index < 0 || static_cast<size_t>(index) >= _colorTablePaths.size()) {
+        return;
+    }
+    shouldUpdateBuffer = true;
+    updateRange();
+    colormapPath = _colorTablePaths[index].string();
+}
+
+RenderableFieldlinesSequence::BoundsFilter::BoundsFilter(const Dictionary& dictionary,
+                                                       const DatasetBounds& datasetBounds)
+    : PropertyOwner(BoundsFilterInfo)
+    , enabled(UseBoundsFilterInfo)
+    , x(BoundsXInfo)
+    , y(BoundsYInfo)
+    , z(BoundsZInfo)
+    , r(BoundsRInfo)
+    , reset(ResetBoundsInfo)
+    , _datasetBounds(datasetBounds)
+{
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    if (p.filter.has_value() && p.filter->spatialBounds.has_value()) {
+        const Parameters::Filter::Bounds& bParams = *p.filter->spatialBounds;
+        enabled = bParams.enabled.value_or(enabled);
+        x = bParams.x.value_or(x);
+        y = bParams.y.value_or(y);
+        z = bParams.z.value_or(z);
+        r = bParams.r.value_or(r);
+        _xEdited = bParams.x.has_value();
+        _yEdited = bParams.y.has_value();
+        _zEdited = bParams.z.has_value();
+        _rEdited = bParams.r.has_value();
+    }
+
+    addProperty(enabled);
+
+    x.setViewOption(Property::ViewOptions::MinMaxRange);
+    x.onChange([this]() {
+        if (!_isUpdatingFromData) {
+            _xEdited = true;
+        }
+    });
+    addProperty(x);
+
+    y.setViewOption(Property::ViewOptions::MinMaxRange);
+    y.onChange([this]() {
+        if (!_isUpdatingFromData) {
+            _yEdited = true;
+        }
+    });
+    addProperty(y);
+
+    z.setViewOption(Property::ViewOptions::MinMaxRange);
+    z.onChange([this]() {
+        if (!_isUpdatingFromData) {
+            _zEdited = true;
+        }
+    });
+    addProperty(z);
+
+    r.setViewOption(Property::ViewOptions::MinMaxRange);
+    r.onChange([this]() {
+        if (!_isUpdatingFromData) {
+            _rEdited = true;
+        }
+    });
+    addProperty(r);
+
+    reset.onChange([this]() {
+        glm::vec2 boundsX = glm::vec2(_datasetBounds.min.x, _datasetBounds.max.x);
+        glm::vec2 boundsY = glm::vec2(_datasetBounds.min.y, _datasetBounds.max.y);
+        glm::vec2 boundsZ = glm::vec2(_datasetBounds.min.z, _datasetBounds.max.z);
+        glm::vec2 boundsR = glm::vec2(0.f, static_cast<float>(_datasetBounds.maxRadius));
+
+        x = _datasetBounds.hasBounds ? boundsX : BoundsXInfo.defaults.value;
+        y = _datasetBounds.hasBounds ? boundsY : BoundsYInfo.defaults.value;
+        z = _datasetBounds.hasBounds ? boundsZ : BoundsZInfo.defaults.value;
+        r = _datasetBounds.hasBounds ? boundsR : BoundsRInfo.defaults.value;
+        _xEdited = false;
+        _yEdited = false;
+        _zEdited = false;
+        _rEdited = false;
+    });
+    addProperty(reset);
+}
+
+void RenderableFieldlinesSequence::BoundsFilter::updateRangesFromData() {
+    const auto updateRange = [](Vec2Property& property, glm::vec2 range, bool edited) {
+        const glm::vec2 v = property.value();
+        const float min = edited ? std::min({ range.x, v.x, v.y }) : range.x;
+        const float max = edited ? std::max({ range.y, v.x, v.y }) : range.y;
+        property.setMinValue(glm::vec2(min));
+        property.setMaxValue(glm::vec2(max));
+        if (!edited) {
+            property = range;
+        }
+    };
+
+    _isUpdatingFromData = true;
+    updateRange(x, glm::vec2(_datasetBounds.min.x, _datasetBounds.max.x), _xEdited);
+    updateRange(y, glm::vec2(_datasetBounds.min.y, _datasetBounds.max.y), _yEdited);
+    updateRange(z, glm::vec2(_datasetBounds.min.z, _datasetBounds.max.z), _zEdited);
+    updateRange(
+        r,
+        glm::vec2(0.f, static_cast<float>(_datasetBounds.maxRadius)),
+        _rEdited
+    );
+    _isUpdatingFromData = false;
+}
+
+RenderableFieldlinesSequence::ValueFilter::ValueFilter(const Dictionary& dictionary,
+                                                 const std::vector<DataRange>& dataRanges)
+    : PropertyOwner(ValueFilterInfo)
+    , enabled(UseValueFilterInfo)
+    , quantity(ValueQuantityInfo)
+    , range(ValueRangeInfo)
+    , _dataRanges(dataRanges)
+{
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    if (p.filter.has_value() && p.filter->valueFilter.has_value()) {
+        const Parameters::Filter::ValueFilter& vParams = *p.filter->valueFilter;
+        enabled = vParams.enabled.value_or(enabled);
+        quantityTemp = vParams.quantity;
+        _initialRange = vParams.range;
+
+        if (vParams.mappedRanges.has_value()) {
+            using QuantityRange = Parameters::Filter::ValueFilter::QuantityRange;
+            for (const QuantityRange& quantityRange : *vParams.mappedRanges) {
+                _configuredRangeOptions.push_back({
+                    .key = quantityRange.key,
+                    .range = quantityRange.range
+                });
+            }
+        }
+    }
+
+    addProperty(enabled);
+
+    quantity.onChange([this]() {
+        isDirty = true;
+        updateFilterRange();
+    });
+    addProperty(quantity);
+
+    if (_storedRanges.empty()) {
+        range = glm::vec2(0.f, 1.f);
+    }
+
+    range.onChange([this]() {
+        if (_isUpdatingRangeInternally) {
+            return;
+        }
+        const int index = quantity.value();
+        // Save changes done in the UI so they stay when switching back to this option
+        if (index >= 0) {
+            if (static_cast<size_t>(index) >= _storedRanges.size()) {
+                _storedRanges.resize(static_cast<size_t>(index) + 1);
+            }
+            _storedRanges[index] = range.value();
+            updateFilterRange();
+        }
+    });
+    range.setViewOption(Property::ViewOptions::MinMaxRange);
+    addProperty(range);
+
+    updateFilterRange();
+}
+
+RenderableFieldlinesSequence::Filter::Filter(const Dictionary& dictionary,
+                                             const std::vector<DataRange>& dataRanges,
+                                             const DatasetBounds& datasetBounds)
+    : PropertyOwner(FilterInfo)
+    , valueFilter(dictionary, dataRanges)
+    , bounds(dictionary, datasetBounds)
+{
+    addPropertySubOwner(valueFilter);
+    addPropertySubOwner(bounds);
+}
+
+RenderableFieldlinesSequence::AnimatedFlow::AnimatedFlow(const Dictionary& dictionary)
+    : PropertyOwner(AnimatedFlowInfo)
+    , enabled(AnimatedFlowEnabledInfo)
+    , color(AnimatedFlowColorInfo)
+    , opacity(AnimatedFlowOpacityInfo)
+    , particleSize(AnimatedFlowParticleSizeInfo)
+    , particleSpacing(AnimatedFlowParticleSpacingInfo)
+    , reversed(AnimatedFlowReversedInfo)
+    , speed(AnimatedFlowSpeedInfo)
+{
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    addProperty(Fadeable::_fade);
+
+    if (p.animatedFlow.has_value()) {
+        const Parameters::AnimatedFlow& animatedFlow = *p.animatedFlow;
+        enabled = animatedFlow.enabled.value_or(enabled);
+        reversed = animatedFlow.reversed.value_or(reversed);
+        color = animatedFlow.color.value_or(color);
+        if (animatedFlow.color.has_value()) {
+            // @TODO (2026-12-17, emmbr): This should instead be specified in the asset,
+            // but for now, enable the color if it was specified
+            color.setIsEnabled(IsEnabled::Yes);
+        }
+        opacity = animatedFlow.opacity.value_or(opacity);
+        particleSize = animatedFlow.particleSize.value_or(particleSize);
+        particleSpacing = animatedFlow.particleSpacing.value_or(particleSpacing);
+        speed = animatedFlow.speed.value_or(speed);
+    }
+
+    addProperty(enabled);
+    addProperty(reversed);
+
+    // Note that we don't use the Fadeable's opacity here, since we use the fading for
+    // a transition rather than pure fade
+    addProperty(opacity);
+
+    color.setViewOption(Property::ViewOptions::Color);
+    addProperty(color);
+
+    addProperty(particleSize);
+    addProperty(particleSpacing);
+    addProperty(speed);
+}
+
+void RenderableFieldlinesSequence::ValueFilter::initializeRanges(
+                                            const std::vector<std::string>& quantityNames)
+{
+    _storedRanges.assign(quantityNames.size(), std::nullopt);
+
+    const int selectedIndex = quantity;
+    if (_initialRange.has_value() && selectedIndex >= 0 &&
+        static_cast<size_t>(selectedIndex) < _storedRanges.size())
+    {
+        _storedRanges[selectedIndex] = _initialRange;
+    }
+
+    for (const QuantityRangeOption& option : _configuredRangeOptions) {
+        size_t index = 0;
+        if (const std::string* name = std::get_if<std::string>(&option.key)) {
+            const auto quantityIter = std::ranges::find(quantityNames, *name);
+            if (quantityIter == quantityNames.end()) {
+                LWARNING(std::format(
+                    "Could not find quantity '{}' for a configured value filter range",
+                    *name
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(
+                std::distance(quantityNames.begin(), quantityIter)
+            );
+        }
+        else {
+            const int configuredIndex = std::get<int>(option.key);
+            if (configuredIndex < 0 ||
+                static_cast<size_t>(configuredIndex) >= quantityNames.size())
+            {
+                LWARNING(std::format(
+                    "Invalid quantity index {} for a configured value filter range",
+                    configuredIndex
+                ));
+                continue;
+            }
+            index = static_cast<size_t>(configuredIndex);
+        }
+        _storedRanges[index] = option.range;
+    }
+}
+
+void RenderableFieldlinesSequence::ValueFilter::updateFilterRange() {
+    const int index = quantity;
+
+    if (index < 0) {
+        return;
+    }
+
+    const size_t selectedIndex = static_cast<size_t>(index);
+
+    const DataRange dataRange = selectedIndex < _dataRanges.size() ?
+        _dataRanges[selectedIndex] : std::nullopt;
+
+    const DataRange savedRange = selectedIndex < _storedRanges.size() ?
+        _storedRanges[selectedIndex] : std::nullopt;
+
+    const glm::vec2 minMax = dataRange.value_or(glm::vec2(-5000.f, 5000.f));
+
+    // Update the range property with the computed min and max values
+    range.setMinValue(glm::vec2(minMax.x));
+    range.setMaxValue(glm::vec2(minMax.y));
+    _isUpdatingRangeInternally = true;
+    // Prefer a saved range, then the range computed from data
+    range = savedRange.value_or(dataRange.value_or(glm::vec2(0.f, 1.f)));
+    _isUpdatingRangeInternally = false;
+}
+
 RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dictionary)
     : Renderable(dictionary)
-    , _colorGroup({ "Color" })
-    , _colorMethod(ColorMethodInfo)
-    , _colorQuantity(ColorQuantityInfo)
-    , _selectedColorRange(ColorMinMaxInfo)
-    , _colorTablePath(ColorTablePathInfo)
-    , _colorUniform(ColorUniformInfo)
-    , _colorABlendEnabled(ColorUseABlendingInfo)
-    , _domainEnabled(DomainEnabledInfo)
-    , _domainGroup({ "Domain" })
-    , _domainX(DomainXInfo)
-    , _domainY(DomainYInfo)
-    , _domainZ(DomainZInfo)
-    , _domainR(DomainRInfo)
-    , _flowEnabled(FlowEnabledInfo)
-    , _flowGroup({ "Flow" })
-    , _flowColor(FlowColorInfo)
-    , _flowParticleSize(FlowParticleSizeInfo)
-    , _flowParticleSpacing(FlowParticleSpacingInfo)
-    , _flowReversed(FlowReversedInfo)
-    , _flowSpeed(FlowSpeedInfo)
-    , _maskingEnabled(MaskingEnabledInfo)
-    , _maskingGroup({ "Masking" })
-    , _selectedMaskingRange(MaskingMinMaxInfo)
-    , _maskingQuantity(MaskingQuantityInfo)
+    , _color(dictionary, _dataRanges)
+    , _filter(dictionary, _dataRanges, _datasetBounds)
+    , _animatedFlow(dictionary)
+    , _useAdditiveBlending(UseAdditiveBlendingInfo)
     , _lineWidth(LineWidthInfo)
     , _jumpToStart(TimeJumpButtonInfo)
     , _saveDownloadsOnShutdown(SaveDownloadsOnShutdown)
@@ -511,6 +1082,7 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
             "files"
         );
     }
+
     if (_loadingType == LoadingType::StaticLoading && !p.sourceFolder.has_value()) {
         throw RuntimeError(
             "Either dynamic downloading parameters or a sync folder must be specified"
@@ -529,6 +1101,9 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
     // Setting the scaling factor after model to support the case with unknown models
     // (model = invalid), but scaling factor being specified
     _scalingFactor = p.scaleToMeters.value_or(_scalingFactor);
+    if (!std::isfinite(_scalingFactor) || _scalingFactor <= 0.f) {
+        LWARNING("Cannot calculate filter limits with a non-positive or invalid scale");
+    }
 
     if (_loadingType == LoadingType::DynamicDownloading) {
         if (!p.dataID.has_value()) {
@@ -580,163 +1155,35 @@ RenderableFieldlinesSequence::RenderableFieldlinesSequence(const Dictionary& dic
     }
 
     _extraVars = p.extraVariables.value_or(_extraVars);
-    _flowEnabled = p.flowEnabled.value_or(_flowEnabled);
-    _flowColor = p.flowColor.value_or(_flowColor);
-    _flowReversed = p.reversedFlow.value_or(_flowReversed);
-    _flowParticleSize = p.particleSize.value_or(_flowParticleSize);
-    _flowParticleSpacing = p.particleSpacing.value_or(_flowParticleSpacing);
-    _flowSpeed = p.flowSpeed.value_or(_flowSpeed);
-    _maskingEnabled = p.maskingEnabled.value_or(_maskingEnabled);
-    _maskingQuantityTemp = p.maskingQuantity.value_or(_maskingQuantityTemp);
-    _domainEnabled = p.domainEnabled.value_or(_domainEnabled);
+
+    _useAdditiveBlending = p.useAdditiveBlending.value_or(_useAdditiveBlending);
+    addProperty(_useAdditiveBlending);
+
     _lineWidth = p.lineWidth.value_or(_lineWidth);
-    _colorABlendEnabled = p.alphaBlendingEnabled.value_or(_colorABlendEnabled);
+    addProperty(_lineWidth);
+
     _renderForever = p.showAtAllTimes.value_or(_renderForever);
     _manualTimeOffset = p.manualTimeOffset.value_or(_manualTimeOffset);
-    _saveDownloadsOnShutdown = p.cacheData.value_or(_saveDownloadsOnShutdown);
 
     if (_loadingType == LoadingType::StaticLoading){
         staticallyLoadFiles(p.seedPointDirectory, p.tracingVariable);
         computeSequenceEndTime();
     }
 
-    _colorTablePath = FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
-    if (p.colorTablePaths.has_value()) {
-        for (const std::filesystem::path& path : *p.colorTablePaths) {
-            if (!std::filesystem::exists(path)) {
-                throw RuntimeError(std::format(
-                    "Color table path '{}' is not a valid file", path
-                ));
-            }
-            _colorTablePaths.emplace_back(path);
-        }
-    }
-    if (!p.colorTablePaths.has_value() || _colorTablePaths.empty()) {
-        _colorTablePaths.emplace_back(
-            FieldlinesSequenceModule::DefaultTransferFunctionFile
-        );
-    }
-    _colorUniform = p.color.value_or(_colorUniform);
-    _colorMethod.addOption(std::to_underlying(ColorMethod::Uniform), "Uniform");
-    _colorMethod.addOption(std::to_underlying(ColorMethod::ByQuantity), "By Quantity");
-    if (p.colorMethod.has_value()) {
-        _colorMethod = static_cast<int>(
-            codegen::map<openspace::RenderableFieldlinesSequence::ColorMethod>(
-                *p.colorMethod
-            )
-        );
-    }
-    else {
-        _colorMethod = std::to_underlying(ColorMethod::Uniform);
-    }
-    _colorQuantityTemp = p.colorQuantity.value_or(_colorQuantityTemp);
-
-    if (p.colorTableRanges.has_value()) {
-        _colorTableRanges = *p.colorTableRanges;
-        if (_colorQuantityTemp < static_cast<int>(_colorTableRanges.size()) &&
-            _colorQuantityTemp >= 0)
-        {
-            _selectedColorRange = _colorTableRanges[_colorQuantityTemp];
-        }
-        else {
-            _selectedColorRange = _colorTableRanges[0];
-        }
-    }
-    else {
-        _colorTableRanges.push_back(glm::vec2(0.f, 1.f));
-        _selectedColorRange = glm::vec2(0.f, 1.f);
-    }
-
-    if (p.colorMinMaxRange.has_value()) {
-        _selectedColorRange.setMinValue(glm::vec2(p.colorMinMaxRange->x));
-        _selectedColorRange.setMaxValue(glm::vec2(p.colorMinMaxRange->y));
-    }
-
-    if (p.maskingRanges.has_value()) {
-        _maskingRanges = *p.maskingRanges;
-    }
-    else {
-        _maskingRanges.push_back(glm::vec2(0.f, 1.f));
-        _selectedMaskingRange = glm::vec2(0.f, 1.f);
-    }
-
-    if (p.maskingMinMaxRange.has_value()) {
-        _selectedMaskingRange.setMinValue(glm::vec2(p.maskingMinMaxRange->x));
-        _selectedMaskingRange.setMaxValue(glm::vec2(p.maskingMinMaxRange->y));
-    }
-
-    _colorQuantity.onChange([this]() {
-        if (_colorTablePaths.empty()) {
-            return;
-        }
-        _shouldUpdateColorBuffer = true;
-        // Note that we do not need to set _selectedColorRange in the constructor, due to
-        // this onChange being declared before firstupdate() function that sets
-        // _colorQuantity
-        if (_colorQuantity < static_cast<int>(_colorTableRanges.size())) {
-            _selectedColorRange = _colorTableRanges[_colorQuantity];
-        }
-        // If fewer data ranges are given than there are parameters in the data, use the
-        // first range.
-        // @TODO (2025-06-10, elon) We should use a better structure for providing the
-        // data, since this creates discrepancy for which range belongs to which parameter
-        else {
-            _selectedColorRange = _colorTableRanges[0];
-        }
-
-        if (_colorQuantity < static_cast<int>(_colorTablePaths.size())) {
-            _colorTablePath = _colorTablePaths[_colorQuantity].string();
-        }
-        else {
-            _colorTablePath = _colorTablePaths[0].string();
-        }
-    });
-
-    // This is to save the changes done in the gui for when you switch between options
-    _selectedColorRange.onChange([this]() {
-        if (_colorQuantity < static_cast<int>(_colorTableRanges.size())) {
-            _colorTableRanges[_colorQuantity] = _selectedColorRange;
-        }
-    });
-
-    _colorTablePath.onChange([this]() {
-        if (std::filesystem::exists(_colorTablePath.value())) {
-            _transferFunction =
-                std::make_unique<TransferFunction>(_colorTablePath.value());
-        }
-        else {
-            LERROR(std::format(
-                "Invalid path '{}' to transfer function. Please enter new path",
-                _colorTablePath.value()
-            ));
-        }
-    });
-
-    _maskingQuantity.onChange([this]() {
-        _shouldUpdateMaskingBuffer = true;
-        if (_maskingQuantity < static_cast<int>(_maskingRanges.size())) {
-            _selectedMaskingRange = _maskingRanges[_maskingQuantity];
-        }
-        else if (!_maskingRanges.empty()) {
-            _selectedMaskingRange = _maskingRanges[0];
-        }
-        else {
-            LERROR("Cannot set selected masking range");
-        }
-    });
-
-    _selectedMaskingRange.onChange([this]() {
-        if (_maskingQuantity < static_cast<int>(_maskingRanges.size())) {
-            _maskingRanges[_maskingQuantity] = _selectedMaskingRange;
-        }
-    });
-
     _jumpToStart.onChange([this]() {
         if (_atLeastOneFileLoaded) {
             global::timeManager->setTimeNextFrame(Time(_files[0].timestamp));
         }
     });
-    setupProperties();
+
+    addProperty(_jumpToStart);
+
+    _saveDownloadsOnShutdown = p.cacheData.value_or(_saveDownloadsOnShutdown);
+    addProperty(_saveDownloadsOnShutdown);
+
+    addPropertySubOwner(_color);
+    addPropertySubOwner(_filter);
+    addPropertySubOwner(_animatedFlow);
 }
 
 void RenderableFieldlinesSequence::staticallyLoadFiles(
@@ -758,7 +1205,7 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                 if (seedsPerFiles.empty()) {
                     throw RuntimeError("No seed files found");
                 }
-                convertCdfToFieldlinesState(
+                const bool success = convertCdfToFieldlinesState(
                     file.state,
                     file.path.string(),
                     seedsPerFiles,
@@ -767,16 +1214,27 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
                     _extraVars,
                     extraMagVars
                 );
+                if (success) {
+                    updateRangesFromData(file.state);
+                }
             }
             break;
         case SourceFileType::Json:
             for (File& file : _files) {
-                file.state.loadStateFromJson(file.path.string(), _model, _scalingFactor);
+                const bool success = file.state.loadStateFromJson(
+                    file.path.string(),
+                    _model,
+                    _scalingFactor
+                );
+                if (success) {
+                    updateRangesFromData(file.state);
+                }
             }
             break;
         case SourceFileType::Osfls:
             for (File& file : _files) {
                 loadFile(file);
+                updateRangesFromData(file.state);
             }
             break;
         default:
@@ -792,6 +1250,68 @@ void RenderableFieldlinesSequence::staticallyLoadFiles(
         }
     }
     std::ranges::sort(_files, std::ranges::less{}, &File::timestamp);
+}
+
+void RenderableFieldlinesSequence::updateRangesFromData(const FieldlinesState& state) {
+    bool boundsChanged = false;
+    if (std::isfinite(_scalingFactor) && _scalingFactor > 0.f) {
+        for (const glm::vec3& position : state.vertexPositions()) {
+            const glm::dvec3 point = glm::dvec3(position) /
+                static_cast<double>(_scalingFactor);
+            const double radius = glm::length(point);
+            constexpr double limit = std::numeric_limits<float>::max();
+            if (!std::isfinite(point.x) || !std::isfinite(point.y) ||
+                !std::isfinite(point.z) || !std::isfinite(radius) || radius > limit)
+            {
+                continue;
+            }
+
+            if (!_datasetBounds.hasBounds) {
+                _datasetBounds.min = point;
+                _datasetBounds.max = point;
+                _datasetBounds.hasBounds = true;
+                boundsChanged = true;
+            }
+            else {
+                const glm::dvec3 min = glm::min(_datasetBounds.min, point);
+                const glm::dvec3 max = glm::max(_datasetBounds.max, point);
+                boundsChanged |= min != _datasetBounds.min || max != _datasetBounds.max;
+                _datasetBounds.min = min;
+                _datasetBounds.max = max;
+            }
+            boundsChanged |= radius > _datasetBounds.maxRadius;
+            _datasetBounds.maxRadius = std::max(_datasetBounds.maxRadius, radius);
+        }
+    }
+    if (boundsChanged) {
+        _filter.bounds.updateRangesFromData();
+        setBoundingSphere(
+            _datasetBounds.maxRadius * static_cast<double>(_scalingFactor)
+        );
+    }
+    const std::vector<std::vector<float>>& quantities = state.extraQuantities();
+    if (_dataRanges.size() < quantities.size()) {
+        _dataRanges.resize(quantities.size());
+    }
+    assert_msg(quantities.size() == _dataRanges.size(), "Mismatching sizes");
+
+    for (size_t index = 0; index < quantities.size(); index++) {
+        for (float value : quantities[index]) {
+            if (!std::isfinite(value)) {
+                continue;
+            }
+            if (!_dataRanges[index].has_value()) {
+                _dataRanges[index] = glm::vec2(value);
+            }
+            else {
+                glm::vec2& dataRange = *_dataRanges[index];
+                dataRange.x = std::min(dataRange.x, value);
+                dataRange.y = std::max(dataRange.y, value);
+            }
+        }
+    }
+    _filter.valueFilter.updateFilterRange();
+    _color.updateRange();
 }
 
 void RenderableFieldlinesSequence::initialize() {
@@ -823,84 +1343,21 @@ void RenderableFieldlinesSequence::initializeGL() {
     setRenderBin(Renderable::RenderBin::Overlay);
 }
 
-void RenderableFieldlinesSequence::setupProperties() {
-    addProperty(_colorABlendEnabled);
-    addProperty(_lineWidth);
-    addProperty(_jumpToStart);
-
-    // Add Property Groups
-    addPropertySubOwner(_colorGroup);
-    addPropertySubOwner(_domainGroup);
-    addPropertySubOwner(_flowGroup);
-    addPropertySubOwner(_maskingGroup);
-
-    _colorUniform.setViewOption(Property::ViewOptions::Color);
-    _colorGroup.addProperty(_colorUniform);
-    _colorGroup.addProperty(_colorMethod);
-    _colorGroup.addProperty(_colorQuantity);
-    _selectedColorRange.setViewOption(Property::ViewOptions::MinMaxRange);
-    _colorGroup.addProperty(_selectedColorRange);
-    _colorGroup.addProperty(_colorTablePath);
-
-    _domainGroup.addProperty(_domainEnabled);
-    _domainGroup.addProperty(_domainX);
-    _domainGroup.addProperty(_domainY);
-    _domainGroup.addProperty(_domainZ);
-    _domainGroup.addProperty(_domainR);
-
-    _flowGroup.addProperty(_flowEnabled);
-    _flowGroup.addProperty(_flowReversed);
-    _flowColor.setViewOption(Property::ViewOptions::Color);
-    _flowGroup.addProperty(_flowColor);
-    _flowGroup.addProperty(_flowParticleSize);
-    _flowGroup.addProperty(_flowParticleSpacing);
-    _flowGroup.addProperty(_flowSpeed);
-
-    _maskingGroup.addProperty(_maskingEnabled);
-    _maskingGroup.addProperty(_maskingQuantity);
-    _selectedMaskingRange.setViewOption(Property::ViewOptions::MinMaxRange);
-    _maskingGroup.addProperty(_selectedMaskingRange);
-
-    addProperty(_saveDownloadsOnShutdown);
-}
-
 void RenderableFieldlinesSequence::setModelDependentConstants() {
-    float limit = 100.f; // Just used as a default value
     switch (_model) {
         case Model::Batsrus:
             _scalingFactor = ReToMeter;
-            limit = 300.f; // Should include a long magnetotail
             break;
         case Model::Enlil:
-            _flowReversed = true;
+            _animatedFlow.reversed = true;
             _scalingFactor = AuToMeter;
-            limit = 50.f; // Should include Plutos furthest distance from the Sun
             break;
         case Model::Pfss:
             _scalingFactor = RsToMeter;
-            limit = 100.f; // Just a default value far away from the solar surface
             break;
         default:
             break;
     }
-    _domainX.setMinValue(glm::vec2(-limit));
-    _domainX.setMaxValue(glm::vec2(limit));
-
-    _domainY.setMinValue(glm::vec2(-limit));
-    _domainY.setMaxValue(glm::vec2(limit));
-
-    _domainZ.setMinValue(glm::vec2(-limit));
-    _domainZ.setMaxValue(glm::vec2(limit));
-
-    // Radial should range from 0 out to a corner of the cartesian box:
-    // sqrt(3) = 1.732..., 1.75 is a nice and round number
-    _domainR.setMinValue(glm::vec2(0.f));
-    _domainR.setMaxValue(glm::vec2(limit * 1.75f));
-
-    _domainX = glm::vec2(-limit, limit);
-    _domainY = glm::vec2(-limit, limit);
-    _domainZ = glm::vec2(-limit, limit);
-    _domainR = glm::vec2(0.f, limit * 1.5f);
 }
 
 void RenderableFieldlinesSequence::deinitializeGL() {
@@ -928,7 +1385,7 @@ void RenderableFieldlinesSequence::computeSequenceEndTime() {
     else if (_files.size() == 1) {
         _sequenceEndTime = _files[0].timestamp + 7200.f;
         if (_loadingType == LoadingType::StaticLoading && !_renderForever) {
-            // TODO (2025-06-10, Elon) Alternatively check at construction and throw
+            // TODO (2025-06-10, Elon) Alternativly check at construction and throw
             // exception
             LWARNING(
                 "Only one file in data set, but ShowAtAllTimes set to false. Using a 2h "
@@ -979,7 +1436,7 @@ void RenderableFieldlinesSequence::trackOldest(File& file) {
         {
             File* oldest = _loadedFiles.front();
             // The edge case of when queue just got full and user jumped back to where
-            // they started which would make the oldest file in queue to be the active
+            // they started which would make the oldes file in queue to be the active
             // file. In that case we need to make sure we do not unload it
             if (oldest == &file) {
                 return;
@@ -1006,7 +1463,7 @@ int RenderableFieldlinesSequence::updateActiveIndex(double currentTime) {
         _files,
         currentTime,
         std::ranges::less{},
-        &File::timestamp
+        & File::timestamp
     );
 
     if (iter == _files.begin()) {
@@ -1034,7 +1491,7 @@ void RenderableFieldlinesSequence::updateDynamicDownloading(double currentTime,
         };
         const std::deque<File>::const_iterator iter = std::ranges::upper_bound(
             _files,
-            newFile.timestamp,
+            currentTime,
             std::ranges::less{},
             &File::timestamp
         );
@@ -1061,31 +1518,52 @@ void RenderableFieldlinesSequence::firstUpdate() {
         file->state.extraQuantityNames();
 
     for (size_t i = 0; i < quantities.size(); i++) {
-        _colorQuantity.addOption(static_cast<int>(i), extraNamesVec[i]);
-        _maskingQuantity.addOption(static_cast<int>(i), extraNamesVec[i]);
+        _color.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
+        _filter.valueFilter.quantity.addOption(static_cast<int>(i), extraNamesVec[i]);
     }
-    _colorQuantity = _colorQuantityTemp;
-    _maskingQuantity = _maskingQuantityTemp;
-
-    if (_colorQuantity < static_cast<int>(_colorTablePaths.size())) {
-        _colorTablePath = _colorTablePaths[_colorQuantity].string();
-    }
-    else {
-        _colorTablePath = _colorTablePaths[0].string();
+    _color.initializeColorMappings(extraNamesVec);
+    if (!quantities.empty()) {
+        _color.quantity.setValue(_color.quantityTemp);
+        _color.updateSelection();
     }
 
-    if (std::filesystem::exists(_colorTablePath.value())) {
-        _transferFunction = std::make_unique<TransferFunction>(_colorTablePath.value());
+    int quantityIndex = 0;
+    if (_filter.valueFilter.quantityTemp.has_value()) {
+        const std::string& name = *_filter.valueFilter.quantityTemp;
+        const auto quantityIter = std::ranges::find(extraNamesVec, name);
+        if (quantityIter == extraNamesVec.end()) {
+            LWARNING(std::format(
+                "Could not find quantity '{}' for the value filter",
+                name
+            ));
+        }
+        else {
+            quantityIndex = static_cast<int>(
+                std::distance(extraNamesVec.begin(), quantityIter)
+            );
+        }
+    }
+    if (!quantities.empty()) {
+        _filter.valueFilter.quantity.setValue(quantityIndex);
+    }
+    _filter.valueFilter.initializeRanges(extraNamesVec);
+    _filter.valueFilter.updateFilterRange();
+
+    if (std::filesystem::exists(_color.colormapPath.value())) {
+        _color.transferFunction =
+            std::make_unique<TransferFunction>(_color.colormapPath.value());
     }
     else {
         LWARNING("Invalid path to transfer function, please enter new path");
-        _colorTablePath = FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
-        _transferFunction =
-            std::make_unique<TransferFunction>(_colorTablePath.stringValue());
+        _color.colormapPath =
+            FieldlinesSequenceModule::DefaultTransferFunctionFile.string();
+
+        _color.transferFunction =
+            std::make_unique<TransferFunction>(_color.colormapPath.stringValue());
     }
 
-    _shouldUpdateColorBuffer = true;
-    _shouldUpdateMaskingBuffer = true;
+    _color.shouldUpdateBuffer = true;
+    _filter.valueFilter.isDirty = true;
 
     _isFirstLoad = false;
 }
@@ -1152,6 +1630,7 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             // If LoadingType is StaticLoading all files will be Loaded would be optimal
             // if loading of next file would happen in the background
             loadFile(file);
+            updateRangesFromData(file.state);
             _isLoadingStateFromDisk = false;
             file.status = File::FileStatus::Loaded;
             file.timestamp = extractTriggerTimeFromFilename(file.path);
@@ -1182,15 +1661,19 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
             GL_NONE_BIT
         );
 
-        _shouldUpdateColorBuffer = true;
-        _shouldUpdateMaskingBuffer = true;
+        _hasQuantityBuffer = state.nExtraQuantities() > 0;
+        _color.shouldUpdateBuffer = true;
+        _filter.valueFilter.isDirty = true;
     }
 
-    if (_shouldUpdateColorBuffer) {
+    if (_color.shouldUpdateBuffer) {
         const FieldlinesState& state = _files[_activeIndex].state;
+        const int index = _color.quantity.value();
         bool success = false;
-        const std::vector<float>& quantities =
-            state.extraQuantity(_colorQuantity, success);
+        std::vector<float> quantities;
+        if (index >= 0 && static_cast<size_t>(index) < state.nExtraQuantities()) {
+            quantities = state.extraQuantity(static_cast<size_t>(index), success);
+        }
 
         if (success) {
             glEnableVertexArrayAttrib(_vao, 1);
@@ -1204,19 +1687,21 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 quantities.data(),
                 GL_NONE_BIT
             );
-
-            _shouldUpdateColorBuffer = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 1);
         }
+        _color.shouldUpdateBuffer = false;
     }
 
-    if (_shouldUpdateMaskingBuffer) {
+    if (_filter.valueFilter.isDirty) {
         const FieldlinesState& state = _files[_activeIndex].state;
+        const int index = _filter.valueFilter.quantity.value();
         bool success = false;
-        const std::vector<float>& quantities =
-            state.extraQuantity(_maskingQuantity, success);
+        std::vector<float> quantities;
+        if (index >= 0 && static_cast<size_t>(index) < state.nExtraQuantities()) {
+            quantities = state.extraQuantity(static_cast<size_t>(index), success);
+        }
 
         if (success) {
             glEnableVertexArrayAttrib(_vao, 2);
@@ -1231,12 +1716,11 @@ void RenderableFieldlinesSequence::update(const UpdateData& data) {
                 quantities.data(),
                 GL_NONE_BIT
             );
-
-            _shouldUpdateMaskingBuffer = false;
         }
         else {
             glDisableVertexArrayAttrib(_vao, 2);
         }
+        _filter.valueFilter.isDirty = false;
     }
 }
 
@@ -1263,44 +1747,56 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
         data.camera.sgctInternal.projectionMatrix() * glm::mat4(modelViewMat)
     );
 
-    _shaderProgram->setUniform("colorMethod", _colorMethod);
-    _shaderProgram->setUniform("lineColor", _colorUniform);
-    _shaderProgram->setUniform("usingDomain", _domainEnabled);
-    _shaderProgram->setUniform("usingMasking", _maskingEnabled);
+    const bool colorByQuantity = _hasQuantityBuffer &&
+        _color.method == std::to_underlying(ColorMethod::ByQuantity);
 
-    if (_colorMethod == std::to_underlying(ColorMethod::ByQuantity)) {
-        _transferFunction->update();
+    const bool useMasking = _filter.valueFilter.enabled && _hasQuantityBuffer;
+
+    _shaderProgram->setUniform(
+        "colorMethod",
+        std::to_underlying(
+            colorByQuantity ? ColorMethod::ByQuantity : ColorMethod::Uniform
+        )
+    );
+    _shaderProgram->setUniform("uniformColor", _color.uniformColor);
+    _shaderProgram->setUniform("lineOpacity", _color.opacity);
+    _shaderProgram->setUniform("useBounds", _filter.bounds.enabled);
+    _shaderProgram->setUniform("useMasking", useMasking);
+
+    if (colorByQuantity) {
+        _color.transferFunction->update();
         opengl::TextureUnit textureUnit;
-        textureUnit.bind(_transferFunction->texture());
+        textureUnit.bind(_color.transferFunction->texture());
         _shaderProgram->setUniform("transferFunction", textureUnit);
-        _shaderProgram->setUniform("selectedColorRange", _selectedColorRange);
+        _shaderProgram->setUniform("selectedColorRange", _color.selectedRange);
     }
 
-    if (_maskingEnabled) {
-        _shaderProgram->setUniform("maskingRange", _selectedMaskingRange);
+    if (useMasking) {
+        _shaderProgram->setUniform("maskingRange", _filter.valueFilter.range.value());
     }
 
-    _shaderProgram->setUniform("domainLimR", _domainR.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimX", _domainX.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimY", _domainY.value() * _scalingFactor);
-    _shaderProgram->setUniform("domainLimZ", _domainZ.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsR", _filter.bounds.r.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsX", _filter.bounds.x.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsY", _filter.bounds.y.value() * _scalingFactor);
+    _shaderProgram->setUniform("limitsZ", _filter.bounds.z.value() * _scalingFactor);
 
-    // Flow / Particles
-    _shaderProgram->setUniform("flowColor", _flowColor);
-    _shaderProgram->setUniform("usingParticles", _flowEnabled);
-    _shaderProgram->setUniform("particleSize", _flowParticleSize);
-    _shaderProgram->setUniform("particleSpacing", _flowParticleSpacing);
-    _shaderProgram->setUniform("particleSpeed", _flowSpeed);
+    // Animated flow / particles
+    _shaderProgram->setUniform("flowColor", _animatedFlow.color);
+    _shaderProgram->setUniform("flowFadeFactor", _animatedFlow.Fadeable::opacity());
+    _shaderProgram->setUniform("flowOpacity", _animatedFlow.opacity);
+    _shaderProgram->setUniform("useFlowColor", _animatedFlow.color.isEnabled());
+    _shaderProgram->setUniform("showParticles", _animatedFlow.enabled);
+    _shaderProgram->setUniform("particleSize", _animatedFlow.particleSize);
+    _shaderProgram->setUniform("particleSpacing", _animatedFlow.particleSpacing);
+    _shaderProgram->setUniform("particleSpeed", _animatedFlow.speed);
     _shaderProgram->setUniform(
         "time",
-        global::windowDelegate->applicationTime() * (_flowReversed ? -1 : 1)
+        global::windowDelegate->applicationTime() * (_animatedFlow.reversed ? -1 : 1)
     );
 
     _shaderProgram->setUniform("opacity", opacity());
 
-    bool additiveBlending = false;
-    if (_colorABlendEnabled) {
-        additiveBlending = true;
+    if (_useAdditiveBlending) {
         glDepthMask(false);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     }
@@ -1331,10 +1827,8 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     glBindVertexArray(0);
     _shaderProgram->deactivate();
 
-    if (additiveBlending) {
-        global::renderEngine->openglStateCache().resetBlendState();
-        global::renderEngine->openglStateCache().resetDepthState();
-    }
+    global::renderEngine->openglStateCache().resetBlendState();
+    global::renderEngine->openglStateCache().resetDepthState();
 }
 
 } // namespace openspace

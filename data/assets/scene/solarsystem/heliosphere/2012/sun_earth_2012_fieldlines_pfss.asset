@@ -35,9 +35,9 @@ local DarkSun = {
   IsLocal = false
 }
 
-local pfssTransitionColorTable = transferFunctions .. "pfss_transition.txt"
-local pfssTopologyColorTable = transferFunctions .. "pfss_topology.txt"
-local pfssBsignColorTable = transferFunctions .. "pfss_bsign.txt"
+local pfssTransitionColormap = transferFunctions .. "pfss_transition.txt"
+local pfssTopologyColormap = transferFunctions .. "pfss_topology.txt"
+local pfssBsignColormap = transferFunctions .. "pfss_bsign.txt"
 
 local PFSSPaths = {
   SolarSoft = fieldlineData .. "leilas_solar_soft/"
@@ -54,21 +54,23 @@ local PFSS = {
     SourceFolder = PFSSPaths.SolarSoft,
     InputFileType = "Osfls",
     ShowAtAllTimes = true,
-    Color = { 0.35, 0.51, 0.875, 0.22 },
-    FlowEnabled = true,
-    ReversedFlow = true,
-    FlowColor = { 1, 0.9, 1, 0.74 },
-    ParticleSize = 5,
-    ParticleSpacing = 250,
-    FlowSpeed = 75,
-    ColorTablePaths = {
-      pfssTopologyColorTable,
-      pfssBsignColorTable
+    Color = {
+      UniformColor = { 0.35, 0.51, 0.875 },
+      Opacity = 0.22,
+      QuantityColorMappings = {
+        { Key = 0, Path = pfssTopologyColormap, Range = { 0.0, 2.0 } },
+        { Key = 1, Path = pfssBsignColormap, Range = { -1.0, 1.0 } }
+      }
     },
-    ColorTableRanges = {
-      { 0, 2 },
-      { -1, 1 }
-    }
+    AnimatedFlow = {
+      Enabled = true,
+      Reversed = true,
+      Color = { 1.0, 0.9, 1.0 },
+      Opacity = 0.74,
+      ParticleSize = 5,
+      ParticleSpacing = 250,
+      Speed = 75
+    },
   },
   GUI = {
     Name = "Fieldlines PFSS",

@@ -1,0 +1,39 @@
+-- Configured Color Mappings
+-- Fieldlines colored by data value, and a custom colormapping specified for each data
+-- quantity. Each quantity can have its own colormapping and optional value range.
+
+local colormap = asset.resource("color_mapping.txt")
+
+local Fieldlines = {
+  Identifier = "RenderableFieldlinesSequence_ColorMappingExample",
+  Renderable = {
+    Type = "RenderableFieldlinesSequence",
+    SourceFolder = asset.resource("data_single"),
+    InputFileType = "Json",
+    -- Show the fieldlines at all times in the scene, not only the specific time step
+    ShowAtAllTimes = true,
+    Color = {
+      Method = "By Quantity",
+      QuantityColorMappings = {
+        -- Key can also be specified by its index in the data
+        { Key = "B", Path = colormap, Range = { 0.4, 1.0 } },
+        -- With no range, density uses the minimum and maximum observed in the data.
+        -- Also, no path means the default colormap is used.
+        { Key = "density" }
+      }
+    }
+  },
+  GUI = {
+    Name = "RenderableFieldlinesSequence - Color mappings",
+    Path = "/Examples"
+  }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(Fieldlines)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(Fieldlines)
+end)

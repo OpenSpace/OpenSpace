@@ -29,7 +29,6 @@
 
 #include <modules/fieldlinessequence/util/commons.h>
 #include <modules/fieldlinessequence/util/fieldlinesstate.h>
-#include <openspace/opengl/gl.h>
 #include <openspace/properties/misc/optionproperty.h>
 #include <openspace/properties/misc/stringproperty.h>
 #include <openspace/properties/misc/triggerproperty.h>
@@ -37,13 +36,19 @@
 #include <openspace/properties/scalar/floatproperty.h>
 #include <openspace/properties/scalar/intproperty.h>
 #include <openspace/properties/vector/vec2property.h>
-#include <openspace/properties/vector/vec4property.h>
+#include <openspace/properties/vector/vec3property.h>
 #include <openspace/rendering/transferfunction.h>
 #include <openspace/util/dynamicfilesequencedownloader.h>
 #include <deque>
 #include <memory>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
 
 namespace openspace {
+
+class opengl::ProgramObject;
 
 class RenderableFieldlinesSequence : public Renderable {
 public:
@@ -90,13 +95,15 @@ public:
     };
 
 private:
-    void setupProperties();
+    using DataRange = std::optional<glm::vec2>;
+
     void setModelDependentConstants();
 
     int updateActiveIndex(double currentTime);
 
     void staticallyLoadFiles(const std::optional<std::filesystem::path>& seed,
         const std::optional<std::string>& traceVariable);
+    void updateRangesFromData(const FieldlinesState& state);
 
     std::deque<File> _files;
 
@@ -143,16 +150,12 @@ private:
     /// domain limits
     float _scalingFactor = 1.f;
     Model _model = Model::Invalid;
-    bool _shouldUpdateMaskingBuffer = false;
-    bool _shouldUpdateColorBuffer = false;
     int _activeIndex = -1;
     bool _atLeastOneFileLoaded = false;
 
     bool _isLoadingStateFromDisk = false;
 
     std::unique_ptr<opengl::ProgramObject> _shaderProgram;
-    /// Transfer function used to color lines when _pColorMethod is set to BY_QUANTITY
-    std::unique_ptr<TransferFunction> _transferFunction;
 
     /// OpenGL Vertex Array Object
     GLuint _vao = 0;
@@ -165,69 +168,151 @@ private:
     /// OpenGL Vertex Buffer Object containing the vertex positions
     GLuint _vboPosition = 0;
 
-    /// Group to hold the color properties
-    PropertyOwner _colorGroup;
-    /// Uniform/transfer function/topology?
-    OptionProperty _colorMethod;
-    /// Index of the extra quantity to color lines by
-    OptionProperty _colorQuantity;
-    /// Used to save property for later initialization, because firstUpdate needs to run
-    /// first, to populate _colorQuantity with options
-    int _colorQuantityTemp;
-    std::vector<glm::vec2> _colorTableRanges;
-    /// Color table/transfer function selected min and max range
-    Vec2Property _selectedColorRange;
-    /// Paths to color tables. One for each 'extraQuantity'
-    std::vector<std::filesystem::path> _colorTablePaths;
-    /// Color table/transfer function for "By Quantity" coloring
-    StringProperty _colorTablePath;
-    /// Uniform Field Line Color
-    Vec4Property _colorUniform;
-    /// Whether or not to use additive blending
-    BoolProperty _colorABlendEnabled;
+    // Value ranges for the dataset columns, used for coloring and filtering
+    std::vector<DataRange> _dataRanges;
 
-    /// Whether or not to use Domain limits
-    BoolProperty _domainEnabled;
-    /// Group to hold the Domain properties
-    PropertyOwner _domainGroup;
-    Vec2Property _domainX;
-    Vec2Property _domainY;
-    Vec2Property _domainZ;
-    Vec2Property _domainR;
+    // Spatial bounds for the dataset
+    struct DatasetBounds {
+        bool hasBounds = false;
+        glm::dvec3 min = glm::dvec3(0.0);
+        glm::dvec3 max = glm::dvec3(0.0);
+        double maxRadius = 0.0;
+    };
 
-    /// Toggle flow [ON/OFF]
-    BoolProperty _flowEnabled;
-    /// Group to hold the flow/particle properties
-    PropertyOwner _flowGroup;
-    /// Simulated particles' color
-    Vec4Property _flowColor;
-    /// Size of simulated flow particles
-    IntProperty _flowParticleSize;
-    /// Size of simulated flow particles
-    IntProperty _flowParticleSpacing;
-    /// Toggle flow direction [FORWARDS/BACKWARDS]
-    BoolProperty _flowReversed;
-    /// Speed of simulated flow
-    IntProperty _flowSpeed;
+    DatasetBounds _datasetBounds;
 
-    /// Whether or not to use masking
-    BoolProperty _maskingEnabled;
-    /// Group to hold the masking properties
-    PropertyOwner _maskingGroup;
-    std::vector<glm::vec2> _maskingRanges;
-    /// Selected lower and upper range limits for masking
-    Vec2Property _selectedMaskingRange;
-    /// Index of the extra quantity to use for masking
-    OptionProperty _maskingQuantity;
-    /// Used to save property for later initialization
-    int _maskingQuantityTemp = 0;
+    struct Color : public PropertyOwner {
+        Color(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges);
 
+        OptionProperty method;
+
+        // Method: By Quantity
+        OptionProperty quantity;
+        Vec2Property selectedRange;
+        StringProperty colormapPath;
+        /// Used to save property for later initialization, because firstUpdate needs to
+        /// run first, to populate _colorQuantity with options
+        int quantityTemp = 0;
+        std::unique_ptr<TransferFunction> transferFunction;
+
+        // Method: Uniform
+        Vec3Property uniformColor;
+
+        FloatProperty opacity;
+
+        bool shouldUpdateBuffer = false;
+
+        void initializeColorMappings(const std::vector<std::string>& quantityNames);
+        void updateRange();
+        void updateSelection();
+
+    private:
+        struct QuantityColorMapping {
+            std::variant<std::string, int> key;
+            std::optional<std::filesystem::path> path;
+            DataRange range;
+        };
+        std::vector<QuantityColorMapping> _configuredColorMappings;
+        std::vector<std::filesystem::path> _colorTablePaths;
+        std::vector<DataRange> _storedRanges;
+        const std::vector<DataRange>& _dataRanges;
+        DataRange _minMaxRange;
+        bool _isUpdatingRangeInternally = false;
+    };
+
+    Color _color;
+
+    struct BoundsFilter : public PropertyOwner {
+        BoundsFilter(const Dictionary& dictionary, const DatasetBounds& datasetBounds);
+
+        BoolProperty enabled;
+        Vec2Property x;
+        Vec2Property y;
+        Vec2Property z;
+        Vec2Property r;
+        TriggerProperty reset;
+
+        void updateRangesFromData();
+
+    private:
+        const DatasetBounds& _datasetBounds;
+        bool _isUpdatingFromData = false;
+
+        // Keep configured or user-edited bounds when the dataset bounds change
+        bool _xEdited = false;
+        bool _yEdited = false;
+        bool _zEdited = false;
+        bool _rEdited = false;
+    };
+
+    struct ValueFilter : public PropertyOwner {
+        ValueFilter(const Dictionary& dictionary,
+            const std::vector<DataRange>& dataRanges);
+
+        BoolProperty enabled;
+        OptionProperty quantity;
+        Vec2Property range;
+
+        std::optional<std::string> quantityTemp;
+        bool isDirty = false;
+
+        void initializeRanges(const std::vector<std::string>& quantityNames);
+        void updateFilterRange();
+
+    private:
+        struct QuantityRangeOption {
+            std::variant<std::string, int> key;
+            DataRange range;
+        };
+        std::vector<QuantityRangeOption> _configuredRangeOptions;
+        DataRange _initialRange;
+
+        // Stored ranges to use when switching quantity, from configured options in asset
+        std::vector<DataRange> _storedRanges;
+
+        const std::vector<DataRange>& _dataRanges;
+
+        // Keep track if range is being updated by user or by option switch
+        bool _isUpdatingRangeInternally = false;
+    };
+
+    struct Filter : public PropertyOwner {
+        Filter(const Dictionary& dictionary, const std::vector<DataRange>& dataRanges,
+            const DatasetBounds& datasetBounds);
+
+        ValueFilter valueFilter;
+        BoundsFilter bounds;
+    };
+
+    Filter _filter;
+
+    struct AnimatedFlow : public PropertyOwner, public Fadeable {
+        explicit AnimatedFlow(const Dictionary& dictionary);
+        BoolProperty enabled;
+        /// Simulated particles' color
+        Vec3Property color;
+        /// Opacity of the animated flow
+        FloatProperty opacity;
+        /// Size of simulated flow particles
+        IntProperty particleSize;
+        /// Spacing between simulated flow particles
+        IntProperty particleSpacing;
+        /// Toggle flow direction (forwards/backwards)
+        BoolProperty reversed;
+        /// Speed of simulated flow
+        IntProperty speed;
+    };
+
+    AnimatedFlow _animatedFlow;
+
+    BoolProperty _useAdditiveBlending;
     /// Line width for the line rendering part
     FloatProperty _lineWidth;
     /// Button which executes a time jump to start of sequence
     TriggerProperty _jumpToStart;
     BoolProperty _saveDownloadsOnShutdown;
 
+    bool _hasQuantityBuffer = false;
     bool _isFirstLoad = true;
 };
 
