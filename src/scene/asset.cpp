@@ -198,6 +198,10 @@ void Asset::startSynchronizations() {
         return;
     }
 
+    if (_state == State::SyncRejected) {
+        LINFO(std::format("Retrying failed synchronizations of asset '{}'", _assetPath));
+    }
+
     setState(State::Synchronizing);
     global::eventEngine->publishEvent<EventAssetLoading>(
         _assetPath.string(),
@@ -210,10 +214,11 @@ void Asset::startSynchronizations() {
         child->startSynchronizations();
     }
 
-    // Now synchronize its own synchronizations
+    // Now synchronize its own synchronizations. This also restarts the synchronizations
+    // that have been rejected before
     for (ResourceSynchronization* s : _synchronizations) {
         if (!s->isResolved()) {
-            s->start();
+            _manager.startSynchronization(s);
         }
     }
     // If all syncs are resolved (or no syncs exist), mark as resolved. If they are not,

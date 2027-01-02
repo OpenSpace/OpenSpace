@@ -30,16 +30,48 @@
 #include <openspace/filesystem/filesystem.h>
 #include <openspace/lua/lua_helper.h>
 #include <openspace/misc/dictionaryluaformatter.h>
+#include <openspace/misc/templatefactory.h>
 #include <openspace/scene/assetmanager.h>
 #include <openspace/scene/asset.h>
 #include <openspace/scene/scene.h>
 #include <openspace/scene/scenegraphnode.h>
 #include <openspace/scene/sceneinitializer.h>
 #include <openspace/scripting/scriptengine.h>
+#include <openspace/util/factorymanager.h>
+#include <openspace/util/resourcesynchronization.h>
+#include <algorithm>
 #include <exception>
 #include <memory>
 
 using namespace openspace;
+
+namespace {
+    // Determines whether the next call to `TestSynchronization::start` succeeds or fails
+    bool shouldSyncSucceed = false;
+
+    class TestSynchronization final : public ResourceSynchronization {
+    public:
+        explicit TestSynchronization(const Dictionary&)
+            : ResourceSynchronization(std::filesystem::path())
+        {}
+
+        std::string generateUid() override {
+            return "test";
+        }
+
+        std::filesystem::path directory() const override {
+            return _synchronizationRoot / "test";
+        }
+
+        void start() override {
+            _state = shouldSyncSucceed ? State::Resolved : State::Rejected;
+        }
+
+        void cancel() override {
+            _state = State::Unsynced;
+        }
+    };
+} // namespace
 
 TEST_CASE("AssetLoader: Assertion", "[assetloader]") {
     const Scene scene = Scene(std::make_unique<SceneInitializer>());
@@ -64,4 +96,50 @@ TEST_CASE("AssetLoader: Asset Functions", "[assetloader]") {
     AssetManager assetLoader(state, absPath("${TESTDIR}/AssetLoaderTest/"));
 
     CHECK_NOTHROW(assetLoader.add("assetfunctionsexist"));
+}
+
+TEST_CASE("AssetLoader: Retry Failed Synchronization", "[assetloader]") {
+    TemplateFactory<ResourceSynchronization>* factory =
+        FactoryManager::ref().factory<ResourceSynchronization>();
+    REQUIRE(factory);
+    if (!factory->hasClass("TestSynchronization")) {
+        factory->registerClass<TestSynchronization>("TestSynchronization");
+    }
+
+    lua::LuaState* state = global::scriptEngine->luaState();
+    AssetManager manager(state, absPath("${TESTDIR}/AssetLoaderTest/"));
+
+    // The failed synchronization causes the root asset to fail, which means that its
+    // required asset is synchronized but never initialized
+    shouldSyncSucceed = false;
+    manager.add("syncfailure");
+    manager.update();
+    manager.update();
+
+    const std::vector<const Asset*> rootAssets = manager.rootAssets();
+    REQUIRE(rootAssets.size() == 1);
+    const Asset* root = rootAssets.front();
+    const std::vector<const Asset*> allAssets = manager.allAssets();
+    const auto it = std::ranges::find_if(
+        allAssets,
+        [](const Asset* a) { return a->path().stem() == "syncfailurechild"; }
+    );
+    REQUIRE(it != allAssets.end());
+    const Asset* child = *it;
+
+    CHECK(root->isFailed());
+    CHECK(child->isSynchronized());
+    CHECK_FALSE(child->isInitialized());
+
+    // Adding the root asset again retries the failed synchronization
+    shouldSyncSucceed = true;
+    manager.add("syncfailure");
+    manager.update();
+    manager.update();
+
+    CHECK_FALSE(root->isFailed());
+    CHECK(root->isInitialized());
+    CHECK(child->isInitialized());
+
+    manager.deinitialize();
 }

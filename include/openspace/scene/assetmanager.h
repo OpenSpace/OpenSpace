@@ -175,6 +175,18 @@ public:
     void unloadAsset(Asset* asset);
 
     /**
+     * Starts the provided \p synchronization and makes sure that all assets that
+     * requested it are notified once it has finished. If the \p synchronization has been
+     * rejected before, it is restarted.
+     *
+     * \param synchronization The synchronization that should be started
+     *
+     * \pre \p synchronization must not be `nullptr`
+     * \pre \p synchronization must have been requested by an asset of this AssetManager
+     */
+    void startSynchronization(ResourceSynchronization* synchronization);
+
+    /**
      * This function calls the `onInitialize` function that was specified in the file of
      * the provided \p asset.
      *
