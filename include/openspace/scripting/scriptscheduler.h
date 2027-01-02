@@ -27,7 +27,9 @@
 
 #include <openspace/properties/propertyowner.h>
 
+#include <openspace/documentation/schema.h>
 #include <openspace/properties/scalar/boolproperty.h>
+#include <openspace/subscribing/subscribable.h>
 #include <limits>
 #include <optional>
 #include <string>
@@ -46,6 +48,7 @@ struct LuaLibrary;
 class ScriptScheduler : public PropertyOwner {
 public:
     ScriptScheduler();
+    ~ScriptScheduler();
 
     struct ScheduledScript {
         ScheduledScript() = default;
@@ -116,17 +119,20 @@ public:
         std::optional<int> group = std::nullopt) const;
 
     static LuaLibrary luaLibrary();
-
+    static openspace::Schema Schema();
     static openspace::Documentation Documentation();
 
 private:
     BoolProperty _enabled;
     BoolProperty _shouldRunAllTimeJump;
     std::vector<ScheduledScript> _scripts;
+    SubscribableData<std::vector<ScheduledScript>> _schedule;
 
     int _currentIndex = 0;
     double _currentTime = 0;
 };
+
+void to_json(nlohmann::json& j, const std::vector<ScriptScheduler::ScheduledScript>& s);
 
 } // namespace openspace
 

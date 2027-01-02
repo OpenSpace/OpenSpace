@@ -1081,7 +1081,7 @@ void DocumentationEngine::writeJsonSchema() {
                         "Conflicting $def '{}': existing definition '{}' differs from "
                         "incoming definition '{}'. Each $def name must be unique and/or "
                         "identical across all property schemas.",
-                        key, target[key].get<std::string>(), value.get<std::string>()
+                        key, target[key].dump(), value.dump()
                     )
                 );
                 // identical, skip
@@ -1185,7 +1185,7 @@ void DocumentationEngine::writeJsonSchema() {
     // Generating a TypeScript .ts file will always create a default interface. We use a
     // dummy interface since all other properties and types are defined in $defs and does
     // not show up in the generated output ts file
-    propertiesJson["title"] = "DummyInterface";
+    propertiesJson["title"] = "DummyInterfaceProperties";
     propertiesJson["additionalProperties"] = false;
     const std::filesystem::path propertiesPath =
         absPath("${BASE}/support/types/properties.json");
@@ -1197,6 +1197,65 @@ void DocumentationEngine::writeJsonSchema() {
         ));
     }
     propertiesFile << propertiesJson.dump(2);
+
+
+    nlohmann::json subscribableDefs;
+    nlohmann::json anySubscribableData;
+    nlohmann::json subscribableUris = nlohmann::json::array();
+    const nlohmann::json variantTemplate = nlohmann::json::parse(R"(
+        {
+            "type": "object",
+            "properties": {
+            "uri": { "const": "" },
+            "value": { "$ref": "" }
+            },
+            "additionalProperties": false,
+            "required": ["uri", "value"]
+        }
+    )");
+    for (const Schema& schema : _subscribableSchemas) {
+        if (schema.schema.contains("typedefs")) {
+            for (const auto& [typeName, typeDef] : schema.schema["typedefs"].items()) {
+                subscribableDefs[typeName] = typeDef;
+                subscribableUris.push_back(schema.id);
+
+                nlohmann::json variant = variantTemplate;
+                variant["properties"]["uri"]["const"] = schema.id;
+                variant["properties"]["value"]["$ref"] =
+                    std::format("#/$defs/{}", typeName);
+
+                anySubscribableData.push_back(std::move(variant));
+            }
+        }
+    }
+    subscribableDefs["AnySubscribableData"] = {
+        { "anyOf", std::move(anySubscribableData) }
+    };
+    subscribableDefs["SubscribableUri"] = {
+        { "type", "string" },
+        { "enum", std::move(subscribableUris) }
+    };
+
+    nlohmann::json subscribableJson;
+    subscribableJson["$schema"] = "https://json-schema.org/draft/2020-12/schema";
+    subscribableJson["$defs"] = subscribableDefs;
+
+    // Generating a TypeScript .ts file will always create a default interface. We use a
+    // dummy interface since all other properties and types are defined in $defs and does
+    // not show up in the generated output ts file
+    subscribableJson["title"] = "DummyInterfaceSubscribables";
+    subscribableJson["additionalProperties"] = false;
+    const std::filesystem::path subscribablesPath =
+        absPath("${BASE}/support/types/subscribables.json");
+    std::ofstream subscribablesFile = std::ofstream(subscribablesPath);
+
+    if (!subscribablesFile.good()) {
+        throw RuntimeError(std::format(
+            "Could not open properties file: '{}'", subscribablesPath
+        ));
+    }
+    subscribablesFile << subscribableJson.dump(2);
+
 
     for (Schema& schema : _schemas) {
         const std::string file = std::format(
@@ -1495,6 +1554,11 @@ void DocumentationEngine::addSchema(Schema schema) {
 void DocumentationEngine::addPropertySchema(const nlohmann::json& schema) {
     _propertySchemas.push_back(schema);
 }
+
+void DocumentationEngine::addSubscribableSchema(const Schema& schema) {
+    _subscribableSchemas.push_back(schema);
+}
+
 
 std::vector<Documentation> DocumentationEngine::documentations() const {
     return _documentations;
