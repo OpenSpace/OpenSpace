@@ -35,8 +35,12 @@ namespace openspace::opengl { class ProgramObject; }
 
 namespace openspace::io {
 
+class ModelAnimation;
+
 class ModelMesh {
 public:
+    static constexpr int MaxBonesPerVertex = 4;
+
     enum class TextureType : uint8_t {
         TextureDiffuse = 0,
         TextureNormal,
@@ -51,6 +55,8 @@ public:
         GLfloat normal[3] = { 0.f, 0.f, 0.f };
         GLfloat tangent[3] = { 0.f, 0.f, 0.f };
         GLfloat color[3] = { 0.f, 0.f, 0.f };
+        GLint boneIndicies[MaxBonesPerVertex]; // Needs to be initialized manually
+        GLfloat boneWeights[MaxBonesPerVertex];
     };
 
     struct Texture {
@@ -60,6 +66,12 @@ public:
         bool useForcedColor = false;
         glm::vec4 color = glm::vec4(0.f, 0.f, 0.f, 1.f);
         bool isTransparent = false;
+    };
+
+    struct Bone {
+        std::string name;
+        int id = -1;
+        glm::mat4 boneTransform = glm::mat4(1.f);
     };
 
     static void generateDebugTexture(ModelMesh::Texture& texture);
@@ -73,7 +85,8 @@ public:
 
     void initialize();
     void deinitialize() const;
-    void render(opengl::ProgramObject& program, const glm::mat4& meshTransform,
+    void render(opengl::ProgramObject& program, const glm::mat4& parentTransform,
+        const glm::mat4& nodeTransform, const ModelAnimation* modelAnimation,
         bool isFullyTexturedModel = true, bool isProjection = false) const;
     float calculateBoundingRadius(glm::mat4& transform) const;
 
@@ -81,15 +94,21 @@ public:
     bool isInvisible() const;
     bool hasVertexColors() const;
     bool isTransparent() const;
+    void setBones(std::vector<Bone> bones);
+    bool hasBones() const;
 
     const std::vector<Vertex>& vertices() const;
+    std::vector<Vertex>& vertices();
     const std::vector<unsigned int>& indices() const;
     const std::vector<Texture>& textures() const;
+    std::vector<Bone>& bones();
+    const std::vector<Bone>& bones() const;
 
 private:
     std::vector<Vertex> _vertices;
     std::vector<unsigned int> _indices;
     std::vector<Texture> _textures;
+    std::vector<Bone> _bones;
 
     bool _isInvisible = false;
     bool _hasVertexColors = false;
