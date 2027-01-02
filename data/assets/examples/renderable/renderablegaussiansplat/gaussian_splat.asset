@@ -1,0 +1,36 @@
+local earthTransforms = asset.require("scene/solarsystem/planets/earth/transforms")
+
+-- Downloads the .ply file automatically into OpenSpace's asset cache on first load
+local splatPly = asset.resource({
+    Name = "Mip-NeRF 360 Garden Table",
+    Type = "UrlSynchronization",
+    Identifier = "gaussian_splat_mipnerf360_garden_table",
+    Version = 1,
+    Url = "https://liu-se.cdn.openspaceproject.com/files/examples/mipnerf360_garden_crop_table.ply"
+})
+
+
+local Node = {
+    Identifier = "RenderableGaussianSplat_Example",
+    Renderable = {
+        Type = "RenderableGaussianSplat",
+        FilePath = splatPly .. "/mipnerf360_garden_crop_table.ply",
+    },
+    GUI = {
+        Name = "RenderableGaussianSplat - Basic",
+        Path = "/Examples"
+    }
+}
+
+
+asset.onInitialize(function()
+  openspace.addSceneGraphNode(GardenTableAnchor)
+  openspace.addSceneGraphNode(GardenTable)
+end)
+
+asset.onDeinitialize(function()
+  openspace.removeSceneGraphNode(GardenTable)
+  openspace.removeSceneGraphNode(GardenTableAnchor)
+end)
+
+
