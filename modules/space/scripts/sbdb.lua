@@ -66,6 +66,13 @@ registerFunction(
 
       local AU = 1.496e+8
 
+      -- The points of the trail are evenly spaced in time, so an object on a stretched
+      -- orbit has too few points close to the Sun, where it moves the fastest. Add enough
+      -- points to keep the corners there below about 5 degrees (360 / 5 = 72), with an
+      -- upper limit for orbits that are almost parabolic
+      local resolution = math.ceil(72 / (1 - tonumber(eccentricity))^1.5)
+      resolution = math.min(math.max(resolution, 1000), 100000)
+
       local Translation = {
         Type = "KeplerTranslation",
         Eccentricity = tonumber(eccentricity),
@@ -86,7 +93,7 @@ registerFunction(
           Translation = Translation,
           Color = { 0.2, 0.8, 0.45 },
           Period = tonumber(sidereal_orbital_period),
-          Resolution = 1000,
+          Resolution = resolution,
           Fade = 1.25
         },
         GUI = {
