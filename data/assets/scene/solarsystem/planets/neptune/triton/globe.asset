@@ -7,7 +7,7 @@ local Triton = {
   Parent = transforms.TritonPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 2709000, 2706000, 2705000 }
+    Radii = { 1354500, 1353000, 1352500 }
   },
   Tag = { "moon_solarSystem", "moon_giants", "moon_neptune", "moon_major_neptune" },
   GUI = {

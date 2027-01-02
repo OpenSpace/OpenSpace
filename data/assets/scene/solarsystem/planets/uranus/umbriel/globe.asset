@@ -8,7 +8,7 @@ local Umbriel = {
   Parent = transforms.UmbrielPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1169400, 1169400, 1169400 }
+    Radii = { 584700, 584700, 584700 }
   },
   Tag = {
     "moon_solarSystem",

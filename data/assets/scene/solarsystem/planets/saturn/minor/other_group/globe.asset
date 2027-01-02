@@ -7,7 +7,7 @@ local Aegaeon = {
   Parent = transforms.AegaeonPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 500, 500, 500 }
+    Radii = { 250, 250, 250 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Methone = {
   Parent = transforms.MethonePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 3200, 3200, 3200 }
+    Radii = { 1600, 1600, 1600 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Anthe = {
   Parent = transforms.AnthePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1800, 1800, 1800 }
+    Radii = { 900, 900, 900 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Pallene = {
   Parent = transforms.PallenePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 6000, 6000, 4000 }
+    Radii = { 3000, 3000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Telesto = {
   Parent = transforms.TelestoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 33000, 24000, 20000 }
+    Radii = { 16500, 12000, 10000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -112,7 +112,7 @@ local Calypso = {
   Parent = transforms.CalypsoPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 30000, 23000, 14000 }
+    Radii = { 15000, 11500, 7000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local Helene = {
   Parent = transforms.HelenePosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 43000, 38000, 26000 }
+    Radii = { 21500, 19000, 13000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -154,7 +154,7 @@ local Polydeuces = {
   Parent = transforms.PolydeucesPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 3000, 2000, 1000 }
+    Radii = { 1500, 1200, 1000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -175,7 +175,7 @@ local S2004S24 = {
   Parent = transforms.S2004S24Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 3000, 3000, 3000 }
+    Radii = { 1500, 1500, 1500 }
   },
   Tag = {
     "moon_solarSystem",

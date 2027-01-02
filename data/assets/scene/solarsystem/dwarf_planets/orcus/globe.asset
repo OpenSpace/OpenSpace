@@ -14,7 +14,7 @@ local Orcus = {
   },
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 910000, 910000, 917000 }
+    Radii = { 455000, 455000, 458500 }
   },
   GUI = {
     Name = "Orcus",

@@ -14,7 +14,7 @@ local Quaoar = {
   },
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1138000, 1138000, 1036000 }
+    Radii = { 569000, 569000, 518000 }
   },
   GUI = {
     Name = "Quaoar",

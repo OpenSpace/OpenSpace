@@ -8,7 +8,7 @@ local Ariel = {
   Parent = transforms.ArielPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1162000, 1156000, 1155000 }
+    Radii = { 581000, 578000, 577500 }
   },
   Tag = {
     "moon_solarSystem",

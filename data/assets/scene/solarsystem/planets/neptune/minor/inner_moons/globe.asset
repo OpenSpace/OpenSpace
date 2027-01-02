@@ -7,7 +7,7 @@ local Naiad = {
   Parent = transforms.NaiadPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 96000, 60000, 52000 }
+    Radii = { 48000, 30000, 26000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Thalassa = {
   Parent = transforms.ThalassaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 108000, 100000, 52000 }
+    Radii = { 54000, 50000, 26000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Despina = {
   Parent = transforms.DespinaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 180000, 148000, 128000 }
+    Radii = { 90000, 74000, 64000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Galatea = {
   Parent = transforms.GalateaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 204000, 184000, 144000 }
+    Radii = { 102000, 92000, 72000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Larissa = {
   Parent = transforms.LarissaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 216000, 204000, 168000 }
+    Radii = { 108000, 102000, 84000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local Proteus = {
   Parent = transforms.ProteusPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 436000, 416000, 402000 }
+    Radii = { 218000, 208000, 201000 }
   },
   Tag = {
     "moon_solarSystem",

@@ -8,7 +8,7 @@ local Titania = {
   Parent = transforms.TitaniaPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1576800, 1576800, 1576800 }
+    Radii = { 788400, 788400, 788400 }
   },
   Tag = {
     "moon_solarSystem",

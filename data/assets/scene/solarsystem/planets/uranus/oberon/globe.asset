@@ -8,7 +8,7 @@ local Oberon = {
   Parent = transforms.OberonPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 1522800, 1522800, 1522800 }
+    Radii = { 761400, 761400, 761400 }
   },
   Tag = {
     "moon_solarSystem",

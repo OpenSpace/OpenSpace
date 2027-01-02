@@ -7,7 +7,7 @@ local Kiviuq = {
   Parent = transforms.KiviuqPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 16000, 16000, 16000 }
+    Radii = { 8000, 8000, 8000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -28,7 +28,7 @@ local Ijiraq = {
   Parent = transforms.IjiraqPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 12000, 12000, 12000 }
+    Radii = { 6000, 6000, 6000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -49,7 +49,7 @@ local Paaliaq = {
   Parent = transforms.PaaliaqPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 22000, 22000, 22000 }
+    Radii = { 11000, 11000, 11000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -70,7 +70,7 @@ local Siarnaq = {
   Parent = transforms.SiarnaqPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 40000, 40000, 40000 }
+    Radii = { 20000, 20000, 20000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -91,7 +91,7 @@ local Tarqeq = {
   Parent = transforms.TarqeqPosition.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 7000, 7000, 7000 }
+    Radii = { 3500, 3500, 3500 }
   },
   Tag = {
     "moon_solarSystem",
@@ -112,7 +112,7 @@ local S2004S29 = {
   Parent = transforms.S2004S29Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 4000, 4000, 4000 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -133,7 +133,7 @@ local S2004S31 = {
   Parent = transforms.S2004S31Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 4000, 4000, 4000 }
+    Radii = { 2000, 2000, 2000 }
   },
   Tag = {
     "moon_solarSystem",
@@ -154,7 +154,7 @@ local S2019S01 = {
   Parent = transforms.S2019S01Position.Identifier,
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 5000, 5000, 5000 }
+    Radii = { 2500, 2500, 2500 }
   },
   Tag = {
     "moon_solarSystem",

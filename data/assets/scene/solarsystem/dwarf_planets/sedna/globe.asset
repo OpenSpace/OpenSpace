@@ -14,7 +14,7 @@ local Sedna = {
   },
   Renderable = {
     Type = "RenderableGlobe",
-    Radii = { 995000, 1060000, 1025000 }
+    Radii = { 497500, 530000, 512500 }
   },
   GUI = {
     Name = "Sedna",
