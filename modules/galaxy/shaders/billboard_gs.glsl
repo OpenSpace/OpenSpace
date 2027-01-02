@@ -26,6 +26,7 @@
 
 #include "floatoperations.glsl"
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(points) in;
 in Data {
@@ -40,44 +41,50 @@ out Data {
   flat float screenSpaceDepth;
 } out_data;
 
-uniform dvec3 eyePosition;
-uniform dvec3 cameraUp;
-uniform dmat4 viewProjectionMatrix;
-uniform dmat4 modelMatrix;
+uniform vec3 eyePosition;
+uniform vec3 cameraUp;
+// The view-projection matrix for world space positions relative to the eye
+uniform mat4 viewProjectionMatrix;
+// Transforms model space positions relative to the eye into world space positions
+// relative to the eye
+uniform mat4 modelMatrix;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 
-const double Parsec = 3.08567756E16;
+const float Parsec = 3.08567756E16;
 
 
 void main() {
   out_data.position = gl_in[0].gl_Position;
   out_data.color = in_data[0].color;
 
-  dvec4 dpos = dvec4(out_data.position);
-  dpos.xyz *= 8.0;
-  dpos = modelMatrix * dpos;
-  dpos /= Parsec;
+  // World space position relative to the eye
+  vec3 position = relativeToEye(out_data.position.xyz * 8.0, eyeHigh, eyeLow);
+  vec3 dpos = (modelMatrix * vec4(position, 1.0)).xyz;
 
-  dvec3 normal = normalize(eyePosition - dpos.xyz);
-  dvec3 newRight = normalize(cross(cameraUp, normal));
-  dvec3 newUp = cross(normal, newRight);
-  dvec3 scaledRight = 32.0 * newRight;
-  dvec3 scaledUp = 32.0 * newUp;
+  // The normal is computed from the eye position in meters and the absolute world space
+  // position in parsecs
+  vec3 normal = safeNormalize(eyePosition - (dpos + eyePosition) / Parsec);
+  vec3 newRight = normalize(cross(cameraUp, normal));
+  vec3 newUp = cross(normal, newRight);
+  vec3 scaledRight = 32.0 * Parsec * newRight;
+  vec3 scaledUp = 32.0 * Parsec * newUp;
 
   vec4 bottomLeftVertex = z_normalization(
-    vec4(viewProjectionMatrix * dvec4(dpos.xyz - scaledRight - scaledUp, dpos.w))
+    (viewProjectionMatrix * vec4(dpos - scaledRight - scaledUp, 1.0)) / Parsec
   );
 
   out_data.screenSpaceDepth = bottomLeftVertex.w;
 
   vec4 topRightVertex = z_normalization(
-    vec4(viewProjectionMatrix * dvec4(dpos.xyz + scaledUp + scaledRight, dpos.w))
+    (viewProjectionMatrix * vec4(dpos + scaledUp + scaledRight, 1.0)) / Parsec
   );
 
   vec4 bottomRightVertex = z_normalization(
-    vec4(viewProjectionMatrix * dvec4(dpos.xyz + scaledRight - scaledUp, dpos.w))
+    (viewProjectionMatrix * vec4(dpos + scaledRight - scaledUp, 1.0)) / Parsec
   );
   vec4 topLeftVertex = z_normalization(
-    vec4(viewProjectionMatrix * dvec4(dpos.xyz + scaledUp - scaledRight, dpos.w))
+    (viewProjectionMatrix * vec4(dpos + scaledUp - scaledRight, 1.0)) / Parsec
   );
 
   // Build primitive

@@ -106,7 +106,7 @@ private:
     UniformCache(cullAtmosphere, opacity, rPlanet, rAtmosphere, groundRadianceEmission,
         rayleighHeightScale, betaRayleigh, mieHeightScale, betaMieExtinction, mieG,
         sunRadiance, ozoneLayerEnabled, ozoneHeightScale, betaOzoneExtinction, rSamples,
-        muSamples, muSSamples, nuSamples, inverseModelTransformMatrix,
+        muSamples, muSSamples, nuSamples, viewToObjectMatrix,
         modelTransformMatrix, projectionToModelTransformMatrix, viewToWorldMatrix,
         camPosObj, sunDirectionObj, hardShadows, transmittanceTexture, irradianceTexture,
         inscatterTexture, sunAngularSize) _uniformCache;
@@ -167,7 +167,8 @@ private:
         GLint xu = -1;
         GLint rc = -1;
         GLint sourceCasterVec = -1;
-        GLint casterPositionVec = -1;
+        GLint casterPositionPerpendicular = -1;
+        GLint casterPositionProjected = -1;
     };
     /// One entry per shadow configuration, cached in #initializeCachedVariables
     std::vector<ShadowUniformLocations> _shadowUniformLocations;

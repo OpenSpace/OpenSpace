@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec3 in_normal;
@@ -36,9 +37,12 @@ out Data {
   float depth;
 } out_data;
 
-uniform dmat4 modelTransform;
-uniform dmat4 viewTransform;
-uniform dmat4 projectionTransform;
+// The model transform relative to the camera position
+uniform mat4 modelTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform mat4 viewTransform;
+uniform mat4 projectionTransform;
 uniform mat3 normalTransform;
 
 uniform float heightOffset;
@@ -46,17 +50,17 @@ uniform bool useHeightMapData;
 
 
 void main() {
-  dvec4 modelPos = dvec4(in_position, 1.0);
+  vec4 modelPos = vec4(relativeToEye(in_position, eyeHigh, eyeLow), 1.0);
 
   // Offset model pos based on height info
   if (length(in_position) > 0.0) {
-    dvec3 outDirection = normalize(dvec3(in_position));
-    double height = useHeightMapData ? in_height + heightOffset : heightOffset;
-    modelPos += dvec4(outDirection * height, 0.0);
+    vec3 outDirection = normalize(in_position);
+    float height = useHeightMapData ? in_height + heightOffset : heightOffset;
+    modelPos += vec4(outDirection * height, 0.0);
   }
 
-  out_data.positionViewSpace = vec4(viewTransform * modelTransform * modelPos);
+  out_data.positionViewSpace = viewTransform * (modelTransform * modelPos);
   out_data.normal = normalize(normalTransform * in_normal);
-  gl_Position = z_normalization(vec4(projectionTransform * out_data.positionViewSpace));
+  gl_Position = z_normalization(projectionTransform * out_data.positionViewSpace);
   out_data.depth = gl_Position.w;
 }

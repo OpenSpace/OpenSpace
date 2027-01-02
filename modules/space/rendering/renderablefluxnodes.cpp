@@ -805,9 +805,10 @@ void RenderableFluxNodes::render(const RenderData& data, RendererTasks&) {
     _shaderProgram->setUniform(_uniformCache.earthPos, earthPos);
     _shaderProgram->setUniform(_uniformCache.distanceThreshold, _distanceThreshold);
     _shaderProgram->setUniform(_uniformCache.proximityNodesSize, _proximityNodesSize);
+    // The nodes close to Earth pulse with two steps per second
     _shaderProgram->setUniform(
-        _uniformCache.time,
-        global::windowDelegate->applicationTime()
+        _uniformCache.pulseStep,
+        static_cast<int>(2.0 * global::windowDelegate->applicationTime())
     );
     _shaderProgram->setUniform(_uniformCache.maxNodeDistanceSize, _maxNodeDistanceSize);
     _shaderProgram->setUniform(

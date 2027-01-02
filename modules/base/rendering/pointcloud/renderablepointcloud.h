@@ -253,7 +253,7 @@ protected:
     opengl::ProgramObject* _program = nullptr;
 
     UniformCache(
-        cameraViewMatrix, projectionMatrix, modelMatrix, cameraPosition, cameraLookUp,
+        cameraViewMatrix, projectionMatrix, modelMatrix, eyeHigh, eyeLow, cameraLookUp,
         renderOption, maxAngularSize, color, opacity, scaleExponent, scaleFactor, up,
         right, fadeInValue, hasSpriteTexture, spriteTexture, useTextureAlpha, useColorMap,
         colorMapTexture, cmapRangeMin, cmapRangeMax, nanColor, useNanColor,

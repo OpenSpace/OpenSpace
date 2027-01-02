@@ -65,6 +65,7 @@ target_sources(
     test_profile.cpp
     test_rawtile.cpp
     test_rawvolumeio.cpp
+    test_relativetoeye.cpp
     test_scriptscheduler.cpp
     test_serverinterface.cpp
     test_sessionrecording.cpp

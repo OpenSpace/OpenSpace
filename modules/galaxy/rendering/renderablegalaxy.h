@@ -98,10 +98,12 @@ private:
     std::unique_ptr<opengl::ProgramObject> _pointsProgram;
     std::unique_ptr<opengl::ProgramObject> _billboardsProgram;
     UniformCache(
-        modelMatrix, viewProjectionMatrix, eyePosition, opacityCoefficient
+        modelMatrix, eyeHigh, eyeLow, viewProjectionMatrix, eyePosition,
+        opacityCoefficient
     ) _uniformCachePoints;
     UniformCache(
-        modelMatrix, viewProjectionMatrix, cameraUp, eyePosition, psfTexture
+        modelMatrix, eyeHigh, eyeLow, viewProjectionMatrix, cameraUp, eyePosition,
+        psfTexture
     ) _uniformCacheBillboards;
     std::vector<float> _pointsData;
     size_t _nPoints = 0;

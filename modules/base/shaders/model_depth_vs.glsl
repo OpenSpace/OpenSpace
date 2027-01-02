@@ -26,11 +26,11 @@
 
 layout(location = 0) in vec4 in_position;
 
-uniform dmat4 model;
-uniform dmat4 light_vp;
+// The light view projection matrix multiplied with the model matrix
+uniform mat4 light_vp_model;
 uniform mat4 meshTransform;
 
 
 void main() {
-  gl_Position = vec4(light_vp * model * meshTransform * in_position);
+  gl_Position = light_vp_model * (meshTransform * in_position);
 }

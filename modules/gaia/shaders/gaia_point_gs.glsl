@@ -44,7 +44,6 @@ out Data {
   float observedDist;
 } out_data;
 
-uniform dmat4 view;
 uniform float viewScaling;
 uniform float cutOffThreshold;
 
@@ -56,7 +55,8 @@ void main() {
   out_data.starDistFromSun = in_data[0].starDistFromSun;
   out_data.cameraDistFromSun = in_data[0].cameraDistFromSun;
 
-  vec4 viewPosition = vec4(view * in_data[0].gPosition);
+  // The position is already in view space
+  vec4 viewPosition = in_data[0].gPosition;
 
   out_data.observedDist = safeLength(viewPosition / viewScaling);
   float distThreshold = cutOffThreshold - log(out_data.observedDist) / log(4.0);

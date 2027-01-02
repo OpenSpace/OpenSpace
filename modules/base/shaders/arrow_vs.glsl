@@ -41,7 +41,7 @@ uniform mat3 normalTransform;
 
 
 void main() {
-  out_data.positionViewSpace = vec4(modelViewTransform * dvec4(in_position, 1.0));
+  out_data.positionViewSpace = modelViewTransform * vec4(in_position, 1.0);
   gl_Position = projectionTransform * out_data.positionViewSpace;
   out_data.depth = gl_Position.w;
   out_data.normal = normalize(normalTransform * in_normal);

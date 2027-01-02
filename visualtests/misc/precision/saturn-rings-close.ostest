@@ -1,0 +1,32 @@
+{
+  "profile": "empty",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "scene/solarsystem/planets/saturn/globe.asset"
+    },
+    {
+      "type": "asset",
+      "value": "scene/solarsystem/planets/saturn/layers/default_layers.asset"
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Saturn",
+        "position": [
+          105000000.0,
+          0.0,
+          1500000.0
+        ],
+        "timestamp": "2025 JUL 13 12:13:12"
+      }
+    },
+    {
+      "type": "wait",
+      "value": 5
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

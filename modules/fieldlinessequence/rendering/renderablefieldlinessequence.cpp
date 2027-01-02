@@ -44,6 +44,7 @@
 #include <openspace/util/timemanager.h>
 #include <openspace/util/updatestructures.h>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <iterator>
 #include <type_traits>
@@ -1290,10 +1291,15 @@ void RenderableFieldlinesSequence::render(const RenderData& data, RendererTasks&
     _shaderProgram->setUniform("usingParticles", _flowEnabled);
     _shaderProgram->setUniform("particleSize", _flowParticleSize);
     _shaderProgram->setUniform("particleSpacing", _flowParticleSpacing);
-    _shaderProgram->setUniform("particleSpeed", _flowSpeed);
+    // The number of steps grows with the application time, so it is computed in double
+    // precision
+    const double time =
+        global::windowDelegate->applicationTime() * (_flowReversed ? -1 : 1);
+    const double particleStep = std::floor(static_cast<double>(_flowSpeed) * time);
+    _shaderProgram->setUniform("particleStep", static_cast<int>(particleStep));
     _shaderProgram->setUniform(
-        "time",
-        global::windowDelegate->applicationTime() * (_flowReversed ? -1 : 1)
+        "particleStepFraction",
+        static_cast<float>(static_cast<double>(_flowSpeed) * time - particleStep)
     );
 
     _shaderProgram->setUniform("opacity", opacity());

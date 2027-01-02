@@ -107,16 +107,17 @@ private:
 
     std::unique_ptr<opengl::ProgramObject> _shader;
     std::unique_ptr<opengl::ProgramObject> _geometryOnlyShader;
-    UniformCache(modelViewProjectionMatrix, textureOffset, colorFilterValue, nightFactor,
-        sunPosition, sunPositionObj, ringTexture,
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform, textureOffset,
+        colorFilterValue, nightFactor, sunPosition, sunPositionObj, ringTexture,
         opacity, ellipsoidRadii
     ) _uniformCache;
-    UniformCache(modelViewProjectionMatrix, textureOffset, colorFilterValue, nightFactor,
-        sunPosition, sunPositionObj, camPositionObj, textureForwards, textureBackwards,
-        textureUnlit, textureColor, textureTransparency,
-        opacity, ellipsoidRadii
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform, textureOffset,
+        colorFilterValue, nightFactor, sunPosition, sunPositionObj, camPositionObj,
+        textureForwards, textureBackwards, textureUnlit, textureColor,
+        textureTransparency, opacity, ellipsoidRadii
     ) _uniformCacheAdvancedRings;
-    UniformCache(modelViewProjectionMatrix, textureOffset, ringTexture) _geomUniformCache;
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform, textureOffset,
+        ringTexture) _geomUniformCache;
 
     std::unique_ptr<opengl::Texture> _texture;
     std::unique_ptr<opengl::Texture> _textureForwards;

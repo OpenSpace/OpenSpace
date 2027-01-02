@@ -37,6 +37,7 @@
 #include <openspace/opengl/programobject.h>
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/geodetic.h>
 #include <openspace/util/updatestructures.h>
@@ -299,7 +300,11 @@ void GlobeGeometryFeature::render(const RenderData& renderData, int pass,
         glm::transpose(glm::inverse(modelViewTransform))
     );
 
-    const glm::dmat4 projectionTransform = renderData.camera.projectionMatrix();
+    // The features are rendered in world space relative to the camera position
+    const glm::dvec3 eye = renderData.camera.position();
+    const RelativeToEye rte = relativeToEye(globeModelTransform, eye);
+    const glm::mat4 viewTransform =
+        relativeViewMatrix(renderData.camera.combinedViewMatrix(), eye);
 
     glLineWidth(_properties.lineWidth() * extraRenderData.lineWidthScale);
 
@@ -319,9 +324,11 @@ void GlobeGeometryFeature::render(const RenderData& renderData, int pass,
             _pointsProgram : _linesAndPolygonsProgram;
 
         shader->activate();
-        shader->setUniform("modelTransform", globeModelTransform);
-        shader->setUniform("viewTransform", renderData.camera.combinedViewMatrix());
-        shader->setUniform("projectionTransform", projectionTransform);
+        shader->setUniform("modelTransform", rte.transform);
+        shader->setUniform("eyeHigh", rte.eyeHigh);
+        shader->setUniform("eyeLow", rte.eyeLow);
+        shader->setUniform("viewTransform", viewTransform);
+        shader->setUniform("projectionTransform", renderData.camera.projectionMatrix());
 
         shader->setUniform("heightOffset", _offsets.z);
         shader->setUniform("useHeightMapData", useHeightMap());
@@ -411,8 +418,6 @@ void GlobeGeometryFeature::renderPoints(const RenderFeature& feature,
     _pointsProgram->setUniform("cameraUp", glm::vec3(orthoUp));
     _pointsProgram->setUniform("cameraRight", glm::vec3(orthoRight));
 
-    const glm::dvec3 cameraPositionWorld = renderData.camera.position();
-    _pointsProgram->setUniform("cameraPosition", cameraPositionWorld);
     _pointsProgram->setUniform("cameraLookUp", glm::vec3(cameraUpDirWorld));
 
     opengl::TextureUnit unit;

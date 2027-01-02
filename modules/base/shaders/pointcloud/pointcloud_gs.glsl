@@ -24,7 +24,9 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(points) in;
 in Data {
@@ -49,9 +51,14 @@ out Data {
 uniform float scaleExponent;
 uniform float scaleFactor;
 uniform int renderOption;
-uniform dmat4 cameraViewMatrix;
-uniform dmat4 projectionMatrix;
-uniform dmat4 modelMatrix;
+// The view matrix for world space positions that are relative to the camera
+uniform mat4 cameraViewMatrix;
+uniform mat4 projectionMatrix;
+// Transforms model space positions relative to the camera into world space positions
+// relative to the camera
+uniform mat4 modelMatrix;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 uniform bool enableMaxSizeControl;
 uniform bool hasDvarScaling;
 uniform float dvarScaleFactor;
@@ -62,7 +69,6 @@ uniform vec3 up;
 uniform vec3 right;
 
 // RenderOption: CameraPositionNormal
-uniform dvec3 cameraPosition;
 uniform vec3 cameraLookUp;
 
 // Max size control: true
@@ -105,7 +111,9 @@ void main() {
   out_data.colorParameter = in_data[0].colorParameter;
   out_data.pointColor = in_data[0].pointColor;
 
-  dvec4 dpos = modelMatrix * dvec4(dvec3(gl_in[0].gl_Position.xyz), 1.0);
+  // World space position relative to the camera
+  vec3 position = relativeToEye(gl_in[0].gl_Position.xyz, eyeHigh, eyeLow);
+  vec4 pos = modelMatrix * vec4(position, 1.0);
 
   float scaleMultiply = pow(10.0, scaleExponent);
   if (hasDvarScaling) {
@@ -120,7 +128,7 @@ void main() {
     scaledUp = up;
   }
   else if (renderOption == RenderOptionCameraPositionNormal) {
-    vec3 normal = vec3(normalize(cameraPosition - dpos.xyz));
+    vec3 normal = safeNormalize(-pos.xyz);
     vec3 newRight = normalize(cross(cameraLookUp, normal));
     vec3 newUp = cross(normal, newRight);
 
@@ -143,29 +151,29 @@ void main() {
     // to take up. Note that the max size is for the diameter, and we need the radius
     float desiredAngleRadians = radians(maxAngularSize * 0.5);
 
-    double distanceToCamera = length(dpos.xyz - cameraPosition);
-    double pointSize = length(dvec3(scaledRight));
+    float distanceToCamera = safeLength(pos.xyz);
+    float pointSize = safeLength(scaledRight);
     // @TODO (2023-01-05, emmbr) Consider if this atan computation can be optimized using
     // approximation
-    float angle = atan(float(pointSize / distanceToCamera));
+    float angle = atan(pointSize / distanceToCamera);
 
     if ((angle > desiredAngleRadians) && (distanceToCamera > 0.0)) {
       float correctionScaleFactor =
-        float(distanceToCamera) * tan(desiredAngleRadians) / float(pointSize);
+        distanceToCamera * tan(desiredAngleRadians) / pointSize;
       scaledRight *= correctionScaleFactor;
       scaledUp *= correctionScaleFactor;
     }
   }
 
-  dmat4 cameraViewProjectionMatrix = projectionMatrix * cameraViewMatrix;
+  mat4 cameraViewProjectionMatrix = projectionMatrix * cameraViewMatrix;
 
-  vec4 dposClip = vec4(cameraViewProjectionMatrix * dpos);
+  vec4 dposClip = cameraViewProjectionMatrix * pos;
   vec4 scaledRightClip = scaleFactor * aspectRatioScale.x *
-    vec4(cameraViewProjectionMatrix * dvec4(scaledRight, 0.0));
+    (cameraViewProjectionMatrix * vec4(scaledRight, 0.0));
   vec4 scaledUpClip = scaleFactor * aspectRatioScale.y *
-    vec4(cameraViewProjectionMatrix * dvec4(scaledUp, 0.0));
+    (cameraViewProjectionMatrix * vec4(scaledUp, 0.0));
 
-  out_data.positionViewSpace = vec4(cameraViewMatrix * dpos);
+  out_data.positionViewSpace = cameraViewMatrix * pos;
 
   vec4 initialPosition = z_normalization(dposClip - scaledRightClip - scaledUpClip);
   out_data.screenSpaceDepth = initialPosition.w;

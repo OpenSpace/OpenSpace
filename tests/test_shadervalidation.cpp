@@ -45,6 +45,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -92,11 +93,9 @@ namespace {
     }
 
     /**
-     * Returns all shader stage files of the core and of all enabled modules. Files that
-     * neither start a shader stage (`#version 460 core`) nor provide a
-     * `Fragment getFragment()` function are only ever included and are skipped.
+     * Returns the shader folders of the core and of all enabled modules.
      */
-    std::vector<ShaderFile> collectShaderFiles() {
+    std::vector<std::filesystem::path> shaderFolders() {
         std::vector<std::filesystem::path> folders = { absPath("${SHADERS}") };
         for (const OpenSpaceModule* m : global::moduleEngine->modules()) {
             const std::string token = std::format(
@@ -111,6 +110,16 @@ namespace {
                 folders.push_back(folder);
             }
         }
+        return folders;
+    }
+
+    /**
+     * Returns all shader stage files of the core and of all enabled modules. Files that
+     * neither start a shader stage (`#version 460 core`) nor provide a
+     * `Fragment getFragment()` function are only ever included and are skipped.
+     */
+    std::vector<ShaderFile> collectShaderFiles() {
+        const std::vector<std::filesystem::path> folders = shaderFolders();
 
         // The render and framebuffer shaders wrap other shaders and are tested through
         // those, or need raycaster-specific data that is only available at runtime
@@ -306,6 +315,36 @@ namespace {
             )
         };
     }
+
+    /**
+     * Returns the \p source with all line comments and block comments removed.
+     */
+    std::string removeComments(std::string_view source) {
+        std::string result;
+        result.reserve(source.size());
+        size_t i = 0;
+        while (i < source.size()) {
+            if (source.substr(i, 2) == "//") {
+                i = source.find('\n', i);
+                if (i == std::string_view::npos) {
+                    break;
+                }
+            }
+            else if (source.substr(i, 2) == "/*") {
+                i = source.find("*/", i + 2);
+                if (i == std::string_view::npos) {
+                    break;
+                }
+                i += 2;
+            }
+            else {
+                result.push_back(source[i]);
+                i++;
+            }
+        }
+        return result;
+    }
+
     void validateAllShaders(Rules rules) {
         // The preprocessor asks for the GPU vendor. The component is never detected, so
         // the vendor is `Other` and the preprocessor emits vendor-neutral `#line`
@@ -350,4 +389,24 @@ TEST_CASE(
 )
 {
     validateAllShaders(Rules::SpirV);
+}
+
+TEST_CASE("ShaderValidation: No shader uses double precision", "[shadervalidation]") {
+    // Double precision arithmetic is slow or not supported on many GPUs, so values that
+    // need more precision are split or made relative on the CPU instead
+    const std::regex DoubleTypes =
+        std::regex(R"(\b(double|dvec[234]|dmat[234](x[234])?)\b)");
+
+    namespace fs = std::filesystem;
+    for (const fs::path& dir : shaderFolders()) {
+        for (const fs::directory_entry& e : fs::recursive_directory_iterator(dir)) {
+            if (!e.is_regular_file() || e.path().extension() != ".glsl") {
+                continue;
+            }
+
+            const std::string source = removeComments(readFile(e.path()));
+            INFO(e.path());
+            CHECK_FALSE(std::regex_search(source, DoubleTypes));
+        }
+    }
 }

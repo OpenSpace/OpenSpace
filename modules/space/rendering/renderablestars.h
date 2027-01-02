@@ -126,7 +126,7 @@ private:
 
     std::unique_ptr<opengl::ProgramObject> _program;
     UniformCache(
-        modelMatrix, cameraViewProjectionMatrix, cameraUp, eyePosition, colorOption,
+        modelMatrix, eyeHigh, eyeLow, cameraViewProjectionMatrix, cameraUp, colorOption,
         useProperMotion, diffTime, magnitudeExponent, sizeComposition, lumCent,
         radiusCent, colorTexture, opacity, otherDataTexture, otherDataRange,
         filterOutOfRange, fixedColor, glareTexture, glareMultiplier, glareGamma,

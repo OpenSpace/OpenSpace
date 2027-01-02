@@ -112,7 +112,7 @@ private:
     OptionProperty _renderOption;
 
     opengl::ProgramObject* _program = nullptr;
-    UniformCache(modelViewTransform, projectionTransform, alphaValue,
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, projectionTransform, alphaValue,
         color) _uniformCache;
     std::shared_ptr<fontrendering::Font> _font = nullptr;
 

@@ -1,0 +1,32 @@
+{
+  "profile": "default",
+  "commands": [
+    {
+      "type": "asset",
+      "value": "scene/solarsystem/sssb/pha.asset"
+    },
+    {
+      "type": "property",
+      "value": {
+        "property": "Scene.SSSB_PHA_Asteroid.Renderable.Appearance.Rendering",
+        "value": 2
+      }
+    },
+    {
+      "type": "navigationstate",
+      "value": {
+        "anchor": "Earth",
+        "position": [
+          2000000000.0,
+          1000000000.0,
+          500000000.0
+        ],
+        "referenceFrame": "Root",
+        "timestamp": "2150 JAN 01 00:00:00"
+      }
+    },
+    {
+      "type": "screenshot"
+    }
+  ]
+}

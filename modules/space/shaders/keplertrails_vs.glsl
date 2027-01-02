@@ -24,10 +24,14 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
+#include "relativetoeye.glsl"
 #include "powerscaling/powerscalingmath.glsl"
 
 layout(location = 0) in vec3 in_position;
-layout(location = 1) in dvec3 in_orbitData; // 1: timeOffset, 2: epoch, 3: period
+// 1: timeOffset / period, 2: fraction of a revolution at time 0,
+// 3 & 4: 1 / period split into a high and low part
+layout(location = 1) in vec4 in_orbitData;
 
 out Data {
   vec4 viewSpacePosition;
@@ -36,9 +40,12 @@ out Data {
   float offsetPeriods;
 } out_data;
 
-uniform dmat4 modelViewTransform;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 uniform mat4 projectionTransform;
-uniform double inGameTime;
+// The current time split into a high and low part
+uniform vec2 inGameTime;
 
 
 void main() {
@@ -48,23 +55,16 @@ void main() {
   // since epoch. Similarly we do the same but for this vertex, but calculating
   // offsetPeriods. In the fragment shader the difference between periodFraction_f and
   // offsetPeriods is calculated to know how much to fade that specific fragment.
-
-  // If orbit_data is doubles, cast to float first
-  double timeOffset = in_orbitData.x;
-  double epoch = in_orbitData.y;
-  double period = in_orbitData.z;
+  float phase = in_orbitData.y;
+  vec2 inversePeriod = in_orbitData.zw;
 
   // Calculate nr of periods, get fractional part to know where the vertex closest to the
   // debris part is right now
-  double nrOfRevolutions = (inGameTime - epoch) / period;
-  double frac = double(int(nrOfRevolutions));
-  out_data.periodFraction = float(nrOfRevolutions - frac);
-  if (out_data.periodFraction < 0.0) {
-    out_data.periodFraction += 1.0;
-  }
+  out_data.periodFraction = fract(fractOfProduct(inGameTime, inversePeriod) + phase);
 
-  out_data.offsetPeriods = float(timeOffset / period);
-  out_data.viewSpacePosition = vec4(modelViewTransform * dvec4(in_position.xyz, 1.0));
+  out_data.offsetPeriods = in_orbitData.x;
+  vec3 position = relativeToEye(in_position, eyeHigh, eyeLow);
+  out_data.viewSpacePosition = modelViewTransform * vec4(position, 1.0);
   gl_Position = z_normalization(projectionTransform * out_data.viewSpacePosition);
   out_data.viewSpaceDepth = gl_Position.w;
 }

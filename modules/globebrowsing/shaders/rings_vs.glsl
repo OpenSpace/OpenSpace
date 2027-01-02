@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscaling_vs.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec2 in_position;
 layout(location = 1) in vec2 in_texCoords;
@@ -38,22 +39,27 @@ out Data {
   vec4 shadowCoords;
 } out_data;
 
-uniform dmat4 modelViewProjectionMatrix;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
+uniform mat4 projectionTransform;
 
 // ShadowMatrix is the matrix defined by:
 // textureCoordsMatrix * projectionMatrix * combinedViewMatrix * modelMatrix
 // where textureCoordsMatrix is just a scale and bias computation: [-1,1] to [0,1]
-uniform dmat4 shadowMatrix;
+uniform mat4 shadowMatrix;
 
 
 void main() {
   out_data.texCoords = in_texCoords;
-  out_data.normal = mat3(modelViewProjectionMatrix) * in_normal;
+  out_data.normal = mat3(projectionTransform * modelViewTransform) * in_normal;
   out_data.posObj = vec3(in_position, 0.0);
 
-  dvec4 positionClipSpace = modelViewProjectionMatrix * dvec4(in_position, 0.0, 1.0);
+  vec3 position = relativeToEye(vec3(in_position, 0.0), eyeHigh, eyeLow);
+  vec4 positionClipSpace =
+    projectionTransform * (modelViewTransform * vec4(position, 1.0));
 
-  out_data.shadowCoords = vec4(shadowMatrix * dvec4(in_position, 0.0, 1.0));
-  gl_Position = z_normalization(vec4(positionClipSpace));
+  out_data.shadowCoords = shadowMatrix * vec4(in_position, 0.0, 1.0);
+  gl_Position = z_normalization(positionClipSpace);
   out_data.screenSpaceDepth = gl_Position.w;
 }

@@ -90,28 +90,34 @@ uniform sampler3D inscatterTexture;
 uniform sampler2D mainPositionTexture;
 uniform sampler2D mainNormalTexture;
 uniform sampler2D mainColorTexture;
-uniform dmat4 inverseModelTransformMatrix;
-uniform dmat4 modelTransformMatrix;
-uniform dmat4 viewToWorldMatrix;
-uniform dmat4 projectionToModelTransformMatrix;
+// The linear parts of the model transform and the view to world transform
+uniform mat3 modelTransformMatrix;
+uniform mat3 viewToWorldMatrix;
+// The transformations into object space relative to the camera position
+uniform mat4 viewToObjectMatrix;
+uniform mat4 projectionToModelTransformMatrix;
 uniform vec4 viewport;
 uniform vec2 resolution;
-uniform dvec3 camPosObj;
-uniform dvec3 sunDirectionObj;
+uniform vec3 camPosObj;
+uniform vec3 sunDirectionObj;
 
 /*******************************************************************************
  ***** ALL CALCULATIONS FOR ECLIPSE ARE IN METERS AND IN WORLD SPACE SYSTEM ****
+ *****           RELATIVE TO THE CENTER OF THE PLANET                       ****
  *******************************************************************************/
 // JCC: Remove and use dictionary to decide the number of shadows
 const uint NumberOfShadows = 1;
 
 struct ShadowRenderingStruct {
-  double xu;
-  double xp;
-  double rs;
-  double rc;
-  dvec3 sourceCasterVec;
-  dvec3 casterPositionVec;
+  float xu;
+  float xp;
+  float rs;
+  float rc;
+  vec3 sourceCasterVec;
+  // The part of the caster position that is perpendicular to `sourceCasterVec`
+  vec3 casterPositionPerpendicular;
+  // The length of the caster position projected onto `sourceCasterVec`
+  float casterPositionProjected;
   bool isShadowing;
 };
 
@@ -124,27 +130,28 @@ uniform bool hardShadows;
 
 // Returns whether there is an eclipse in the x component and the strength of the
 // shadowing in the y component
-vec2 calcShadow(ShadowRenderingStruct shadowInfoArray[NumberOfShadows], dvec3 position,
+vec2 calcShadow(ShadowRenderingStruct shadowInfoArray[NumberOfShadows], vec3 position,
                 bool ground, float daylightFactor)
 {
   if (!shadowInfoArray[0].isShadowing) {
     return vec2(0.0, 1.0);
   }
 
-  dvec3 pc = shadowInfoArray[0].casterPositionVec - position;
-  dvec3 scNorm = shadowInfoArray[0].sourceCasterVec;
-  dvec3 pcProj = dot(pc, scNorm) * scNorm;
-  dvec3 d = pc - pcProj;
+  // The vector from the position to the caster is split into the parts parallel and
+  // perpendicular to the source-caster direction. The parts of the caster position are
+  // much larger than the parts of the position and are calculated on the CPU
+  vec3 scNorm = shadowInfoArray[0].sourceCasterVec;
+  float positionProj = dot(position, scNorm);
+  vec3 d =
+    shadowInfoArray[0].casterPositionPerpendicular - (position - positionProj * scNorm);
 
-  float lengthD = float(length(d));
-  double lengthPcProj = length(pcProj);
+  float lengthD = length(d);
+  float lengthPcProj = abs(shadowInfoArray[0].casterPositionProjected - positionProj);
 
-  float rPenumbra = float(
-    shadowInfoArray[0].rc * (lengthPcProj + shadowInfoArray[0].xp) / shadowInfoArray[0].xp
-  );
-  float rUmbra = float(
-    shadowInfoArray[0].rc * (shadowInfoArray[0].xu - lengthPcProj) / shadowInfoArray[0].xu
-  );
+  float rPenumbra =
+    shadowInfoArray[0].rc * (lengthPcProj + shadowInfoArray[0].xp) / shadowInfoArray[0].xp;
+  float rUmbra =
+    shadowInfoArray[0].rc * (shadowInfoArray[0].xu - lengthPcProj) / shadowInfoArray[0].xu;
 
   float shadowStrength = 1.0;
   if (lengthD < rUmbra) {
@@ -212,8 +219,8 @@ vec3 irradiance(sampler2D s, float r, float muSun) {
 //////////////////////////////////////////////////////////////////////////////////////////
 
 struct Ray {
-  dvec3 origin;
-  dvec3 direction;
+  vec3 origin;
+  vec3 direction;
 };
 
 /*
@@ -230,12 +237,12 @@ struct Ray {
  *                outside the atmosphere or the initial (and only) intersection of the ray
  *                with atmosphere when the eye position is inside atmosphere.
  */
-bool atmosphereIntersection(Ray ray, out double offset, out double maxLength) {
-  double atmRadius = rAtmosphere - (AtmEpsilon * 0.001);
-  dvec3 l = -ray.origin;
-  double s = dot(l, ray.direction);
-  double l2 = dot(l, l);
-  double r2 = atmRadius * atmRadius; // avoiding surface acne
+bool atmosphereIntersection(Ray ray, out float offset, out float maxLength) {
+  float atmRadius = rAtmosphere - (AtmEpsilon * 0.001);
+  vec3 l = -ray.origin;
+  float s = dot(l, ray.direction);
+  float l2 = dot(l, l);
+  float r2 = atmRadius * atmRadius; // avoiding surface acne
 
   offset = 0.0;
   maxLength = 0.0;
@@ -245,7 +252,11 @@ bool atmosphereIntersection(Ray ray, out double offset, out double maxLength) {
     return false;
   }
 
-  double m2 = l2 - s * s;
+  // Squared distance between the ray and the center of the sphere. This is calculated
+  // from the perpendicular vector instead of as `l2 - s * s`, which loses all precision
+  // when the ray origin is far away from the sphere
+  vec3 perpendicular = l - s * ray.direction;
+  float m2 = dot(perpendicular, perpendicular);
 
   // Ray misses atmosphere
   if (m2 > r2) {
@@ -253,7 +264,7 @@ bool atmosphereIntersection(Ray ray, out double offset, out double maxLength) {
   }
 
   // If q = 0.0, there is only one intersection
-  double q = sqrt(r2 - m2);
+  float q = sqrt(r2 - m2);
 
   // If l2 < r2, the ray origin is inside the sphere
   if (l2 > r2) {
@@ -276,17 +287,17 @@ bool atmosphereIntersection(Ray ray, out double offset, out double maxLength) {
  */
 Ray calculateRayRenderableGlobe(vec2 st) {
   vec2 interpolatedNDCPos = (st - 0.5) * 2.0;
-  dvec4 clipCoords = dvec4(interpolatedNDCPos, 1.0, 1.0);
+  vec4 clipCoords = vec4(interpolatedNDCPos, 1.0, 1.0);
 
-  // Clip to Object Coords
-  dvec4 objectCoords = projectionToModelTransformMatrix * clipCoords;
+  // Clip to Object Coords relative to the camera position
+  vec4 objectCoords = projectionToModelTransformMatrix * clipCoords;
   objectCoords.xyz /= objectCoords.w;
 
   // Building Ray
   // Ray in object space (in KM)
   Ray ray;
   ray.origin = camPosObj * 0.001;
-  ray.direction = normalize(objectCoords.xyz * dvec3(0.001) - ray.origin);
+  ray.direction = safeNormalize(objectCoords.xyz);
   return ray;
 }
 
@@ -309,8 +320,8 @@ Ray calculateRayRenderableGlobe(vec2 st) {
  *                the reflectance R[L]
  */
 vec3 inscatterRadiance(vec3 x, inout float t, inout float irradianceFactor, vec3 v,
-                       vec3 s, float r, vec3 fragPosObj, double maxLength,
-                       double pixelDepth, vec3 spaceColor, float sunIntensity,
+                       vec3 s, float r, vec3 fragPosObj, float maxLength,
+                       float pixelDepth, vec3 spaceColor, float sunIntensity,
                        out float mu, out vec3 attenuation, out bool groundHit)
 {
   const float InterpolationEpsilon = 0.004; // precision const from Bruneton
@@ -343,7 +354,7 @@ vec3 inscatterRadiance(vec3 x, inout float t, inout float irradianceFactor, vec3
   float mu0 = dot(fragPosObj, v) * invr0;
 
   if ((pixelDepth > InterpolationEpsilon) && (pixelDepth < maxLength)) {
-    t = float(pixelDepth);
+    t = pixelDepth;
     groundHit = true;
 
     // Transmittance from point r, direction mu, distance t
@@ -522,7 +533,6 @@ vec3 groundColor(vec3 x, float t, vec3 v, vec3 s, vec3 attenuationXtoX0, vec3 gr
  * attenuation := transmittance T(x,x0)
  */
 vec3 sunColor(vec3 v, vec3 s, float r, float mu, float irradianceFactor) {
-  // v = normalize(vec3(inverseModelTransformMatrix * dvec4(sunWorld, 1.0)));
   float angle = dot(v, s);
 
   // JCC: Change this function to a impostor texture with gaussian decay color weighted
@@ -565,8 +575,8 @@ void main() {
   // Get the ray from camera to atm in object space
   Ray ray = calculateRayRenderableGlobe(in_data.texCoords);
 
-  double offset = 0.0;   // in KM
-  double maxLength = 0.0;   // in KM
+  float offset = 0.0;   // in KM
+  float maxLength = 0.0;   // in KM
   bool intersect = atmosphereIntersection(ray, offset, maxLength);
   if (!intersect) {
     out_color = color;
@@ -581,35 +591,34 @@ void main() {
 
   // Normal is stored in view space and transformed to the current object space
   vec4 normalViewSpaceAndWaterReflectance = texture(mainNormalTexture, st);
-  dvec4 normalViewSpace = vec4(normalViewSpaceAndWaterReflectance.xyz, 0.0);
-  dvec4 normalWorldSpace = viewToWorldMatrix * normalViewSpace;
+  vec3 normalWorldSpace = viewToWorldMatrix * normalViewSpaceAndWaterReflectance.xyz;
   // Normals transform with the inverse transpose of the world-to-object matrix, which is
   // the transpose of the model matrix. This is only different from transforming with the
   // inverse model matrix if the model matrix has a non-uniform scale
-  vec4 normal = vec4(
-    transpose(dmat3(modelTransformMatrix)) * normalWorldSpace.xyz,
-    0.0
-  );
+  vec4 normal = vec4(transpose(modelTransformMatrix) * normalWorldSpace, 0.0);
   normal.xyz = normalize(normal.xyz);
   normal.w = normalViewSpaceAndWaterReflectance.w;
 
   // Data in the mainPositionTexture are written in view space (view plus camera rig)
   vec4 position = texture(mainPositionTexture, st);
 
-  // OS Eye to World coords
-  dvec4 positionWorldCoords = viewToWorldMatrix * position;
-
-  // World to Object (Normal and Position in meters)
-  dvec3 positionObjectsCoords = (inverseModelTransformMatrix * positionWorldCoords).xyz;
+  // OS Eye to Object coords relative to the camera (in meters). The last term accounts
+  // for positions whose w component is not 1, as the camera position is not part of the
+  // matrix
+  vec3 positionRelativeToCamera =
+    (viewToObjectMatrix * position).xyz + camPosObj * (position.w - 1.0);
+  vec3 positionObjectsCoords = camPosObj + positionRelativeToCamera;
+  // World coords relative to the planet for the eclipse calculations
+  vec3 positionWorldCoords = modelTransformMatrix * positionObjectsCoords;
 
   // Distance of the pixel in the gBuffer to the observer
   // JCC (12/12/2017): AMD distance function is buggy.
-  double pixelDepth = length(camPosObj - positionObjectsCoords);
+  float pixelDepth = safeLength(positionRelativeToCamera);
 
   // JCC (12/13/2017): Trick to remove floating error in texture.
   // We see a squared noise on planet's surface when seeing the planet from far away
   // @TODO (abock, 2021-07-01) I don't think this does anything. Remove?
-  float dC = float(length(camPosObj));
+  float dC = safeLength(camPosObj);
   const float X1 = 1e8;
   if (dC > X1) {
     pixelDepth += 1000.0;
@@ -618,7 +627,7 @@ void main() {
     const float X2 = 1e9;
     const float VarA = (Beta - Alpha) / (X2 - X1);
     const float VarB = (Alpha - VarA * X1);
-    pixelDepth += double(VarA * dC + VarB);
+    pixelDepth += VarA * dC + VarB;
   }
 
   // All calculations are done in KM:
@@ -632,29 +641,28 @@ void main() {
   }
 
   // Following paper nomenclature
-  double t = offset;
+  float t = offset;
 
   // Moving observer from camera location to top atmosphere. If the observer is already
   // inside the atm, offset = 0.0 and no changes at all
-  vec3 x = vec3(ray.origin + t * ray.direction);
+  vec3 x = ray.origin + t * ray.direction;
   float r = max(length(x), rPlanet + MinimumAltitude);
-  vec3 v = vec3(ray.direction);
+  vec3 v = ray.direction;
   float mu = 0.0; // dot(x, v) / r;
-  vec3 s = vec3(sunDirectionObj);
-  float tF = float(maxLength - t);
+  vec3 s = sunDirectionObj;
+  float tF = maxLength - t;
 
   // Because we may move the camera origin to the top of atmosphere we also need to
   // adjust the pixelDepth for tdCalculateRayRenderableGlobe' offset so the next
   // comparison with the planet's ground make sense:
   pixelDepth -= offset;
 
-  dvec3 onATMPos = (modelTransformMatrix * dvec4(x * 1000.0, 1.0)).xyz;
+  vec3 onATMPos = modelTransformMatrix * (x * 1000.0);
   // Daylight factor: 1 in full daylight, 0 in full night. Used to gate the
   // eclipse darkening so it only affects the day side of the planet
-  dvec3 sunDirectionWorld =
-    normalize((modelTransformMatrix * dvec4(sunDirectionObj, 0.0)).xyz);
-  float daylightFactor = float(clamp(
-    dot(normalize(normalWorldSpace.xyz), sunDirectionWorld) * 4.0 + 0.5, 0.0, 1.0));
+  vec3 sunDirectionWorld = normalize(modelTransformMatrix * sunDirectionObj);
+  float daylightFactor = clamp(
+    dot(normalize(normalWorldSpace), sunDirectionWorld) * 4.0 + 0.5, 0.0, 1.0);
   vec2 eclipseShadowATM = calcShadow(shadowDataArray, onATMPos, false, daylightFactor);
   float sunIntensityInscatter = sunRadiance * eclipseShadowATM.y;
 
@@ -668,7 +676,7 @@ void main() {
     mu, attenuation, groundHit);
   vec3 atmColor = vec3(0.0);
   if (groundHit) {
-    vec2 eclipseShadowPlanet = calcShadow(shadowDataArray, positionWorldCoords.xyz, true,
+    vec2 eclipseShadowPlanet = calcShadow(shadowDataArray, positionWorldCoords, true,
       daylightFactor);
     float sunIntensityGround = sunRadiance * eclipseShadowPlanet.y;
     atmColor = groundColor(x, tF, v, s, attenuation, color.rgb, normal.xyz,

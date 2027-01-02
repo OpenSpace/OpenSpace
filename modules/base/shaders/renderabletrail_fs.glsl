@@ -64,15 +64,14 @@ Fragment getFragment() {
     vec2 xy = vec2(gl_FragCoord.xy);
     xy -= viewport.xy;
 
-    double distanceCenter = length(in_data.mathLine - xy);
-    double dLW = double(lineWidth);
+    float distanceCenter = length(in_data.mathLine - xy);
     const float BlendFactor = 20.0;
 
-    if (distanceCenter > dLW) {
+    if (distanceCenter > lineWidth) {
       frag.color.a = 0.0;
     }
     else {
-      frag.color.a *= pow(float((dLW - distanceCenter) / dLW), BlendFactor);
+      frag.color.a *= pow((lineWidth - distanceCenter) / lineWidth, BlendFactor);
     }
   }
 

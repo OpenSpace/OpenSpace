@@ -48,8 +48,8 @@ uniform mat4 normalTransform;
 uniform mat4 meshTransform;
 uniform mat4 meshNormalTransform;
 
-uniform dmat4 model;
-uniform dmat4 light_vp;
+// The light view projection matrix multiplied with the model matrix
+uniform mat4 light_vp_model;
 
 
 void main() {
@@ -74,5 +74,5 @@ void main() {
   vec3 b = normalize(cross(n, t));
   out_data.tbn = mat3(t, b, n);
 
-  out_data.lightspacePosition = vec4(light_vp * model * meshTransform * in_position);
+  out_data.lightspacePosition = light_vp_model * (meshTransform * in_position);
 }

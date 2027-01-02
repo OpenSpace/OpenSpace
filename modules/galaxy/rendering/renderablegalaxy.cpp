@@ -43,6 +43,7 @@
 #include <openspace/opengl/texture.h>
 #include <openspace/opengl/textureunit.h>
 #include <openspace/rendering/raycastermanager.h>
+#include <openspace/rendering/relativetoeye.h>
 #include <openspace/rendering/renderable.h>
 #include <openspace/rendering/renderengine.h>
 #include <openspace/util/distanceconstants.h>
@@ -635,20 +636,26 @@ void RenderableGalaxy::renderPoints(const RenderData& data) {
     };
     const glm::dmat4 modelTransform = calcModelTransform(data, altTransform);
 
-    const glm::dmat4 cameraViewProjectionMatrix =
-        glm::dmat4(data.camera.projectionMatrix()) * data.camera.combinedViewMatrix();
-
-    _pointsProgram->setUniform(_uniformCachePoints.modelMatrix, modelTransform);
-    _pointsProgram->setUniform(
-        _uniformCachePoints.viewProjectionMatrix,
-        cameraViewProjectionMatrix
-    );
-
+    // The points are rendered in world space relative to the eye position
     const glm::dvec3 eyePosition = glm::dvec3(
         glm::inverse(data.camera.combinedViewMatrix()) *
         glm::dvec4(0.0, 0.0, 0.0, 1.0)
     );
-    _pointsProgram->setUniform(_uniformCachePoints.eyePosition, eyePosition);
+    const RelativeToEye rte = relativeToEye(modelTransform, eyePosition);
+    const glm::mat4 cameraViewProjectionMatrix = data.camera.projectionMatrix() *
+        relativeViewMatrix(data.camera.combinedViewMatrix(), eyePosition);
+
+    _pointsProgram->setUniform(_uniformCachePoints.modelMatrix, rte.transform);
+    _pointsProgram->setUniform(_uniformCachePoints.eyeHigh, rte.eyeHigh);
+    _pointsProgram->setUniform(_uniformCachePoints.eyeLow, rte.eyeLow);
+    _pointsProgram->setUniform(
+        _uniformCachePoints.viewProjectionMatrix,
+        cameraViewProjectionMatrix
+    );
+    _pointsProgram->setUniform(
+        _uniformCachePoints.eyePosition,
+        glm::vec3(eyePosition)
+    );
     _pointsProgram->setUniform(
         _uniformCachePoints.opacityCoefficient,
         _opacityCoefficient
@@ -684,22 +691,28 @@ void RenderableGalaxy::renderBillboards(const RenderData& data) {
     };
     const glm::dmat4 modelTransform = calcModelTransform(data, altTransform);
 
-    const glm::dmat4 cameraViewProjectionMatrix =
-        glm::dmat4(data.camera.projectionMatrix()) * data.camera.combinedViewMatrix();
-
-    _billboardsProgram->setUniform(_uniformCacheBillboards.modelMatrix, modelTransform);
-    _billboardsProgram->setUniform(
-        _uniformCacheBillboards.viewProjectionMatrix,
-        cameraViewProjectionMatrix
-    );
-
+    // The billboards are rendered in world space relative to the eye position
     const glm::dvec3 eyePosition = glm::dvec3(
         glm::inverse(data.camera.combinedViewMatrix()) *
         glm::dvec4(0.0, 0.0, 0.0, 1.0)
     );
-    _billboardsProgram->setUniform(_uniformCacheBillboards.eyePosition, eyePosition);
+    const RelativeToEye rte = relativeToEye(modelTransform, eyePosition);
+    const glm::mat4 cameraViewProjectionMatrix = data.camera.projectionMatrix() *
+        relativeViewMatrix(data.camera.combinedViewMatrix(), eyePosition);
 
-    const glm::dvec3 cameraUp = data.camera.lookUpVectorWorldSpace();
+    _billboardsProgram->setUniform(_uniformCacheBillboards.modelMatrix, rte.transform);
+    _billboardsProgram->setUniform(_uniformCacheBillboards.eyeHigh, rte.eyeHigh);
+    _billboardsProgram->setUniform(_uniformCacheBillboards.eyeLow, rte.eyeLow);
+    _billboardsProgram->setUniform(
+        _uniformCacheBillboards.viewProjectionMatrix,
+        cameraViewProjectionMatrix
+    );
+    _billboardsProgram->setUniform(
+        _uniformCacheBillboards.eyePosition,
+        glm::vec3(eyePosition)
+    );
+
+    const glm::vec3 cameraUp = glm::vec3(data.camera.lookUpVectorWorldSpace());
     _billboardsProgram->setUniform(_uniformCacheBillboards.cameraUp, cameraUp);
 
     opengl::TextureUnit psfUnit;

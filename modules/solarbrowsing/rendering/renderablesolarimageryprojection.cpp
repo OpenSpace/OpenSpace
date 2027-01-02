@@ -200,11 +200,11 @@ void RenderableSolarImageryProjection::render(const RenderData& data, RendererTa
         _shader->setUniform(std::format("scale[{}]", i), solarImagery->scale());
         _shader->setUniform(
             std::format("sunToSpacecraftReferenceFrame[{}]", i),
-            planeRot * glm::dmat4(data.modelTransform.rotation)
+            glm::mat4(planeRot * glm::dmat4(data.modelTransform.rotation))
         );
         _shader->setUniform(
             std::format("planePositionSpacecraft[{}]", i),
-            planePosSpacecraft
+            glm::vec3(planePosSpacecraft)
         );
         _shader->setUniform(std::format("gammaValue[{}]", i), solarImagery->gammaValue());
         _shader->setUniform(

@@ -25,6 +25,7 @@
 #version 460 core
 
 #include "powerscaling/powerscaling_vs.glsl"
+#include "relativetoeye.glsl"
 
 layout(location = 0) in vec3 in_pointPosition;
 
@@ -35,7 +36,9 @@ out Data {
   noperspective vec2 mathLine;
 } out_data;
 
-uniform dmat4 modelViewTransform;
+uniform mat4 modelViewTransform;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 uniform mat4 projectionTransform;
 uniform int idOffset;
 uniform int nVertices;
@@ -103,7 +106,8 @@ void main() {
     out_data.fade = 1.0;
   }
 
-  out_data.gPosition = vec4(modelViewTransform * dvec4(in_pointPosition, 1.0));
+  vec3 position = relativeToEye(in_pointPosition, eyeHigh, eyeLow);
+  out_data.gPosition = modelViewTransform * vec4(position, 1.0);
   vec4 positionClipSpace = projectionTransform * out_data.gPosition;
   out_data.positionDepth = positionClipSpace.w;
 

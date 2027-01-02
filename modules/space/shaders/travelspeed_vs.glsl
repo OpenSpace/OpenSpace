@@ -41,7 +41,7 @@ uniform mat4 projectionTransform;
 
 
 void main() {
-  out_data.positionViewSpace = vec4(modelViewTransform * dvec4(in_position, 1.0));
+  out_data.positionViewSpace = modelViewTransform * vec4(in_position, 1.0);
   gl_Position = projectionTransform * out_data.positionViewSpace;
   out_data.depth = gl_Position.w;
 

@@ -63,7 +63,8 @@ uniform float fluxColorAlpha;
 uniform vec3 earthPos;
 uniform float distanceThreshold;
 uniform float proximityNodesSize;
-uniform double time;
+// The number of half seconds since the application started
+uniform int pulseStep;
 
 // Specific uniforms for cameraperspective
 uniform float maxNodeDistanceSize;
@@ -150,8 +151,7 @@ void setEarthProximitySettings() {
 
   if (distancevec < AUtoMeter * distanceThreshold) {
     if (usingPulse) {
-      const int Speed = 2;
-      int modulusResult = int(Speed * time) % 2;
+      int modulusResult = pulseStep % 2;
       if (in_fluxValue > thresholdFlux) {
         out_data.color.a = modulusResult == 1 ? 0.01 : 1.0;
       }

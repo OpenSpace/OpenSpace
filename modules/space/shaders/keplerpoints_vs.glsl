@@ -24,33 +24,33 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
+
 layout (location = 0) in vec3 in_vertexData; // 1: x, 2: y, 3: z
-layout (location = 1) in dvec3 in_orbitData; // 1: timeOffset, 2: epoch, 3: period
+// 1: timeOffset / period, 2: fraction of a revolution at time 0,
+// 3 & 4: 1 / period split into a high and low part
+layout (location = 1) in vec4 in_orbitData;
 
 out Data {
   flat float currentRevolutionFraction;
   flat float vertexRevolutionFraction;
 } out_data;
 
-uniform double inGameTime;
+// The current time split into a high and low part
+uniform vec2 inGameTime;
 
 
 void main() {
-  double timeOffset = in_orbitData.x;
-  double epoch = in_orbitData.y;
-  double period = in_orbitData.z;
+  float phase = in_orbitData.y;
+  vec2 inversePeriod = in_orbitData.zw;
 
   // calculate nr of periods, get fractional part to know where the vertex closest to the
   // debris part is right now
-  double numOfRevolutions = (inGameTime - epoch) / period;
   out_data.currentRevolutionFraction =
-    float(numOfRevolutions - double(int(numOfRevolutions)));
-  if (out_data.currentRevolutionFraction < 0.0) {
-    out_data.currentRevolutionFraction += 1.0;
-  }
+    fract(fractOfProduct(inGameTime, inversePeriod) + phase);
 
   // Same procedure for the current vertex
-  out_data.vertexRevolutionFraction = float(timeOffset / period);
+  out_data.vertexRevolutionFraction = in_orbitData.x;
 
   gl_Position = vec4(in_vertexData, 1.0);
 }

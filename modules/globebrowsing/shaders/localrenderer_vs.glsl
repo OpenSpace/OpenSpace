@@ -59,11 +59,12 @@ out Data {
 #endif // nDepthMaps > 0
 } out_data;
 
-uniform dmat4 inverseViewTransform;
-uniform dmat4 modelTransform;
+uniform mat4 inverseViewTransform;
+// The world space position of the camera relative to the center of the globe
+uniform vec3 cameraPositionWorldSpaceRelative;
 
 #if SHADOW_MAPPING_ENABLED
-  uniform dmat4 shadowMatrix;
+  uniform mat4 shadowMatrix;
 #endif // SHADOW_MAPPING_ENABLED
 
 uniform mat4 projectionTransform;
@@ -78,8 +79,8 @@ uniform float distanceScaleFactor;
 uniform int chunkLevel;
 
 #if nDepthMaps > 0
-  uniform dmat4 inverseView;
-  uniform dmat4 lightView[nDepthMaps];
+  // The light view projection matrices multiplied with the inverse view matrix
+  uniform mat4 cameraToLightSpace[nDepthMaps];
 #endif // nDepthMaps > 0
 
 
@@ -130,22 +131,22 @@ void main() {
   gl_Position = out_data.position;
   out_data.ellipsoidNormalCameraSpace = patchNormalCameraSpace;
   out_data.positionCameraSpace = p;
-  out_data.posObjSpace = vec3(inverseViewTransform * dvec4(p, 1.0));
+  out_data.posObjSpace = vec3(inverseViewTransform * vec4(p, 1.0));
 
 #if USE_ECLIPSE_SHADOWS
-  // The subtraction has to happen in double precision as the absolute world space
-  // position is too large to be represented accurately by a float
-  dvec3 positionWorldSpace = (inverseViewTransform * dvec4(p, 1.0)).xyz;
-  out_data.positionWorldSpaceRelative = vec3(positionWorldSpace - modelTransform[3].xyz);
+  // The absolute world space position is too large to be represented accurately by a
+  // float, so the camera position relative to the globe is added to the rotated position
+  out_data.positionWorldSpaceRelative =
+    mat3(inverseViewTransform) * p + cameraPositionWorldSpaceRelative;
 #endif // USE_ECLIPSE_SHADOWS
 
 #if SHADOW_MAPPING_ENABLED
-  out_data.shadowCoords = vec4(shadowMatrix * dvec4(p, 1.0));
+  out_data.shadowCoords = shadowMatrix * vec4(p, 1.0);
 #endif // SHADOW_MAPPING_ENABLED
 
 #if nDepthMaps > 0
   for (int idx = 0; idx < nDepthMaps; idx++) {
-    out_data.positionsLightspace[idx] = vec4(lightView[idx] * (inverseView * dvec4(p, 1.0)));
+    out_data.positionsLightspace[idx] = cameraToLightSpace[idx] * vec4(p, 1.0);
   }
 #endif // nDepthMaps > 0
 }

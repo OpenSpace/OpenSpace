@@ -24,7 +24,9 @@
 
 #version 460 core
 
+#include "floatoperations.glsl"
 #include "powerscaling/powerscalingmath.glsl"
+#include "relativetoeye.glsl"
 
 layout(points) in;
 in Data {
@@ -46,15 +48,19 @@ out Data {
 } out_data;
 
 uniform float magnitudeExponent;
-uniform dvec3 eyePosition;
-uniform dvec3 cameraUp;
+uniform vec3 cameraUp;
 uniform int sizeComposition;
 uniform float lumCent;
 uniform float radiusCent;
-uniform dmat4 cameraViewProjectionMatrix;
-uniform dmat4 modelMatrix;
+// The view-projection matrix for world space positions relative to the camera
+uniform mat4 cameraViewProjectionMatrix;
+// Transforms model space positions relative to the camera into world space positions
+// relative to the camera
+uniform mat4 modelMatrix;
+uniform vec3 eyeHigh;
+uniform vec3 eyeLow;
 
-const double Parsec = 3.08567756E16;
+const float Parsec = 3.08567756E16;
 
 // FRAGILE
 // All of these values have to be synchronized with the values in the optionproperty
@@ -74,36 +80,35 @@ float bvToKelvin(float bv) {
   return 4600 * (1.0 / (tmp + 1.7) + 1.0 / (tmp + 0.62));
 }
 
-double scaleForApparentBrightness(dvec3 dpos, float luminance) {
+float scaleForApparentBrightness(float distanceToStar, float luminance) {
   // Working like Partiview
-  double pSize = pow(10, 29.0 + magnitudeExponent);
+  float pSize = pow(10, 29.0 + magnitudeExponent);
   float luminosity = luminance * 10.0;
-  double distanceToStar = length(dpos - eyePosition);
-  return (pSize * luminosity) / distanceToStar;
+  // The luminosity is divided by the distance first as the product of the point size
+  // and the luminosity can be too large to be represented as a float
+  return pSize * (luminosity / distanceToStar);
 }
 
-double scaleForLuminositySize(float bv, float luminance, float absMagnitude) {
-  double adjustedLum = luminance + 5E9;
+float scaleForLuminositySize(float bv, float luminance, float absMagnitude) {
+  float adjustedLum = luminance + 5E9;
   float L_over_Lsun = pow(2.51, SunAbsMagnitude - absMagnitude);
   float temperature = bvToKelvin(bv);
   float relativeTemperature = SunTemperature / temperature;
-  double rStar = SunRadius * pow(relativeTemperature, 2.0) * sqrt(L_over_Lsun);
+  float rStar = SunRadius * pow(relativeTemperature, 2.0) * sqrt(L_over_Lsun);
   return (lumCent * adjustedLum + (radiusCent * rStar)) * pow(10.0, magnitudeExponent);
 }
 
-double scaleForAbsoluteMagnitude(float absMagnitude) {
+float scaleForAbsoluteMagnitude(float absMagnitude) {
   return (-absMagnitude + 35) * pow(10.0, magnitudeExponent + 8.5);
 }
 
-double scaleForApparentMagnitude(dvec3 dpos, float absMag) {
-  double distanceToStarInMeters = length(dpos - eyePosition);
-  double distanceToCenterInMeters = length(eyePosition);
-  float distanceToStarInParsecs = float(distanceToStarInMeters / Parsec);
+float scaleForApparentMagnitude(float distanceToStarInMeters, float absMag) {
+  float distanceToStarInParsecs = distanceToStarInMeters / Parsec;
   float appMag = absMag + 5.0 * (log(distanceToStarInParsecs / 10.0) / log(2.0));
   return (-appMag + 50.0) * pow(10.0, magnitudeExponent + 7.5);
 }
 
-double scaleForDistanceModulus(float absMag) {
+float scaleForDistanceModulus(float absMag) {
   return exp((-30.623 - absMag) * 0.462) * pow(10.0, magnitudeExponent + 12.5) * 2000;
 }
 
@@ -111,14 +116,15 @@ double scaleForDistanceModulus(float absMag) {
 void main() {
   vec3 pos = gl_in[0].gl_Position.xyz;
   out_data.position = pos;
-  dvec4 dpos = modelMatrix * dvec4(pos, 1.0);
+  // World space position relative to the camera
+  vec3 position = (modelMatrix * vec4(relativeToEye(pos, eyeHigh, eyeLow), 1.0)).xyz;
 
   out_data.bv = in_data[0].bvLumAbsMag.x;
   out_data.velocity = in_data[0].velocity;
   out_data.speed = in_data[0].speed;
   out_data.otherData = in_data[0].otherData;
 
-  double scaleMultiply = 1.0;
+  float scaleMultiply = 1.0;
 
   if (sizeComposition == SizeCompositionOptionLumSizeDistanceModulus) {
     float absMagnitude = in_data[0].bvLumAbsMag.z;
@@ -128,7 +134,7 @@ void main() {
   else if (sizeComposition == SizeCompositionOptionAppBrightness) {
     float luminance = in_data[0].bvLumAbsMag.y;
 
-    scaleMultiply = scaleForApparentBrightness(dpos.xyz, luminance);
+    scaleMultiply = scaleForApparentBrightness(safeLength(position), luminance);
   }
   else if (sizeComposition == SizeCompositionOptionLumSize) {
     float bv = in_data[0].bvLumAbsMag.x;
@@ -145,29 +151,31 @@ void main() {
   else if (sizeComposition == SizeCompositionOptionLumSizeAppMagnitude) {
     float absMagnitude = in_data[0].bvLumAbsMag.z;
 
-    scaleMultiply = scaleForApparentMagnitude(dpos.xyz, absMagnitude);
+    scaleMultiply = scaleForApparentMagnitude(safeLength(position), absMagnitude);
   }
 
-  dvec3 normal = eyePosition - dpos.xyz;
-  dvec3 newRight = normalize(cross(cameraUp, normal));
-  dvec3 newUp = normalize(cross(normal, newRight));
-  dvec3 scaledRight = scaleMultiply * newRight;
-  dvec3 scaledUp = scaleMultiply * newUp;
+  // The normal is normalized first as the cross product with the large vector to the
+  // star might not be representable as a float
+  vec3 normal = safeNormalize(-position);
+  vec3 newRight = normalize(cross(cameraUp, normal));
+  vec3 newUp = normalize(cross(normal, newRight));
+  vec3 scaledRight = scaleMultiply * newRight;
+  vec3 scaledUp = scaleMultiply * newUp;
 
   vec4 lowerLeft = z_normalization(
-    vec4(cameraViewProjectionMatrix * dvec4(dpos.xyz - scaledRight - scaledUp, dpos.w))
+    cameraViewProjectionMatrix * vec4(position - scaledRight - scaledUp, 1.0)
   );
 
   vec4 upperRight = z_normalization(
-    vec4(cameraViewProjectionMatrix * dvec4(dpos.xyz + scaledUp + scaledRight, dpos.w))
+    cameraViewProjectionMatrix * vec4(position + scaledUp + scaledRight, 1.0)
   );
 
   vec4 lowerRight = z_normalization(
-    vec4(cameraViewProjectionMatrix * dvec4(dpos.xyz + scaledRight - scaledUp, dpos.w))
+    cameraViewProjectionMatrix * vec4(position + scaledRight - scaledUp, 1.0)
   );
 
   vec4 upperLeft = z_normalization(
-    vec4(cameraViewProjectionMatrix * dvec4(dpos.xyz + scaledUp - scaledRight, dpos.w))
+    cameraViewProjectionMatrix * vec4(position + scaledUp - scaledRight, 1.0)
   );
 
   out_data.screenSpaceDepth = lowerLeft.w;

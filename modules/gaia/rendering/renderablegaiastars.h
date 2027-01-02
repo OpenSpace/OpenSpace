@@ -137,8 +137,9 @@ private:
     FloatProperty _maxCpuMemoryPercent;
 
     std::unique_ptr<opengl::ProgramObject> _program;
-    UniformCache(model, view, viewScaling, projection, renderOption, luminosityMultiplier,
-        cutOffThreshold, time, colorTexture, nChunksToRender, valuesPerStar,
+    UniformCache(modelViewTransform, eyeHigh, eyeLow, sunPosition, viewScaling,
+        projection, renderOption, luminosityMultiplier, cutOffThreshold, time,
+        colorTexture, nChunksToRender, valuesPerStar,
         maxStarsPerNode, posXThreshold, posYThreshold, posZThreshold, gMagThreshold,
         bpRpThreshold, distThreshold, opacity)
         _uniformCache;

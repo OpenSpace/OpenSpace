@@ -60,10 +60,11 @@ out Data {
 } out_data;
 
 
-uniform dmat4 modelTransform;
+// Only the linear part of the model transform is used
+uniform mat4 modelTransform;
 
 #if SHADOW_MAPPING_ENABLED
-  uniform dmat4 shadowMatrix;
+  uniform mat4 shadowMatrix;
 #endif // SHADOW_MAPPING_ENABLED
 
 uniform mat4 modelViewProjectionTransform;
@@ -79,8 +80,8 @@ uniform float distanceScaleFactor;
 uniform int chunkLevel;
 
 #if nDepthMaps > 0
-  uniform dmat4 inverseView;
-  uniform dmat4 lightView[nDepthMaps];
+  // The light view projection matrices multiplied with the inverse view matrix
+  uniform mat4 cameraToLightSpace[nDepthMaps];
 #endif // nDepthMaps > 0
 
 
@@ -160,17 +161,17 @@ void main() {
 
 #if USE_ECLIPSE_SHADOWS
   // Ignoring the translation results in a world space position relative to the globe
-  out_data.positionWorldSpaceRelative = vec3(modelTransform * dvec4(pair.position, 0.0));
+  out_data.positionWorldSpaceRelative = mat3(modelTransform) * pair.position;
 #endif // USE_ECLIPSE_SHADOWS
 
 #if SHADOW_MAPPING_ENABLED
-  out_data.shadowCoords = vec4(shadowMatrix * dvec4(pair.position, 1.0));
+  out_data.shadowCoords = shadowMatrix * vec4(pair.position, 1.0);
 #endif // SHADOW_MAPPING_ENABLED
 
 #if nDepthMaps > 0
   for (int idx = 0; idx < nDepthMaps; idx++) {
     out_data.positionsLightspace[idx] =
-      vec4(lightView[idx] * (inverseView * dvec4(out_data.positionCameraSpace, 1.0)));
+      cameraToLightSpace[idx] * vec4(out_data.positionCameraSpace, 1.0);
   }
 #endif // nDepthMaps > 0
 }

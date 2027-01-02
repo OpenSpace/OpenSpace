@@ -50,9 +50,11 @@ uniform vec2 selectedColorRange;
 // Uniforms needed for Particle Flow
 uniform vec4 flowColor;
 uniform int particleSize;
-uniform int particleSpeed;
 uniform int particleSpacing;
-uniform double time;
+// The number of steps the particles have moved, `floor(particleSpeed * time)`, and the
+// remaining fractional part
+uniform int particleStep;
+uniform float particleStepFraction;
 uniform bool usingParticles;
 
 // Masking Uniforms
@@ -78,10 +80,13 @@ vec4 transferFunctionColor() {
   return texture(transferFunction, lookUpVal);
 }
 
-bool isPartOfParticle(double time, int vertexId, int particleSize, int particleSpeed,
-                      int particleSpacing)
-{
-  int modulusResult = int(double(particleSpeed) * time + vertexId) % particleSpacing;
+bool isPartOfParticle(int vertexId, int particleSize, int particleSpacing) {
+  // Truncate `particleSpeed * time + vertexId` towards zero
+  int step = particleStep + vertexId;
+  if (step < 0 && particleStepFraction > 0.0) {
+    step += 1;
+  }
+  int modulusResult = step % particleSpacing;
   return modulusResult > 0 && modulusResult <= particleSize;
 }
 
@@ -108,7 +113,7 @@ void main() {
 
   if (hasColor) {
     bool isParticle = usingParticles &&
-      isPartOfParticle(time, gl_VertexID, particleSize, particleSpeed, particleSpacing);
+      isPartOfParticle(gl_VertexID, particleSize, particleSpacing);
 
     out_data.color = isParticle ? flowColor : lineColor;
 
