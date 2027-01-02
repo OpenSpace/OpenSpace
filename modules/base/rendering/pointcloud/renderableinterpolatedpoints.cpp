@@ -282,6 +282,7 @@ RenderableInterpolatedPoints::RenderableInterpolatedPoints(const Dictionary& dic
         );
     }
 
+    _prevInterpolationValue = _interpolation.value;
     _interpolation.value.onChange([this]() {
         bool passedAKnot =
             std::ceil(_interpolation.value) != std::ceil(_prevInterpolationValue);
@@ -350,6 +351,7 @@ void RenderableInterpolatedPoints::initializeShadersAndGlExtras() {
         }
     );
 
+    opengl::updateUniformLocations(*_program, _uniformCacheInterp);
     initializeBufferData();
 }
 
@@ -363,12 +365,12 @@ void RenderableInterpolatedPoints::deinitializeShaders() {
     _program = nullptr;
 }
 
-void RenderableInterpolatedPoints::setExtraUniforms() {
+void RenderableInterpolatedPoints::setExtraUniforms(const RenderData&) {
     float t0 = computeCurrentLowerValue();
     float t = std::clamp(_interpolation.value - t0, 0.f, 1.f);
 
-    _program->setUniform("interpolationValue", t);
-    _program->setUniform("useSpline", useSplineInterpolation());
+    _program->setUniform(_uniformCacheInterp.interpolationValue, t);
+    _program->setUniform(_uniformCacheInterp.useSpline, useSplineInterpolation());
 }
 
 void RenderableInterpolatedPoints::preUpdate() {
@@ -517,50 +519,51 @@ void RenderableInterpolatedPoints::initializeBufferData() {
         glCreateBuffers(1, &_vbo);
         LDEBUG(std::format("Generating Vertex Buffer Object id '{}'", _vbo));
     }
-
-    const int attibsPerPoint = nAttributesPerPoint();
-    const unsigned int bufferSize = attibsPerPoint * _nDataPoints * sizeof(float);
+    if (_velocityVbo == 0) {
+        glCreateBuffers(1, &_velocityVbo);
+        glVertexArrayVertexBuffer(_vao, 1, _velocityVbo, 0,2 * sizeof(VelocityVBOLayout));
+        LDEBUG(std::format("Generating Vertex Buffer Object id '{}'", _velocityVbo));
+    }
 
     // Allocate the memory for the buffer (we will want to upload the data quite often)
-    glBindVertexArray(_vao);
-    glBindBuffer(GL_ARRAY_BUFFER, _vbo);
+    const unsigned int bufferSize = nAttributesPerPoint() * _nDataPoints * sizeof(float);
     glNamedBufferData(_vbo, bufferSize, nullptr, GL_DYNAMIC_DRAW);
 
-    int offset = 0;
+    const GLsizei stride = static_cast<GLsizei>(nAttributesPerPoint() * sizeof(float));
+    glVertexArrayVertexBuffer(_vao, 0, _vbo, 0, stride);
 
-    offset = bufferVertexAttribute("in_position0", 3, attibsPerPoint, offset);
-    offset = bufferVertexAttribute("in_position1", 3, attibsPerPoint, offset);
+    int offset = 0;
+    offset = bufferVertexAttribute("in_position0", 3, offset, 0);
+    offset = bufferVertexAttribute("in_position1", 3, offset, 0);
 
     if (useSplineInterpolation()) {
-        offset = bufferVertexAttribute("in_positionBefore", 3, attibsPerPoint, offset);
-        offset = bufferVertexAttribute("in_positionAfter", 3, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_positionBefore", 3, offset, 0);
+        offset = bufferVertexAttribute("in_positionAfter", 3, offset, 0);
     }
 
     if (hasColorData()) {
-        offset = bufferVertexAttribute("in_colorParameter0", 1, attibsPerPoint, offset);
-        offset = bufferVertexAttribute("in_colorParameter1", 1, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_colorParameter0", 1, offset, 0);
+        offset = bufferVertexAttribute("in_colorParameter1", 1, offset, 0);
     }
 
     if (hasPointColorData()) {
-        offset = bufferVertexAttribute("in_pointColor0", 3, attibsPerPoint, offset);
-        offset = bufferVertexAttribute("in_pointColor1", 3, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_pointColor0", 3, offset, 0);
+        offset = bufferVertexAttribute("in_pointColor1", 3, offset, 0);
     }
 
     if (hasSizeData()) {
-        offset = bufferVertexAttribute("in_scalingParameter0", 1, attibsPerPoint, offset);
-        offset = bufferVertexAttribute("in_scalingParameter1", 1, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_scalingParameter0", 1, offset, 0);
+        offset = bufferVertexAttribute("in_scalingParameter1", 1, offset, 0);
     }
 
     if (useOrientationData()) {
-        offset = bufferVertexAttribute("in_orientation0", 4, attibsPerPoint, offset);
-        offset = bufferVertexAttribute("in_orientation1", 4, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_orientation0", 4, offset, 0);
+        offset = bufferVertexAttribute("in_orientation1", 4, offset, 0);
     }
 
     if (_hasSpriteTexture) {
-        offset = bufferVertexAttribute("in_textureLayer", 1, attibsPerPoint, offset);
+        offset = bufferVertexAttribute("in_textureLayer", 1, offset, 0);
     }
-
-    glBindVertexArray(0);
 }
 
 void RenderableInterpolatedPoints::updateBufferData() {

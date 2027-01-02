@@ -616,7 +616,6 @@ RenderableStars::RenderableStars(const Dictionary& dictionary)
     addProperty(_colorOption);
 
 
-
     _otherDataOption.onChange([this]() { _dataIsDirty = true; });
     addProperty(_otherDataOption);
 

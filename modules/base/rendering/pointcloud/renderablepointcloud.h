@@ -91,7 +91,7 @@ protected:
 
     virtual void initializeShadersAndGlExtras();
     virtual void deinitializeShaders();
-    virtual void setExtraUniforms();
+    virtual void setExtraUniforms(const RenderData& data);
     virtual void preUpdate();
 
     glm::dvec3 transformedPosition(const dataloader::Dataset::Entry& e) const;
@@ -106,7 +106,7 @@ protected:
      * \return The updated offset after this attribute is added
      */
     int bufferVertexAttribute(const std::string& name, GLint nValues,
-        int nAttributesPerPoint, int offset) const;
+        int offset, int bindingIndex) const;
 
     virtual void updateBufferData();
     void updateSpriteTexture();
@@ -123,6 +123,7 @@ protected:
 
     bool hasColorData() const;
     bool hasSizeData() const;
+    bool hasVelocityData() const;
     bool hasMultiTextureData() const;
     bool useOrientationData() const;
 
@@ -145,6 +146,11 @@ protected:
     void resolvePointColorIndices();
 
     /**
+    * Resolve the data column indices for the configured velocity columns.
+    */
+    void resolveVelocityIndices();
+
+    /**
      * Callback for changes to the File property. Reloading the dataset is deferred until
      * after initialize() has run.
      */
@@ -156,8 +162,11 @@ protected:
         std::vector<float>& result) const;
     virtual void addOrientationDataForPoint(unsigned int index,
         std::vector<float>& result) const;
+    virtual void addVelocityDataForPoint(unsigned int index,
+        std::vector<float>& velocities) const;
 
     std::vector<float> createDataSlice();
+    virtual void configureAdditionalVBOs(const std::vector<unsigned int>& drawOrder);
 
     /**
      * A function that subclasses could override to initialize their own textures to
@@ -263,6 +272,8 @@ protected:
         aspectRatioScale, useOrientationData, usePointColor
     ) _uniformCache;
 
+    UniformCache(useProperMotion, diffTime) _properMotionUniforms;
+
     std::filesystem::path _dataFile;
 
     StringProperty _fileProperty;
@@ -270,6 +281,8 @@ protected:
     bool _pointColorConfigured = false;
     std::array<std::string, 3> _pointColorColumns;
     std::array<int, 3> _pointColorIndices = { -1, -1, -1 };
+
+    std::array<int, 3> _velocityIndices = { -1, -1, -1 };
 
     DistanceUnit _unit = DistanceUnit::Parsec;
 
@@ -287,6 +300,7 @@ protected:
 
     GLuint _vao = 0;
     GLuint _vbo = 0;
+    GLuint _velocityVbo = 0;
 
     /// List of (unique) loaded textures. The other maps refer to the index in this vector
     std::vector<std::unique_ptr<opengl::Texture>> _textures;
@@ -314,6 +328,12 @@ protected:
         unsigned int layer;
     };
     std::unordered_map<size_t, TextureId> _textureIndexToArrayMap;
+
+    struct VelocityVBOLayout {
+        float vx;
+        float vy;
+        float vz;
+    };
 };
 
 } // namespace openspace

@@ -31,6 +31,7 @@ in Data {
   vec2 texCoords;
   flat float screenSpaceDepth;
   flat vec4 positionViewSpace;
+  flat vec3 velocity;
 } in_data;
 
 uniform float opacity;
